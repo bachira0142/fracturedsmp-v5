@@ -1,0 +1,25 @@
+# FracturedSMP v5.0.0 — Vote Links & VoteParty Configuration
+voteparty:
+  enabled: true
+  votes-required: 50
+  current-votes: 0
+  per-vote-cash: "2500.00"
+  party-cash-reward: "15000.00"
+  party-give-crate-key: true
+
+sites:
+  planetminecraft:
+    name: "PlanetMinecraft"
+    url: "https://www.planetminecraft.com/servers/"
+  minecraftmp:
+    name: "Minecraft-MP"
+    url: "https://minecraft-mp.com/"
+  topg:
+    name: "TopG"
+    url: "https://topg.org/minecraft-servers/"
+  minecraftservers:
+    name: "MinecraftServers.org"
+    url: "https://minecraftservers.org/"
+  namemc:
+    name: "NameMC"
+    url: "https://namemc.com/server/fracturedsmp.mcsh.gg"

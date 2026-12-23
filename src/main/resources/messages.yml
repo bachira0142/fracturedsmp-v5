@@ -1,0 +1,6 @@
+# FracturedSMP v5.0 MiniMessage Language File
+prefix: "<gradient:#3fe0d0:#7c5cff><bold>Fractured</bold></gradient> <#475569>»</#475569> "
+maintenance-kick: "<#ff3b3b><bold>FracturedSMP Maintenance</bold>\n<#94a3b8>The server is being updated. Check Discord for status."
+rate-limited: "<#f87171>Slow down! You are running commands too fast."
+no-permission: "<#f87171>You do not have permission to do that."
+in-combat: "<#f87171>You cannot teleport while in PvP combat (<white>{seconds}s</white> left)!"

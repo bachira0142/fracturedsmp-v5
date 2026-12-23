@@ -1,0 +1,13 @@
+# FracturedSMP v5.0.0 v5.0 — Server Upgrade Crowdfunding & EULA-Safe Supporter Perks
+goal:
+  title: "Upgrade Server RAM & 100+ Event Player Slots"
+  currency: "$"
+  target: 25.00
+  raised: 0.00
+  store-url: "https://discord.gg/fracturedsmp"
+  message: "Help expand FracturedSMP so everyone can join massive Dimension War events without lag or slot caps!"
+  perks:
+    - "<#fbbf24>★ Special <gradient:#f43f5e:#fbbf24>[❤ Supporter]</gradient> Chat Tag"
+    - "<#38bdf8>★ Access to Gradient Chat Colors & Custom Tags"
+    - "<#4ade80>★ Priority Login during huge Dimension War events"
+    - "<#c084fc>★ 100% Fair SMP — zero Pay-To-Win weapons or gear!"

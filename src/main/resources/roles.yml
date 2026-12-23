@@ -1,0 +1,123 @@
+# FracturedSMP v5.0.0 v5.0 Role Hierarchy
+# Special overrides for the 3 Dimension Leaders (update IGNs to exact usernames as needed).
+
+special-overrides:
+  vsad_:
+    prefix: "<gradient:#fbbf24:#4ade80><bold>[Overworld Leader]</bold></gradient>"
+    display-name: "<#fbbf24>Vsad</#fbbf24>"
+    chat-color: "<#fef08a>"
+  bachira:
+    prefix: "<gradient:#a855f7:#6366f1><bold>[End Leader]</bold></gradient>"
+    display-name: "<#c084fc>Bachira</#c084fc>"
+    chat-color: "<#e9d5ff>"
+  voidwalkerz7:
+    prefix: "<gradient:#a855f7:#6366f1><bold>[End Leader]</bold></gradient>"
+    display-name: "<#c084fc>Bachira</#c084fc>"
+    chat-color: "<#e9d5ff>"
+  arcryftt:
+    prefix: "<gradient:#ef4444:#f97316><bold>[Nether Leader]</bold></gradient>"
+    display-name: "<#f87171>ArcRyftt</#f87171>"
+    chat-color: "<#fecaca>"
+
+roles:
+  member:
+    display: "Member"
+    prefix: "<#94a3b8>[Member]</#94a3b8>"
+    chat-color: "<#e2e8f0>"
+    priority: 10
+    home-limit: 3
+    inherits: []
+    permissions:
+      - "fractured.public"
+      - "fractured.rtp"
+  vip:
+    display: "Fractured+"
+    prefix: "<gradient:#38bdf8:#818cf8><bold>[Fractured+]</bold></gradient>"
+    chat-color: "<#f1f5f9>"
+    priority: 25
+    home-limit: 5
+    inherits: [member]
+    permissions:
+      - "fractured.vip"
+      - "fractured.chatcolor.use"
+      - "fractured.back"
+  mvp:
+    display: "Apex"
+    prefix: "<gradient:#fbbf24:#f97316><bold>[Apex]</bold></gradient>"
+    chat-color: "<#fef9c3>"
+    priority: 35
+    home-limit: 7
+    inherits: [vip]
+    permissions:
+      - "fractured.mvp"
+      - "fractured.tag.custom"
+      - "fractured.chatcolor.gradient"
+  media:
+    display: "Media"
+    prefix: "<gradient:#f43f5e:#ec4899><bold>[Media]</bold></gradient>"
+    chat-color: "<#ffe4e6>"
+    priority: 45
+    home-limit: 8
+    inherits: [mvp]
+    permissions:
+      - fractured.media.disguise
+      - fractured.cosmetic.nick
+      - "fractured.media"
+  helper:
+    display: "Helper"
+    prefix: "<#38bdf8><bold>[Helper]</bold></#38bdf8>"
+    chat-color: "<#e0f2fe>"
+    priority: 55
+    home-limit: 8
+    inherits: [mvp]
+    permissions:
+      - "fractured.staff"
+      - "fractured.staff.menu"
+      - "fractured.staff.status"
+      - "fractured.staff.vanish"
+      - "fractured.audit.view"
+  mod:
+    display: "Moderator"
+    prefix: "<#a855f7><bold>[Mod]</bold></#a855f7>"
+    chat-color: "<#f3e8ff>"
+    priority: 70
+    home-limit: 10
+    inherits: [helper]
+    permissions:
+      - "fractured.staff.freeze"
+      - "fractured.staff.gamemode"
+      - "fractured.staff.maintenance"
+      - "fractured.staff.maintenance.bypass"
+      - "fractured.staff.broadcast"
+      - "fractured.staff.lagreport"
+      - "fractured.warps.manage"
+      - "fractured.faction.lead"
+  admin:
+    display: "Admin"
+    prefix: "<#ef4444><bold>[Admin]</bold></#ef4444>"
+    chat-color: "<#ffffff>"
+    priority: 85
+    home-limit: 15
+    inherits: [mod]
+    permissions:
+      - "fractured.economy.admin"
+      - "fractured.unstable.admin"
+      - "fractured.npc.manage"
+      - "fractured.holo.manage"
+      - "fractured.zones.manage"
+      - "fractured.zones.bypass"
+      - "fractured.spawn.manage"
+      - "fractured.airdrop.manage"
+      - "fractured.tag.admin"
+      - "fractured.combat.bypass"
+      - "fractured.war.admin"
+      - "fractured.donate.admin"
+  owner:
+    display: "Owner"
+    prefix: "<gradient:#ff3b3b:#fbbf24><bold>[Owner]</bold></gradient>"
+    chat-color: "<#fef08a>"
+    priority: 100
+    home-limit: 25
+    inherits: [admin]
+    permissions:
+      - "fractured.role.manage"

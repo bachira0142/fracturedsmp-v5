@@ -1,0 +1,77 @@
+# Recommended config/paper-world-defaults.yml overrides for FracturedSMP v5.0 (Paper 1.21.11)
+# Merge these values into your server's config/paper-world-defaults.yml before launch!
+
+anticheat:
+  anti-xray:
+    enabled: true
+    engine-mode: 2
+    chunk-edge-mode: 2
+    max-block-height: 64
+    update-radius: 2
+    lava-obscures: true
+    use-permission: false
+    hidden-blocks:
+      - copper_ore
+      - deepslate_copper_ore
+      - raw_copper_block
+      - gold_ore
+      - deepslate_gold_ore
+      - iron_ore
+      - deepslate_iron_ore
+      - raw_iron_block
+      - coal_ore
+      - deepslate_coal_ore
+      - lapis_ore
+      - deepslate_lapis_ore
+      - mossy_cobblestone
+      - obsidian
+      - chest
+      - diamond_ore
+      - deepslate_diamond_ore
+      - redstone_ore
+      - deepslate_redstone_ore
+      - clay
+      - emerald_ore
+      - deepslate_emerald_ore
+      - ender_chest
+      - ancient_debris
+    replacement-blocks:
+      - stone
+      - oak_planks
+      - deepslate
+      - netherrack
+
+entities:
+  spawning:
+    per-player-mob-spawns: true # Prevents 1 mega-farm from starving the whole server
+    alt-item-despawn-rate:
+      enabled: true
+      items:
+        cobblestone: 300
+        netherrack: 300
+        dirt: 300
+        deepslate: 300
+        cobbled_deepslate: 300
+  armor-stands:
+    tick: false
+    do-collision-entity-lookups: false
+  behavior:
+    disable-chest-cat-detection: true
+
+hoppers:
+  cooldown-when-full: true
+  disable-move-event: false
+  ignore-occluding-blocks: true
+
+chunks:
+  delay-chunk-unloads-by: 10s
+  prevent-moving-into-unloaded-chunks: true
+
+collisions:
+  max-entity-collisions: 2
+  fix-climbing-bypassing-cramming-rule: true
+
+environment:
+  optimize-explosions: true
+  treasure-maps:
+    enabled: false # Prevents main-thread lag spikes when opening buried treasure chests

@@ -1,0 +1,40 @@
+# FracturedSMP v5.0.0 v5.0 — Dimension Armies & War Events Configuration
+# Edit leader-ign to match exact Minecraft usernames anytime and run /fs reload.
+
+war-events:
+  default-duration-minutes: 30
+  kill-reward-money: "2500.00"
+  win-bonus-per-player: "15000.00"
+  block-ally-friendly-fire: true
+
+factions:
+  vsaders:
+    display: "Vsaders"
+    tag: "<gradient:#fbbf24:#4ade80><bold>[Vsaders]</bold></gradient>"
+    leader-ign: "Vsad_"
+    leader-title: "<#fbbf24><bold>Leader of Vsaders</bold></#fbbf24>"
+    dimension-name: "Overworld"
+    dimension-world: "world"
+    home-buff: "SPEED"
+    home-buff-amplifier: 0
+    description: "Defenders of the Overworld led by Vsad."
+  executors:
+    display: "Executors"
+    tag: "<gradient:#a855f7:#6366f1><bold>[Executors]</bold></gradient>"
+    leader-ign: "Bachira"
+    leader-title: "<#c084fc><bold>Leader of Executors</bold></#c084fc>"
+    dimension-name: "The End"
+    dimension-world: "world_the_end"
+    home-buff: "JUMP_BOOST"
+    home-buff-amplifier: 0
+    description: "Phantom warriors of The End led by Bachira."
+  arcs:
+    display: "Arcs"
+    tag: "<gradient:#ef4444:#f97316><bold>[Arcs]</bold></gradient>"
+    leader-ign: "ArcRyftt"
+    leader-title: "<#f87171><bold>Leader of Arcs</bold></#f87171>"
+    dimension-name: "The Nether"
+    dimension-world: "world_nether"
+    home-buff: "FIRE_RESISTANCE"
+    home-buff-amplifier: 0
+    description: "Blazing legion of The Nether led by ArcRyftt."

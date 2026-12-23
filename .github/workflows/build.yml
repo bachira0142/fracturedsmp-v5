@@ -1,0 +1,51 @@
+name: Build & Verify FracturedSMP v5.0.0
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle 8.12
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12'
+
+      - name: Run Unit Tests & Build Shaded Release JAR
+        run: gradle test shadowJar --no-daemon --stacktrace
+
+      - name: Verify Shaded Caffeine & HikariCP Classes
+        run: |
+          JAR="build/libs/FracturedSMP-5.0.0.jar"
+          test -f "$JAR"
+          jar tf "$JAR" | grep -q "com/fracturedsmp/libs/caffeine/cache/Caffeine.class"
+          jar tf "$JAR" | grep -q "com/fracturedsmp/libs/caffeine/cache/SSSMSA.class"
+          jar tf "$JAR" | grep -q "com/fracturedsmp/libs/hikari/HikariDataSource.class"
+          echo "VERIFIED: FracturedSMP-5.0.0.jar is intact and production-ready!"
+
+      - name: Upload JUnit Test Report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: junit-test-report
+          path: build/reports/tests/test/
+          if-no-files-found: ignore
+
+      - name: Upload FracturedSMP-5.0.0.jar
+        uses: actions/upload-artifact@v5
+        with:
+          name: FracturedSMP-5.0.0-jar
+          path: build/libs/FracturedSMP-5.0.0.jar

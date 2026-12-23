@@ -1,0 +1,475 @@
+# FracturedSMP v5.0.0 Production Release (Paper 1.21.11) Configuration (Paper 1.21.11)
+
+storage:
+  type: sqlite # sqlite or mysql
+  sqlite:
+    file: fracturedsmp_omega.db
+  mysql:
+    host: "127.0.0.1"
+    port: 3306
+    database: "fracturedsmp"
+    username: "root"
+    password: ""
+    pool-size: 10
+    use-ssl: false
+
+optionalPlugins:
+  unstableCore: true
+  citizens: true
+  protocolLib: true
+  luckPerms: true
+  luckPermsSyncRoles: true
+  vault: true
+  placeholderAPI: true
+  floodgate: true
+  worldGuard: true
+  coreProtect: true
+  discordSRV: true
+  tab: true
+  simpleVoiceChat: true
+  votifier: true
+  viaVersion: true
+  packetEvents: true
+  grimAC: true
+  chunky: true
+  spark: true
+
+cache:
+  max-entries: 2000
+  expire-minutes: 15
+
+ui:
+  default-mode: DIALOG # DIALOG (Paper 1.21.11 native Dialog UI) or INVENTORY (classic Chest UI)
+
+chat:
+  enable-item-showcase: true # Typing [item] displays held item tooltip in chat
+  tablist-enabled: true
+  tablist-header: "\n<gradient:#3fe0d0:#7c5cff><bold>FRACTURED SMP</bold></gradient>\n<#94a3b8>Unstable SMP · Paper 1.21.11\n"
+  tablist-footer: "\n<#94a3b8>Online: <white>{online}</white> <#475569>| <#94a3b8>Ping: <#38bdf8>{ping}ms</#38bdf8> <#475569>| <#94a3b8>TPS: <#4ade80>{tps}</#4ade80>\n<gradient:#3fe0d0:#7c5cff>fracturedsmp.mcsh.gg</gradient>\n"
+
+spawn:
+  teleport-first-join: true
+  respawn-at-spawn-if-no-bed: true
+  void-rescue-y: -60
+  welcome-title: "<gradient:#3fe0d0:#7c5cff><bold>FRACTURED SMP</bold></gradient>"
+  welcome-subtitle: "<#94a3b8>Type <white>/hub</white> or <white>/rtp</white> to begin!"
+
+zones:
+  warzone-pvp-kill-bonus: "1500.00"
+  warzone-allow-building: false
+  safezone-disable-hunger: true
+  safezone-disable-fall-damage: true
+  fracturezone-mob-cash: "250.00"
+  fracturezone-ore-respawn-seconds: 45
+  fracturezone-pearl-cooldown-seconds: 15
+  fracturezone-chest-interval-minutes: 15
+
+combat:
+  tag-seconds: 15
+  kill-on-logout: true
+  spawn-combat-npc: true
+  combat-npc-seconds: 15
+  block-teleports-in-combat: true
+  block-safezone-entry: true
+  block-elytra-in-combat: true
+  ender-pearl-cooldown-seconds: 12
+  blocked-commands:
+    - spawn
+    - home
+    - homes
+    - sethome
+    - warp
+    - warps
+    - tpa
+    - tpaccept
+    - rtp
+    - wild
+    - back
+    - hub
+    - menu
+    - shop
+    - market
+    - sellgui
+    - ah
+    - kits
+    - kit
+    - ec
+    - enderchest
+
+rtp:
+  enabled: true
+  world: "world"
+  min-radius: 300
+  max-radius: 4500
+  cooldown-seconds: 60
+
+fracture-events:
+  enabled: true
+  auto-interval-minutes: 45
+  duration-minutes: 30
+  min-players-online: 1
+  economic-fracture-multiplier: 3.0
+  blood-moon-mob-cash-bonus: "150.00"
+
+artifacts:
+  enabled: true
+  holder-auto-bounty: "25000.00"
+  lightning-on-drop: true
+
+grace-period:
+  enabled: true
+  duration-minutes: 45
+
+daily-rewards:
+  base-cash: "2500.00"
+  streak-bonus-per-day: "1000.00"
+  discord-link-bonus: "10000.00"
+
+kill-streaks:
+  enabled: true
+  bounty-at-3: "5000.00"
+  bounty-at-5: "15000.00"
+  bounty-at-10: "50000.00"
+  clip-death-messages: true
+
+spawners:
+  enabled: true
+  max-stack-size: 64
+  require-silk-touch: true
+  prices:
+    ZOMBIE: "45000.00"
+    SKELETON: "55000.00"
+    SPIDER: "45000.00"
+    COW: "35000.00"
+    PIG: "30000.00"
+    CREEPER: "120000.00"
+    BLAZE: "180000.00"
+    IRON_GOLEM: "450000.00"
+
+fracture-dealer:
+  enabled: true
+  spawn-interval-hours: 6
+  stay-minutes: 15
+  min-players-online: 1
+
+referrals:
+  enabled: true
+  required-playtime-seconds: 3600
+  reward-cash: "25000.00"
+
+duels:
+  enabled: true
+  min-wager: "0.00"
+  max-wager: "5000000.00"
+  keep-inventory: true
+  match-timeout-seconds: 300
+
+media-rank:
+  min-views: 500
+  platforms: "YouTube Shorts, TikTok, or Instagram Reels"
+  apply-url: "https://discord.gg/fracturedsmp"
+
+end-dimension:
+  enabled: true
+  locked-by-default: true
+  default-lock-days: 7
+  egg-buff-enabled: true
+  egg-broadcast-minutes: 30
+  block-egg-in-enderchest: true
+
+world-border:
+  world: "world"
+  initial-size: 5000.0
+  weekly-expand-blocks: 2000.0
+  expand-duration-seconds: 60
+
+community-milestones:
+  enabled: true
+  ore-goal: 250000
+  mob-goal: 10000
+  crop-goal: 100000
+  reward-sell-multiplier: 2.0
+  reward-duration-minutes: 120
+
+motd:
+  enabled: true
+  line1: "<gradient:#3fe0d0:#7c5cff><bold>FracturedSMP</bold></gradient> <#94a3b8>[1.20 - 1.21] <#475569>• <#f87171><bold>Unstable Public SMP</bold>"
+  line2: "<#fbbf24>Custom Events <#475569>• <#38bdf8>Bounties <#475569>• <#4ade80><bold>100% Non-P2W</bold>"
+
+voice-chat:
+  mod-url: "https://modrinth.com/plugin/simple-voice-chat"
+
+chunk-limits:
+  enabled: true
+  max-hoppers-per-chunk: 24
+  max-pistons-per-chunk: 16
+  max-armor-stands-per-chunk: 12
+  max-minecarts-per-chunk: 12
+  max-redstone-pulses-per-sec: 40
+
+backups:
+  enabled: true
+  interval-hours: 6
+  keep-snapshots: 6
+
+scheduled-restart:
+  enabled: true
+  daily-time: "04:00"
+  combat-safe-seconds: 30
+
+input-ui:
+  use-anvil-gui: true
+
+exploit-guard:
+  enabled: true
+  strip-illegal-enchants: true
+  fix-stacked-unstackables: true
+  block-shulker-nesting: true
+  max-book-pages: 50
+  max-book-page-chars: 320
+
+alt-protection:
+  enabled: true
+  max-accounts-per-ip: 2
+  block-same-ip-refer-daily: true
+
+rules-agreement:
+  enabled: true
+  require-on-first-join: true
+
+world-boss:
+  enabled: true
+  boss-max-health: 1200.0
+  total-cash-reward: "250000.00"
+
+cosmetics-extra:
+  custom-join-quit: true
+
+bossbar-stack:
+  enabled: true
+  show-next-event-bar: true
+  show-fracture-zone-bar: true
+
+playtime-perks:
+  enabled: true
+  trash-hours: 5
+  craft-hours: 15
+  anvil-hours: 30
+
+pve-death-coords:
+  enabled: true
+
+cash-cosmetics:
+  rename-tag-price: "100000.00"
+  team-banner-price: "150000.00"
+  glow-outline-price: "75000.00"
+  glow-duration-minutes: 60
+
+coinflip:
+  enabled: true
+  min-wager: "1000.00"
+  max-wager: "10000000.00"
+  tax-percent: 2.0
+
+polls:
+  default-duration-seconds: 120
+
+combat-meta:
+  enabled: true
+  mace-max-damage: 22.0
+  crystal-damage-multiplier: 0.70
+  anchor-damage-multiplier: 0.75
+  pearl-cooldown-seconds: 12
+  global-pearl-cooldown: true
+  kill-streak-auras: true
+
+fracture-pit:
+  enabled: true
+  jump-pad-boost-y: 1.55
+  jump-pad-forward: 0.65
+
+shrines:
+  enabled: true
+  refill-interval-minutes: 120
+
+combat-watch:
+  enabled: true
+  max-reach-blocks: 3.65
+  max-cps-threshold: 18
+  alert-flag-threshold: 3
+
+qol-enchants:
+  enabled: true
+  max-timber-logs: 32
+  prices:
+    auto_smelt: "35000.00"
+    telepathy: "40000.00"
+    timber: "45000.00"
+    replanter: "30000.00"
+    exp_boost: "50000.00"
+    magnet: "45000.00"
+
+player-warps:
+  enabled: true
+  create-cost: "10000.00"
+  max-per-player: 3
+
+airdrops:
+  enabled: true
+  interval-minutes: 45
+  min-players-online: 2
+  cash-bonus: "25000.00"
+
+economy:
+  currency-symbol: "$"
+  starting-balance: "500.00"
+  pay-minimum: "0.01"
+  pay-maximum: "100000000.00"
+  pay-fee-basis-points: 0
+  auction-tax-percent: 3.5
+  orders-tax-percent: 4.0 # Quietly drains 4% on every /orders payout to stop inflation
+  auction-duration-hours: 48
+  auction-snipe-window-seconds: 15
+  auction-snipe-extend-seconds: 30
+  auction-min-bid-increment-percent: 5.0
+  max-auctions-per-player: 15
+  bounty-minimum: "5000.00"
+  security-spike-threshold: "250000.00"
+  audit-log-threshold: "50000.00" # Logs all transfers/sales >= $50k to economy_logs
+  daily-sell-cap: "250000.00" # Anti-rich-get-richer daily shop sell cap (0 to disable)
+
+dynamic-market:
+  enabled: true
+  elasticity: 0.015
+  mean-reversion-rate: 0.05
+  min-multiplier: 0.40
+  max-multiplier: 2.50
+  volatile-deals-count: 3
+  volatile-sell-bonus: 1.65
+  volatile-buy-discount: 0.75
+  volatile-rotation-minutes: 60
+
+teams:
+  base-max-members: 6
+  bank-max-withdraw-percent: 80.0
+  bank-withdraw-cooldown-seconds: 300
+  bank-min-reserve: "100.00"
+  base-max-homes: 2
+  base-max-warps: 2
+  max-allies: 2 # Formal allies get green nametags & friendly-fire off
+  upkeep:
+    enabled: true
+    min-members-for-tax: 5
+    daily-tax-percent: 2.0
+  upgrades:
+    slots-cost-base: "100000.00"
+    homes-cost-base: "75000.00"
+    haste-cost-base: "250000.00"
+
+teleport:
+  warmup-seconds: 3
+  tpa-expire-seconds: 60
+  cancel-on-move: true
+  cancel-on-damage: true
+  default-home-limit: 3
+
+security:
+  rate-limit:
+    commands-per-window: 12
+    window-seconds: 5
+  freeze:
+    allowed-commands:
+      - msg
+      - reply
+      - r
+      - mail
+      - mailbox
+      - settings
+      - tc
+
+performance:
+  mspt-elevated-threshold: 35.0
+  mspt-critical-threshold: 40.0
+  mspt-recovery-threshold: 30.0
+  auto-mitigate-on-critical: true
+  mitigated-simulation-distance: 5
+  gui-animations: true
+
+resource-pack:
+  use-glyph-badges: false # Set true after hosting FracturedSMP-ResourcePack-1.21.11.zip in server.properties
+
+trade:
+  enabled: true
+  countdown-seconds: 3
+  max-distance-blocks: 0 # 0 = anywhere in same world, >0 = radius check
+
+scoreboard:
+  enabled: true
+  title: "<gradient:#3fe0d0:#7c5cff><bold>FRACTURED SMP</bold></gradient>"
+  server-ip: "fracturedsmp.mcsh.gg"
+
+modules:
+  economy: true
+  market: true
+  auctionhouse: true
+  orders: true
+  bounties: true
+  teams: true
+  homes: true
+  warps: true
+  tpa: true
+  settings: true
+  roles: true
+  cosmetics: true
+  zones: true
+  spawn: true
+  airdrops: true
+  factions: true
+  wars: true
+  donations: true
+  discord: true
+  integrations: true
+  fracture_events: true
+  artifacts: true
+  grace: true
+  daily: true
+  spawners: true
+  dealer: true
+  referrals: true
+  duels: true
+  hall_of_fame: true
+  end_dimension: true
+  world_border: true
+  milestones: true
+  voteparty: true
+  motd: true
+  trade: true
+  packet_visuals: true
+  chunk_limits: true
+  backups: true
+  restarts: true
+  exploit_guard: true
+  alt_protection: true
+  rules: true
+  patch_notes: true
+  reports: true
+  boosters: true
+  world_boss: true
+  coinflip: true
+  polls: true
+  retention: true
+  combat_meta: true
+  fracture_pit: true
+  shrines: true
+  team_vault: true
+  combat_watch: true
+  qol_enchants: true
+  player_warps: true
+  launch: true
+  kits: true
+  mailbox: true
+  scoreboard: true
+  unstable: true
+  holograms: true
+  npcs: true
+  staff: true

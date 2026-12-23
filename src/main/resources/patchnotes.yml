@@ -1,0 +1,14 @@
+# FracturedSMP v5.0.0 — Interactive Written Book Patch Notes
+# Bump "version" whenever you ship a new update so every player sees the book once on next login!
+
+patch-notes:
+  enabled: true
+  version: "5.0.0"
+  title: "FracturedSMP v5.0 Release"
+  author: "FracturedSMP Team"
+  gift-cash: "5000.00"
+  gift-item: "GOLDEN_APPLE"
+  gift-amount: 3
+  pages:
+    - "<gradient:#3fe0d0:#7c5cff><bold>FRACTURED SMP v5.0</bold></gradient>\n<#475569>━━━━━━━━━━━━━━━━\n<#0f172a>Welcome to Season 1 Release!\n\n<#0f766e>• <#0f172a>Rotating Fracture Events\n<#0f766e>• <#0f172a>1-of-1 Fracture Artifacts\n<#0f766e>• <#0f172a>6 QoL Custom Enchants\n<#0f766e>• <#0f172a>Public Player Warps\n<#0f766e>• <#0f172a>100% Non-P2W Fair Play"
+    - "<#b45309><bold>QUICK COMMANDS</bold>\n<#475569>━━━━━━━━━━━━━━━━\n<#0f172a>/menu — Unified Hub\n/rtp — Explore Wilderness\n/orders — Fast Newbie Cash\n/enchants — QoL Enchants\n/pwarp — Player Warps\n/trade & /cf — Safe Trading\n\n<#16a34a><bold><click:run_command:'/patchnotes claim'>[★ CLAIM LAUNCH GIFT]</click></bold>"
