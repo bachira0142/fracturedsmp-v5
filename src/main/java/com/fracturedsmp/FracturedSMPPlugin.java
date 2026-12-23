@@ -221,6 +221,7 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         );
         this.announcer = new BossBarAnnouncer(this, sounds);
         this.economy = new EconomyService(this, database, audit, cache);
+        this.holograms = new HologramService(this, economy);
         this.economy.setDiscord(discord);
         this.zones = new ZoneService(this, database, economy);
         this.combatTag = new CombatTagService(this, database, zones);
@@ -257,6 +258,7 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         this.cosmetics = new CosmeticsService(this, database, economy);
         this.teams = new TeamService(this, database, economy);
         this.factions = new FactionService(this, database);
+        this.scoreboard = new ScoreboardModule(this, database, economy, teams, factions, settings, combatTag, vanishService, zones);
         this.warEvents = new WarEventService(this, factions, economy, sounds);
         this.donations = new DonationGoalService(this, database, cosmetics, announcer);
         this.homeWarps = new HomeWarpService(this, database);
@@ -270,6 +272,7 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         this.dailyRewards = new DailyRewardService(this, database, economy, mailbox, cosmetics, optionalBridge);
         this.spawners = new SpawnerService(this, database, economy, mailbox);
         this.dealer = new FractureDealerService(this, menuManager, economy, mailbox, zones, unstable, announcer, discord);
+        this.referrals = new ReferralService(this, database, economy, mailbox, scoreboard, dealer);
         this.duels = new DuelService(this, database, economy, combatTag);
         this.trades = new TradeService(this, economy, mailbox, combatTag, sounds);
         this.hallOfFame = new HallOfFameService(this, database, economy, holograms, optionalBridge);
@@ -306,9 +309,6 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         this.dailyRewards.setAltProtection(altProtection);
         this.referrals.setAltProtection(altProtection);
         this.npcs = new NpcService(this, database, optionalBridge);
-        this.holograms = new HologramService(this, economy);
-        this.scoreboard = new ScoreboardModule(this, database, economy, teams, factions, settings, combatTag, vanishService, zones);
-        this.referrals = new ReferralService(this, database, economy, mailbox, scoreboard, dealer);
 
         this.roles.setLuckPerms(luckPerms);
         this.roles.setGrace(grace);
