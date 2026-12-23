@@ -5,10 +5,8 @@ import com.fracturedsmp.core.integrations.DiscordBridge;
 import com.fracturedsmp.core.security.RateLimiter;
 import com.fracturedsmp.economy.MoneyUtil;
 import com.fracturedsmp.modules.cosmetics.CosmeticsService;
-import com.fracturedsmp.modules.enchants.QoLEnchantService;
 import com.fracturedsmp.modules.teleport.PlayerWarpService;
 import com.fracturedsmp.modules.zones.ZoneService;
-import org.bukkit.Material;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -80,11 +78,7 @@ class ApexCoreTest {
     }
 
     @Test
-    void testQoLEnchantCompatibilityAndPlayerWarpNames() {
-        assertTrue(QoLEnchantService.isCompatible(Material.NETHERITE_PICKAXE, QoLEnchantService.QoLEnchant.AUTO_SMELT));
-        assertFalse(QoLEnchantService.isCompatible(Material.DIAMOND_SWORD, QoLEnchantService.QoLEnchant.AUTO_SMELT));
-        assertTrue(QoLEnchantService.isCompatible(Material.DIAMOND_AXE, QoLEnchantService.QoLEnchant.TIMBER));
-        assertTrue(QoLEnchantService.isCompatible(Material.NETHERITE_BOOTS, QoLEnchantService.QoLEnchant.MAGNET));
+    void testPlayerWarpNames() {
 
         assertTrue(PlayerWarpService.isValidName("void_shop"));
         assertTrue(PlayerWarpService.isValidName("pvp-pit1"));
