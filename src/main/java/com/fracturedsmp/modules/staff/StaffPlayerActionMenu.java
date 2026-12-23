@@ -31,7 +31,7 @@ public final class StaffPlayerActionMenu extends ReactiveMenu {
         fillBorder(GuiTheme.borderDark());
         Player target = Bukkit.getPlayer(targetUuid);
         boolean online = target != null && target.isOnline();
-        boolean frozen = plugin.getFreeze().isFrozen(targetUuid);
+        boolean frozen = plugin.getFreezeService().isFrozen(targetUuid);
         ModerationService.MuteEntry mute = plugin.getModeration().getActiveMute(targetUuid);
 
         ItemStack profile = GuiTheme.button(
@@ -72,7 +72,7 @@ public final class StaffPlayerActionMenu extends ReactiveMenu {
                 GuiTheme.MUTED + "Instantly locks movement & triggers SS alert."), e -> {
             if (!viewer.hasPermission("fractured.staff.freeze")) { playError(viewer); return; }
             if (!online) { playError(viewer); return; }
-            boolean now = plugin.getFreeze().toggleFreeze(viewer, target);
+            boolean now = plugin.getFreezeService().toggle(target);
             playClick(viewer);
             viewer.sendActionBar(GuiTheme.mm(now ? GuiTheme.DANGER + "❄ Froze " + targetName : GuiTheme.SUCCESS + "✔ Unfroze " + targetName));
             refresh(viewer);

@@ -473,12 +473,12 @@ public final class TradeService implements Listener {
         for (int i = 0; i < 16; i++) {
             if (s.items1[i] != null && !s.items1[i].getType().isAir()) {
                 if (p1 != null && p1.isOnline()) mailbox.deliverOrMail(p1, s.items1[i], "Trade Return");
-                else mailbox.addMail(s.p1Id, s.items1[i], "Trade Return");
+                else mailbox.store(s.p1Id, s.items1[i], "Trade Return");
                 s.items1[i] = null;
             }
             if (s.items2[i] != null && !s.items2[i].getType().isAir()) {
                 if (p2 != null && p2.isOnline()) mailbox.deliverOrMail(p2, s.items2[i], "Trade Return");
-                else mailbox.addMail(s.p2Id, s.items2[i], "Trade Return");
+                else mailbox.store(s.p2Id, s.items2[i], "Trade Return");
                 s.items2[i] = null;
             }
         }

@@ -597,6 +597,7 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
     public EconomyService getEconomy() { return economy; }
     public DynamicMarketEngine getDynamicMarket() { return dynamicMarket; }
     public MailboxService getMailbox() { return mailbox; }
+    public ScoreboardModule getScoreboard() { return scoreboard; }
     public ShopCatalog getShopCatalog() { return shopCatalog; }
     public AuctionService getAuctions() { return auctions; }
     public OrdersService getOrders() { return orders; }

@@ -36,7 +36,7 @@ public final class StaffPlayerDashboardMenu extends PaginatedReactiveMenu<Player
 
     @Override
     protected ItemStack renderEntry(Player viewer, Player target) {
-        boolean frozen = plugin.getFreeze().isFrozen(target.getUniqueId());
+        boolean frozen = plugin.getFreezeService().isFrozen(target.getUniqueId());
         boolean vanished = plugin.getVanishService().isVanished(target.getUniqueId());
         ModerationService.MuteEntry mute = plugin.getModeration().getActiveMute(target.getUniqueId());
         String team = plugin.getTeams().getPlayerTeam(target.getUniqueId());

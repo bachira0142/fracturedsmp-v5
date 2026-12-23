@@ -1,6 +1,7 @@
 package com.fracturedsmp.commands;
 
 import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.config.SoundProfile;
 import com.fracturedsmp.core.security.AuditService;
 import com.fracturedsmp.core.ui.GuiTheme;
 import com.fracturedsmp.core.ui.SellBoxMenu;

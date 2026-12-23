@@ -138,7 +138,7 @@ public final class ServerHubMenu extends ReactiveMenu {
             playClick(viewer);
             Bukkit.getScheduler().runTask(plugin, () -> {
                 viewer.closeInventory();
-                plugin.getSpawnService().randomTeleport(viewer);
+                plugin.getSpawn().randomTeleport(viewer);
             });
         });
 
@@ -193,7 +193,7 @@ public final class ServerHubMenu extends ReactiveMenu {
         setSlot(29, GuiTheme.button(Material.RED_BED, GuiTheme.SUCCESS + "<bold>Personal Homes</bold>", false,
                 GuiTheme.MUTED + "Manage & warp to your saved homes."), e -> {
             playClick(viewer);
-            manager.push(viewer, new HomesMenu(manager, plugin.getHomeWarps(), plugin.getTeleports(), plugin.getRoles()));
+            manager.push(viewer, new HomesMenu(manager, plugin.getHomeWarps(), plugin.getTeleports(), plugin.getRoles().getHomeLimit(viewer.getUniqueId())));
         });
 
         setSlot(30, GuiTheme.button(Material.CHEST, GuiTheme.GOLD + "<bold>Kits (R-Click Preview)</bold>", false,
@@ -298,7 +298,7 @@ public final class ServerHubMenu extends ReactiveMenu {
             playClick(viewer);
             Bukkit.getScheduler().runTask(plugin, () -> {
                 viewer.closeInventory();
-                plugin.getSpawnService().teleportToSpawn(viewer);
+                plugin.getSpawn().teleportToSpawn(viewer);
             });
         });
     }

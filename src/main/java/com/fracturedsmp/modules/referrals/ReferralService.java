@@ -160,7 +160,7 @@ public final class ReferralService {
                 economy.deposit(referrerId, rewardCents, "referral:friend:" + p.getName());
             }
             mailbox.deliverOrMail(p, dealer.createCrateKey(1), "Referral Reward");
-            mailbox.addMail(referrerId, dealer.createCrateKey(1), "Referral Reward (" + p.getName() + ")");
+            mailbox.store(referrerId, dealer.createCrateKey(1), "Referral Reward (" + p.getName() + ")");
 
             String fmt = MoneyUtil.format(economy.symbol(), rewardCents);
             p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "<bold>🎁 REFERRAL COMPLETE!</bold> "
