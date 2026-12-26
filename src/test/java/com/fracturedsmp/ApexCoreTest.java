@@ -184,4 +184,28 @@ class ApexCoreTest {
         assertEquals("__spawn__", WorldTeleportService.normalizeWorldAlias("spawn", "world"));
         assertEquals("custom_pvp", WorldTeleportService.normalizeWorldAlias("custom_pvp", "world"));
     }
+
+    @Test
+    void testAllBundledYamlResourcesParseCleanly() throws Exception {
+        try (java.io.InputStream in = getClass().getClassLoader().getResourceAsStream("plugin.yml")) {
+            assertNotNull(in, "plugin.yml must be present on classpath");
+            org.bukkit.plugin.PluginDescriptionFile pdf = new org.bukkit.plugin.PluginDescriptionFile(in);
+            assertEquals("FracturedSMP", pdf.getName());
+            assertEquals("6.2.0", pdf.getVersion());
+            assertFalse(pdf.getCommands().isEmpty());
+        }
+        String[] configs = {
+                "auth.yml", "config.yml", "crates.yml", "discord.yml", "donations.yml",
+                "factions.yml", "kits.yml", "messages.yml", "patchnotes.yml",
+                "roles.yml", "sounds.yml", "tags.yml", "unstable.yml", "votes.yml"
+        };
+        for (String name : configs) {
+            try (java.io.InputStream in = getClass().getClassLoader().getResourceAsStream(name)) {
+                assertNotNull(in, name + " must exist");
+                org.bukkit.configuration.file.YamlConfiguration yml = new org.bukkit.configuration.file.YamlConfiguration();
+                yml.load(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+                assertFalse(yml.getKeys(false).isEmpty(), name + " must not be empty");
+            }
+        }
+    }
 }

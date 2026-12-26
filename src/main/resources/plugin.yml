@@ -3,7 +3,7 @@ version: '6.2.0'
 main: com.fracturedsmp.FracturedSMPPlugin
 api-version: '1.21.11'
 load: POSTWORLD
-description: FracturedSMP v6.0.0 OMEGA - Complete Unified All-in-One Paper 1.21.11 SMP Core combining v3, v4.2 & v5: Player-Driven Economy (Orders/AH/Trade/Rotating BM), Custom Crates (Orbital Stab/Wither/Nuke + CS:GO Roulette), Live Voting & VoteParty, Clans + Clan Wars, Built-in PBKDF2 Auth, Cuboid Areas, Shards, Anti-Dupe SecurityMonitor, Hot-Path Profiler & 29+ Plugin Bridges.
+description: "FracturedSMP v6.2.0 OMEGA - Complete Unified All-in-One Paper 1.21.11 SMP Core combining v3, v4.2 & v5: Player-Driven Economy (Orders/AH/Trade/Rotating BM), Custom Crates (Orbital Stab/Wither/Nuke + CS:GO Roulette), Live Voting & VoteParty, Clans + Clan Wars, Built-in PBKDF2 Auth, Cuboid Areas, Shards, Anti-Dupe SecurityMonitor, Hot-Path Profiler & 29+ Plugin Bridges."
 authors: [Balaganeshan, FracturedSMP]
 website: https://github.com/Vsad-Laboratories/fractured-smp-plugin
 softdepend:
@@ -47,422 +47,422 @@ softdepend:
   - spark
 commands:
   fs:
-    description: Unified FracturedSMP v6.0 control, hot-path timings, diagnostics & admin command.
-    usage: /fs <version|hooks|cache|reload|launch|backup|restart|ecoaudit|retention|flags|ipwhitelist|newseason|module|tps|mspt|memory|lagreport|maintenance|broadcast|immortal|deathban>
+    description: "Unified FracturedSMP v6.0 control, hot-path timings, diagnostics & admin command."
+    usage: "/fs <version|hooks|cache|reload|launch|backup|restart|ecoaudit|retention|flags|ipwhitelist|newseason|module|tps|mspt|memory|lagreport|maintenance|broadcast|immortal|deathban>"
     aliases: [fractured, fracturedsmp, corereload, fsreload]
   hub:
-    description: Opens the FracturedSMP Master GUI Hub.
-    usage: /hub [dialog|inv]
+    description: "Opens the FracturedSMP Master GUI Hub."
+    usage: "/hub [dialog|inv]"
     aliases: [menu]
   market:
-    description: Opens the 100% Player-Driven Exchange (Buy Orders & Auction House).
-    usage: /market [dialog|inv]
+    description: "Opens the 100% Player-Driven Exchange (Buy Orders & Auction House)."
+    usage: "/market [dialog|inv]"
     aliases: [exchange, pmarket]
   ah:
-    description: Opens the Auction House or lists an item (Buy-Now + Live Bidding).
-    usage: /ah [sell <buyNow> [startBid]]
+    description: "Opens the Auction House or lists an item (Buy-Now + Live Bidding)."
+    usage: "/ah [sell <buyNow> [startBid]]"
     aliases: [auction, auctionhouse]
   orders:
-    description: Opens, quick-posts, or creates escrow-backed Player Buy Orders.
-    usage: /orders [quick|create <material> <amount> <unitPrice>]
+    description: "Opens, quick-posts, or creates escrow-backed Player Buy Orders."
+    usage: "/orders [quick|create <material> <amount> <unitPrice>]"
     aliases: [order]
   blackmarket:
-    description: Opens the Rotating Limited-Stock Black Market (Cash & Shards).
-    usage: /blackmarket [dialog|inv|restock]
+    description: "Opens the Rotating Limited-Stock Black Market (Cash & Shards)."
+    usage: "/blackmarket [dialog|inv|restock]"
     aliases: [bm]
   trade:
-    description: Opens a safe split-screen /trade GUI with 3-second lock-in countdown.
-    usage: /trade <player|accept|deny>
+    description: "Opens a safe split-screen /trade GUI with 3-second lock-in countdown."
+    usage: "/trade <player|accept|deny>"
     aliases: [swap]
   bounty:
-    description: Opens the PvP Bounties GUI or places a bounty on a player.
-    usage: /bounty [set <player> <amount>]
+    description: "Opens the PvP Bounties GUI or places a bounty on a player."
+    usage: "/bounty [set <player> <amount>]"
     aliases: [bounties]
   tag:
-    description: Opens Special & Custom Tags GUI or manages custom tags.
-    usage: /tag [custom <text>|clear|give <player> <tagId>|setcustom <player> <text>]
+    description: "Opens Special & Custom Tags GUI or manages custom tags."
+    usage: "/tag [custom <text>|clear|give <player> <tagId>|setcustom <player> <text>]"
     aliases: [tags, titles]
   chatcolor:
-    description: Opens the Chat Color & Gradient selector GUI.
-    usage: /chatcolor [colorId|dialog|inv]
+    description: "Opens the Chat Color & Gradient selector GUI."
+    usage: "/chatcolor [colorId|dialog|inv]"
     aliases: [color, chatc]
   spawn:
-    description: Teleports any player to the main Server Spawn (or /spawn build for admins).
-    usage: /spawn [build]
+    description: "Teleports any player to the main Server Spawn (or /spawn build for admins)."
+    usage: "/spawn [build]"
     aliases: [hubspawn]
   setspawn:
-    description: Sets the custom server spawn location at your feet.
-    usage: /setspawn
+    description: "Sets the custom server spawn location at your feet."
+    usage: "/setspawn"
     permission: fractured.spawn.manage
   world:
-    description: Teleports directly to the Survival Overworld (/world) or any loaded world (/world <name>).
-    usage: /world [overworld|nether|end|spawn|<world>|list|setspawn|create <name> [type]]
+    description: "Teleports directly to the Survival Overworld (/world) or any loaded world (/world <name>)."
+    usage: "/world [overworld|nether|end|spawn|<world>|list|setspawn|create <name> [type]]"
     aliases: [wrold, overworld]
   worlds:
-    description: Opens the interactive Worlds & Dimensions Teleport GUI.
-    usage: /worlds
+    description: "Opens the interactive Worlds & Dimensions Teleport GUI."
+    usage: "/worlds"
     aliases: [dimensions, worldlist]
   mvtp:
-    description: Multiverse-style world teleport for everyone (/mvtp <world>) and staff (/mvtp <player> <world>).
-    usage: /mvtp <world> [player] | /mvtp <player> <world>
+    description: "Multiverse-style world teleport for everyone (/mvtp <world>) and staff (/mvtp <player> <world>)."
+    usage: "/mvtp <world> [player] | /mvtp <player> <world>"
     aliases: [wtp, worldtp]
   zone:
-    description: Manages SafeZones and WarZones.
-    usage: /zone <setspawn <r>|setwarzone <r>|setfracture <r>|create <name> <SAFEZONE|WARZONE|FRACTUREZONE> <r>|delete <name>|list|info>
+    description: "Manages SafeZones and WarZones."
+    usage: "/zone <setspawn <r>|setwarzone <r>|setfracture <r>|create <name> <SAFEZONE|WARZONE|FRACTUREZONE> <r>|delete <name>|list|info>"
     aliases: [zones, warzone]
   rtp:
-    description: Safely random-teleports you into Overworld, Nether, End, or any specified world.
-    usage: /rtp [world]
+    description: "Safely random-teleports you into Overworld, Nether, End, or any specified world."
+    usage: "/rtp [world]"
     aliases: [wild, wildtp]
   back:
-    description: Teleports back to your last death or teleport location.
-    usage: /back
+    description: "Teleports back to your last death or teleport location."
+    usage: "/back"
   fracture:
-    description: Manages rotating server-wide Fracture Events (Blood Moon, Gravity Shift, Rift, Economic Fracture).
-    usage: /fracture <status|start <blood_moon|gravity_shift|fracture_rift|economic_fracture> [mins]|stop>
+    description: "Manages rotating server-wide Fracture Events (Blood Moon, Gravity Shift, Rift, Economic Fracture)."
+    usage: "/fracture <status|start <blood_moon|gravity_shift|fracture_rift|economic_fracture> [mins]|stop>"
     aliases: [fevent, event]
   artifact:
-    description: Lists or spawns 1-of-1 server-unique Unstable Artifacts.
-    usage: /artifact <list|spawn <fractured_mace|void_scythe|chrono_blade|solar_bow> [player]|reset <id>>
+    description: "Lists or spawns 1-of-1 server-unique Unstable Artifacts."
+    usage: "/artifact <list|spawn <fractured_mace|void_scythe|chrono_blade|solar_bow> [player]|reset <id>>"
     aliases: [artifacts, relics]
   grace:
-    description: Checks your Newbie PvP Grace Period or disables it early.
-    usage: /grace [disable]
+    description: "Checks your Newbie PvP Grace Period or disables it early."
+    usage: "/grace [disable]"
     aliases: [newbie, pvpprotect]
   daily:
-    description: Claims your streak-based Daily Reward.
-    usage: /daily
+    description: "Claims your streak-based Daily Reward."
+    usage: "/daily"
     aliases: [dailyreward, rewards]
   discordreward:
-    description: Claims your one-time reward for linking your Discord account.
-    usage: /discordreward
+    description: "Claims your one-time reward for linking your Discord account."
+    usage: "/discordreward"
     aliases: [dreward, linkreward]
   spawner:
-    description: Opens the Stackable Spawners Shop or buys a raidable spawner.
-    usage: /spawner [buy <type>]
+    description: "Opens the Stackable Spawners Shop or buys a raidable spawner."
+    usage: "/spawner [buy <type>]"
     aliases: [spawners]
   dealer:
-    description: Checks Fracture Dealer location or spawns the Wandering Black Market NPC.
-    usage: /dealer [status|spawn [here]|despawn]
+    description: "Checks Fracture Dealer location or spawns the Wandering Black Market NPC."
+    usage: "/dealer [status|spawn [here]|despawn]"
     aliases: [fracturedealer, wanderer]
   refer:
-    description: Refer the friend who invited you — both earn rewards at 1h active playtime!
-    usage: /refer <player|status>
+    description: "Refer the friend who invited you — both earn rewards at 1h active playtime!"
+    usage: "/refer <player|status>"
     aliases: [referral, invite]
   duel:
-    description: Challenge players to wagered 1v1 arena duels or spectate live matches.
-    usage: /duel <<player> [wager]|accept|deny|spectate|leave|setarena <1|2|spec>>
+    description: "Challenge players to wagered 1v1 arena duels or spectate live matches."
+    usage: "/duel <<player> [wager]|accept|deny|spectate|leave|setarena <1|2|spec>>"
     aliases: [duels, wager]
   killeffect:
-    description: Choose your cosmetic Kill Effect & Kill Message style (100% Non-P2W).
-    usage: /killeffect [effect|message]
+    description: "Choose your cosmetic Kill Effect & Kill Message style (100% Non-P2W)."
+    usage: "/killeffect [effect|message]"
     aliases: [killeffects, killmsg]
   media:
-    description: View free [Media] creator rank requirements or grant Media rank (staff).
-    usage: /media [grant <player>]
+    description: "View free [Media] creator rank requirements or grant Media rank (staff)."
+    usage: "/media [grant <player>]"
     aliases: [creator, yt]
   hof:
-    description: Spawns or refreshes Seasonal Hall of Fame statues (#1 Richest, #1 Killer, #1 Team).
-    usage: /hof <build|refresh>
+    description: "Spawns or refreshes Seasonal Hall of Fame statues (#1 Richest, #1 Killer, #1 Team)."
+    usage: "/hof <build|refresh>"
     aliases: [halloffame]
     permission: fractured.hof.manage
   end:
-    description: Checks End Opening countdown, Dragon Egg location, or locks/unlocks The End.
-    usage: /end <status|egg|lock <7d|12h>|unlock>
+    description: "Checks End Opening countdown, Dragon Egg location, or locks/unlocks The End."
+    usage: "/end <status|egg|lock <7d|12h>|unlock>"
     aliases: [endgame, dragonegg]
   border:
-    description: Manages the Smart World Border & Border Fracture expansions.
-    usage: /border <status|init [size]|expand [blocks] [seconds]|set <size>>
+    description: "Manages the Smart World Border & Border Fracture expansions."
+    usage: "/border <status|init [size]|expand [blocks] [seconds]|set <size>>"
     aliases: [worldborder, wb]
   milestone:
-    description: Views the Server-Wide Community Milestone goal and personal unlockable titles.
-    usage: /milestone [status|progress|complete]
+    description: "Views the Server-Wide Community Milestone goal and personal unlockable titles."
+    usage: "/milestone [status|progress|complete]"
     aliases: [milestones, goalboard]
   vote:
-    description: Opens clickable Vote GUI & chat links (admins: /vote addlink, removelink, test).
-    usage: /vote [top|chat|addlink <id> <url> [name]|removelink <id>|test <player>]
+    description: "Opens clickable Vote GUI & chat links (admins: /vote addlink, removelink, test)."
+    usage: "/vote [top|chat|addlink <id> <url> [name]|removelink <id>|test <player>]"
     aliases: [votes]
   voteparty:
-    description: Checks VoteParty countdown or triggers/adds votes (admin).
-    usage: /voteparty [status|add <player>|trigger]
+    description: "Checks VoteParty countdown or triggers/adds votes (admin)."
+    usage: "/voteparty [status|add <player>|trigger]"
     aliases: [vp]
   voice:
-    description: Checks Proximity Voice Chat (Simple Voice Chat) status and mod link.
-    usage: /voice
+    description: "Checks Proximity Voice Chat (Simple Voice Chat) status and mod link."
+    usage: "/voice"
     aliases: [vc, voicechat]
   rules:
-    description: Opens the interactive FracturedSMP Rules & First-Join Agreement.
-    usage: /rules [agree]
+    description: "Opens the interactive FracturedSMP Rules & First-Join Agreement."
+    usage: "/rules [agree]"
     aliases: [agreement]
   patchnotes:
-    description: Opens the interactive Patch Notes Written Book and Update Gift claim.
-    usage: /patchnotes [claim]
+    description: "Opens the interactive Patch Notes Written Book and Update Gift claim."
+    usage: "/patchnotes [claim]"
     aliases: [updates, changelog]
   report:
-    description: Reports a rule-breaking player directly to Staff & Discord with telemetry.
-    usage: /report <player> <reason>
+    description: "Reports a rule-breaking player directly to Staff & Discord with telemetry."
+    usage: "/report <player> <reason>"
   bug:
-    description: Reports a server bug directly to Staff & Discord with coordinates & TPS.
-    usage: /bug <details>
+    description: "Reports a server bug directly to Staff & Discord with coordinates & TPS."
+    usage: "/bug <details>"
     aliases: [bugreport]
   booster:
-    description: Views or activates Non-P2W Server-Wide 2x XP / 2x Sell Boosters.
-    usage: /booster <status|activate <xp|sell>|give <player> <xp|sell> [mins]>
+    description: "Views or activates Non-P2W Server-Wide 2x XP / 2x Sell Boosters."
+    usage: "/booster <status|activate <xp|sell>|give <player> <xp|sell> [mins]>"
     aliases: [boosters]
   thank:
-    description: Thanks the active Server-Wide Booster supporter for a small bonus!
-    usage: /thank
+    description: "Thanks the active Server-Wide Booster supporter for a small bonus!"
+    usage: "/thank"
     aliases: [tip]
   boss:
-    description: Checks or spawns the Mid-Season World Boss (The Fractured Warden).
-    usage: /boss <status|spawn|kill>
+    description: "Checks or spawns the Mid-Season World Boss (The Fractured Warden)."
+    usage: "/boss <status|spawn|kill>"
     aliases: [worldboss, warden]
   nick:
-    description: Sets a cosmetic nickname (with anti-impersonation protection).
-    usage: /nick <name|reset>
+    description: "Sets a cosmetic nickname (with anti-impersonation protection)."
+    usage: "/nick <name|reset>"
     aliases: [nickname]
   hat:
-    description: Wears your held cosmetic block as a hat (100% Non-P2W).
-    usage: /hat
+    description: "Wears your held cosmetic block as a hat (100% Non-P2W)."
+    usage: "/hat"
   stats:
-    description: Inspects any player's K/D, Playtime, Bounties Claimed, Events & Team GUI.
-    usage: /stats [player]
+    description: "Inspects any player's K/D, Playtime, Bounties Claimed, Events & Team GUI."
+    usage: "/stats [player]"
     aliases: [profile, pstats]
   trash:
-    description: Opens a disposal chest (Unlocked at 5h playtime — 100% Non-P2W).
-    usage: /trash
+    description: "Opens a disposal chest (Unlocked at 5h playtime — 100% Non-P2W)."
+    usage: "/trash"
     aliases: [disposal, bin]
   craft:
-    description: Opens a portable Crafting Table (Unlocked at 15h playtime — 100% Non-P2W).
-    usage: /craft
+    description: "Opens a portable Crafting Table (Unlocked at 15h playtime — 100% Non-P2W)."
+    usage: "/craft"
     aliases: [workbench, wbcraft]
   anvil:
-    description: Opens a portable Anvil (Unlocked at 30h playtime — 100% Non-P2W).
-    usage: /anvil
+    description: "Opens a portable Anvil (Unlocked at 30h playtime — 100% Non-P2W)."
+    usage: "/anvil"
   cashshop:
-    description: Opens High-Cost Cash Cosmetics (Hex Rename Tags, Team Banners & Glow).
-    usage: /cashshop
+    description: "Opens High-Cost Cash Cosmetics (Hex Rename Tags, Team Banners & Glow)."
+    usage: "/cashshop"
     aliases: [cosmeticshop, sinkshop]
   cf:
-    description: Taxed 50/50 Coinflip Wager GUI (2% economy sink).
-    usage: /cf [amount|cancel]
+    description: "Taxed 50/50 Coinflip Wager GUI (2% economy sink)."
+    usage: "/cf [amount|cancel]"
     aliases: [coinflip]
   poll:
-    description: Runs quick clickable in-game server polls or casts a vote.
-    usage: /poll <start <sec> <Q | Opt1 | Opt2> | vote <num> | status | end>
+    description: "Runs quick clickable in-game server polls or casts a vote."
+    usage: "/poll <start <sec> <Q | Opt1 | Opt2> | vote <num> | status | end>"
     aliases: [polls]
   clip:
-    description: Submits a 15-30s clip URL to the weekly #clip-of-the-week Discord contest.
-    usage: /clip <url> [caption]
+    description: "Submits a 15-30s clip URL to the weekly #clip-of-the-week Discord contest."
+    usage: "/clip <url> [caption]"
     aliases: [clips, submitclip]
   pit:
-    description: Manages the Spawn Fracture Pit instant-action arena & jump pads.
-    usage: /pit <info|set <radius>|addpad|clearpads|clear>
+    description: "Manages the Spawn Fracture Pit instant-action arena & jump pads."
+    usage: "/pit <info|set <radius>|addpad|clearpads|clear>"
     aliases: [fracturepit]
   shrine:
-    description: Manages Refilling Loot Shrines across the map (auto-refills every 2 hours).
-    usage: /shrine <list|create <name>|build <name>|refill|delete <name>>
+    description: "Manages Refilling Loot Shrines across the map (auto-refills every 2 hours)."
+    usage: "/shrine <list|create <name>|build <name>|refill|delete <name>>"
     aliases: [shrines, lootshrine]
   disguise:
-    description: Creator Disguise Mode for [Media] — hides real username & swaps skin while recording.
-    usage: /disguise <name|off>
+    description: "Creator Disguise Mode for [Media] — hides real username & swaps skin while recording."
+    usage: "/disguise <name|off>"
     aliases: [disg, mediadisguise]
   enchants:
-    description: Opens the 6 Non-P2W QoL Custom Enchants GUI (Auto-Smelt, Telepathy, Timber, Replanter, XP Boost, Magnet).
-    usage: /enchants
+    description: "Opens the 6 Non-P2W QoL Custom Enchants GUI (Auto-Smelt, Telepathy, Timber, Replanter, XP Boost, Magnet)."
+    usage: "/enchants"
     aliases: [qolenchants, ce]
   pwarp:
-    description: Browse, create, or teleport to Public Player Warps (/pwarp set <name> [desc]).
-    usage: /pwarp [name|set <name> [desc]|delete <name>|list]
+    description: "Browse, create, or teleport to Public Player Warps (/pwarp set <name> [desc])."
+    usage: "/pwarp [name|set <name> [desc]|delete <name>|list]"
     aliases: [pw, playerwarp, pwarps]
   airdrop:
-    description: Spawns or checks status of Warzone Supply AirDrops.
-    usage: /airdrop [drop|status]
+    description: "Spawns or checks status of Warzone Supply AirDrops."
+    usage: "/airdrop [drop|status]"
     aliases: [supplydrop, drop]
   combat:
-    description: Shows your current PvP combat-tag status.
-    usage: /combat
+    description: "Shows your current PvP combat-tag status."
+    usage: "/combat"
     aliases: [ct, combatlog]
   balance:
-    description: Shows your or another player's balance.
-    usage: /balance [player]
+    description: "Shows your or another player's balance."
+    usage: "/balance [player]"
     aliases: [bal, money]
   pay:
-    description: Sends money to another player.
-    usage: /pay <player> <amount>
+    description: "Sends money to another player."
+    usage: "/pay <player> <amount>"
   baltop:
-    description: Displays the richest players on the server.
-    usage: /baltop [page]
+    description: "Displays the richest players on the server."
+    usage: "/baltop [page]"
     aliases: [balancetop]
   eco:
-    description: Administrative economy tools.
-    usage: /eco <give|take|set> <player> <amount>
+    description: "Administrative economy tools."
+    usage: "/eco <give|take|set> <player> <amount>"
     permission: fractured.economy.admin
   audit:
-    description: Views the staff and economy audit log.
-    usage: /audit [page | player <name>]
+    description: "Views the staff and economy audit log."
+    usage: "/audit [page | player <name>]"
     permission: fractured.audit.view
   clan:
-    description: 3 Dimension Clans (VoidBorn · End, Vsaders · Overworld, Arcs · Nether) — separate from /team!
-    usage: /clan [choose|join <voidborn|vsaders|arcs>|spawn|setspawn <clan>|reset <player>|rally|setrally|recruit|accept|ally|list|leave]
+    description: "3 Dimension Clans (VoidBorn · End, Vsaders · Overworld, Arcs · Nether) — separate from /team!"
+    usage: "/clan [choose|join <voidborn|vsaders|arcs>|spawn|setspawn <clan>|reset <player>|rally|setrally|recruit|accept|ally|list|leave]"
     aliases: [clans, faction, factions, army]
   cc:
-    description: Sends a private tactical message to your Dimension Clan (VoidBorn, Vsaders, or Arcs).
-    usage: /cc <message>
+    description: "Sends a private tactical message to your Dimension Clan (VoidBorn, Vsaders, or Arcs)."
+    usage: "/cc <message>"
     aliases: [fc, clanchat, factionchat]
   war:
-    description: Launches and manages cinematic Dimension War events.
-    usage: /war <start <attacker> <defender> [mins] [title]|ally <faction> <side>|status|stop>
+    description: "Launches and manages cinematic Dimension War events."
+    usage: "/war <start <attacker> <defender> [mins] [title]|ally <faction> <side>|status|stop>"
     aliases: [warevent, wars]
   donate:
-    description: Shows the Server Upgrade Goal & Supporter Perks (or admin /donate add).
-    usage: /donate [add <player> <amount>|setgoal <amount> <title>|reset]
+    description: "Shows the Server Upgrade Goal & Supporter Perks (or admin /donate add)."
+    usage: "/donate [add <player> <amount>|setgoal <amount> <title>|reset]"
     aliases: [support, goal]
   team:
-    description: Player-Created Teams (separate from Dimension Clans) — Tags, Colors, Team Wars, Vault, Bank & Levels.
-    usage: /team [create|tag|color|war|desc|top|invite|accept|leave|kick|officer|promote|ally|enemy|neutral|vault|vaultlog|chat|bank|home|warp]
+    description: "Player-Created Teams (separate from Dimension Clans) — Tags, Colors, Team Wars, Vault, Bank & Levels."
+    usage: "/team [create|tag|color|war|desc|top|invite|accept|leave|kick|officer|promote|ally|enemy|neutral|vault|vaultlog|chat|bank|home|warp]"
     aliases: [teams, squad]
   teamwars:
-    description: Opens the live Team Wars GUI (active team wars & pending declarations).
-    usage: /teamwars
+    description: "Opens the live Team Wars GUI (active team wars & pending declarations)."
+    usage: "/teamwars"
     aliases: [twars, clanwars]
   tc:
-    description: Sends a private message to your Player Team chat.
-    usage: /tc <message>
+    description: "Sends a private message to your Player Team chat."
+    usage: "/tc <message>"
     aliases: [teamchat]
   home:
-    description: Teleports to a personal home or opens the Homes GUI.
-    usage: /home [name]
+    description: "Teleports to a personal home or opens the Homes GUI."
+    usage: "/home [name]"
     aliases: [homes]
   sethome:
-    description: Sets a personal home.
-    usage: /sethome [name]
+    description: "Sets a personal home."
+    usage: "/sethome [name]"
   delhome:
-    description: Deletes a personal home.
-    usage: /delhome <name>
+    description: "Deletes a personal home."
+    usage: "/delhome <name>"
   warp:
-    description: Teleports to a public warp or opens the Warps GUI.
-    usage: /warp [name|create <name> [cost]|delete <name>]
+    description: "Teleports to a public warp or opens the Warps GUI."
+    usage: "/warp [name|create <name> [cost]|delete <name>]"
     aliases: [warps]
   setwarp:
-    description: Creates a public server warp.
-    usage: /setwarp <name> [cost]
+    description: "Creates a public server warp."
+    usage: "/setwarp <name> [cost]"
     permission: fractured.warps.manage
   delwarp:
-    description: Deletes a public server warp.
-    usage: /delwarp <name>
+    description: "Deletes a public server warp."
+    usage: "/delwarp <name>"
     permission: fractured.warps.manage
   tpa:
-    description: Requests to teleport to another player.
-    usage: /tpa <player>
+    description: "Requests to teleport to another player."
+    usage: "/tpa <player>"
   tpaccept:
-    description: Accepts a pending teleport request.
-    usage: /tpaccept [player]
+    description: "Accepts a pending teleport request."
+    usage: "/tpaccept [player]"
     aliases: [tpyes]
   tpdeny:
-    description: Denies a pending teleport request.
-    usage: /tpdeny [player]
+    description: "Denies a pending teleport request."
+    usage: "/tpdeny [player]"
     aliases: [tpno]
   msg:
-    description: Sends a private message to a player.
-    usage: /msg <player> <message>
+    description: "Sends a private message to a player."
+    usage: "/msg <player> <message>"
     aliases: [tell, whisper, w]
   reply:
-    description: Replies to the last private message.
-    usage: /reply <message>
+    description: "Replies to the last private message."
+    usage: "/reply <message>"
     aliases: [r]
   settings:
-    description: Opens your personal Settings GUI.
-    usage: /settings
+    description: "Opens your personal Settings GUI."
+    usage: "/settings"
   crate:
-    description: Custom Crates Hub, Roulette Unboxing, Orbital Drops, Physical Crate Blocks & KeyAll.
-    usage: /crate [list|preview <id>|give <player> <id> [amt]|keyall <id> [amt]|setblock <id>|removeblock]
+    description: "Custom Crates Hub, Roulette Unboxing, Orbital Drops, Physical Crate Blocks & KeyAll."
+    usage: "/crate [list|preview <id>|give <player> <id> [amt]|keyall <id> [amt]|setblock <id>|removeblock]"
     aliases: [crates, cratepreview]
   kits:
-    description: Opens the Kits GUI.
-    usage: /kits
+    description: "Opens the Kits GUI."
+    usage: "/kits"
     aliases: [kit]
   mailbox:
-    description: Opens your delivery Mailbox GUI.
-    usage: /mailbox
+    description: "Opens your delivery Mailbox GUI."
+    usage: "/mailbox"
     aliases: [mail, collect, claims]
   role:
-    description: Manages roles with priority, inheritance, prefixes, and permissions.
-    usage: /role <list|info <player>|set <player> <role>|reset <player>>
+    description: "Manages roles with priority, inheritance, prefixes, and permissions."
+    usage: "/role <list|info <player>|set <player> <role>|reset <player>>"
     permission: fractured.role.manage
   staffmenu:
-    description: Opens the live-updating Staff Control Panel.
-    usage: /staffmenu [dialog|inv]
+    description: "Opens the live-updating Staff Control Panel."
+    usage: "/staffmenu [dialog|inv]"
     aliases: [sm]
     permission: fractured.staff.menu
   serverstatus:
-    description: Opens the live Server Status diagnostic GUI.
-    usage: /serverstatus
+    description: "Opens the live Server Status diagnostic GUI."
+    usage: "/serverstatus"
     aliases: [status]
     permission: fractured.staff.status
   freeze:
-    description: Freezes a player or opens the interactive Freeze GUI.
-    usage: /freeze [player]
+    description: "Freezes a player or opens the interactive Freeze GUI."
+    usage: "/freeze [player]"
     permission: fractured.staff.freeze
   vanish:
-    description: Toggles staff vanish mode.
-    usage: /vanish [on|off]
+    description: "Toggles staff vanish mode."
+    usage: "/vanish [on|off]"
     aliases: [v]
     permission: fractured.staff.vanish
   gm:
-    description: Changes your or another player's gamemode.
-    usage: /gm <survival|creative|adventure|spectator> [player]
+    description: "Changes your or another player's gamemode."
+    usage: "/gm <survival|creative|adventure|spectator> [player]"
     aliases: [gamemode]
     permission: fractured.staff.gamemode
   broadcast:
-    description: Broadcasts a server-wide chat + BossBar message (or -s for staff chat).
-    usage: /broadcast [-s] <message>
+    description: "Broadcasts a server-wide chat + BossBar message (or -s for staff chat)."
+    usage: "/broadcast [-s] <message>"
     aliases: [bc, alert]
     permission: fractured.staff.broadcast
   lagreport:
-    description: Writes a detailed diagnostic lag report to disk.
-    usage: /lagreport
+    description: "Writes a detailed diagnostic lag report to disk."
+    usage: "/lagreport"
     permission: fractured.staff.lagreport
   maintenance:
-    description: Controls maintenance mode.
-    usage: /maintenance <on|off|status>
+    description: "Controls maintenance mode."
+    usage: "/maintenance <on|off|status>"
     permission: fractured.staff.maintenance
   npc:
-    description: Binds right-click commands to Citizens NPCs.
-    usage: /npc <list|bind <id> <command>|unbind <id>|tutorial>
+    description: "Binds right-click commands to Citizens NPCs."
+    usage: "/npc <list|bind <id> <command>|unbind <id>|tutorial>"
     permission: fractured.npc.manage
   holo:
-    description: Spawns 3D Hoverboards (FancyHolograms/DecentHolograms/Native 1.21.11 TextDisplay).
-    usage: /holo <hub|clans|bm|orders|bounties|leaderboard|milestone|showcase <artifact>|create <text>|remove|list>
+    description: "Spawns 3D Hoverboards (FancyHolograms/DecentHolograms/Native 1.21.11 TextDisplay)."
+    usage: "/holo <hub|clans|bm|orders|bounties|leaderboard|milestone|showcase <artifact>|create <text>|remove|list>"
     permission: fractured.holo.manage
   modules:
-    description: Lists all FracturedSMP modules and status.
-    usage: /modules
+    description: "Lists all FracturedSMP modules and status."
+    usage: "/modules"
   tps:
-    description: Displays live server TPS.
-    usage: /tps
+    description: "Displays live server TPS."
+    usage: "/tps"
   mspt:
-    description: Displays live server MSPT.
-    usage: /mspt
+    description: "Displays live server MSPT."
+    usage: "/mspt"
   register:
-    description: Register your password for built-in FracturedSMP authentication.
-    usage: /register <password> <confirmPassword>
+    description: "Register your password for built-in FracturedSMP authentication."
+    usage: "/register <password> <confirmPassword>"
     aliases: [reg]
   login:
-    description: Log in to your FracturedSMP account.
-    usage: /login <password>
+    description: "Log in to your FracturedSMP account."
+    usage: "/login <password>"
     aliases: [l]
   authadmin:
-    description: Staff administration for player authentication accounts.
-    usage: /authadmin <reset <player> | status <player> | reload>
+    description: "Staff administration for player authentication accounts."
+    usage: "/authadmin <reset <player> | status <player> | reload>"
     permission: fractured.auth.admin
   area:
-    description: Create and manage cuboid Lobby & World areas using the Area Shard wand.
-    usage: /area <wand | create <name> <lobby|world> | delete <name> | list | info>
+    description: "Create and manage cuboid Lobby & World areas using the Area Shard wand."
+    usage: "/area <wand | create <name> <lobby|world> | delete <name> | list | info>"
     aliases: [areas]
   shards:
-    description: Check, transfer, or manage ledger-backed Shards currency.
-    usage: /shards [top | pay <player> <amount> | give|take|set <player> <amount>]
+    description: "Check, transfer, or manage ledger-backed Shards currency."
+    usage: "/shards [top | pay <player> <amount> | give|take|set <player> <amount>]"
     aliases: [shard]
 permissions:
   fractured.public:
