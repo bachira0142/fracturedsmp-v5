@@ -8,6 +8,7 @@ import com.fracturedsmp.economy.MoneyUtil;
 import com.fracturedsmp.modules.settings.SettingsService;
 import com.fracturedsmp.modules.factions.FactionService;
 import com.fracturedsmp.modules.bounty.BountyService;
+import com.fracturedsmp.core.integrations.TabIntegration;
 import com.fracturedsmp.modules.teams.TeamService;
 import net.kyori.adventure.text.format.NamedTextColor;
 import com.fracturedsmp.modules.grace.GracePeriodService;
@@ -53,6 +54,7 @@ public final class ScoreboardModule implements Listener {
     private final ZoneService zones;
     private GracePeriodService grace;
     private BountyService bounties;
+    private TabIntegration tabIntegration;
     private int nametagTickCounter = 0;
 
     private final Map<UUID, Scoreboard> boards = new ConcurrentHashMap<>();
@@ -75,6 +77,7 @@ public final class ScoreboardModule implements Listener {
 
     public void setGrace(GracePeriodService grace) { this.grace = grace; }
     public void setBounties(BountyService bounties) { this.bounties = bounties; }
+    public void setTabIntegration(TabIntegration tabIntegration) { this.tabIntegration = tabIntegration; }
 
     public long getPlaytimeSeconds(UUID uuid) { return playtimeSec.getOrDefault(uuid, 0L); }
     public int getKills(UUID uuid) { int[] s = stats.get(uuid); return s == null ? 0 : s[0]; }
@@ -120,13 +123,13 @@ public final class ScoreboardModule implements Listener {
                     GuiTheme.DARK + "━━━━━━━━━━━━━━━━",
                     GuiTheme.MUTED + "Balance: " + GuiTheme.GOLD + MoneyUtil.formatCompact(economy.symbol(), economy.getBalance(id)),
                     GuiTheme.MUTED + "Zone: " + zoneLabel,
-                    GuiTheme.MUTED + "Army: " + (factions.getPlayerFaction(id) != null ? factions.getPlayerFaction(id).tag() : (teamName == null ? GuiTheme.DARK + "None" : GuiTheme.ACCENT + "[" + teamName + "]")),
+                    GuiTheme.MUTED + "Clan: " + (factions.getPlayerFaction(id) != null ? factions.getPlayerFaction(id).tag() : GuiTheme.DARK + "None (/clan)"),
+                    GuiTheme.MUTED + "Team: " + (teams.getFormattedClanTag(id) != null ? GuiTheme.ACCENT + "[" + teams.getFormattedClanTag(id) + "]" : GuiTheme.DARK + "Solo"),
                     combatRem > 0 ? GuiTheme.DANGER + "⚔ Combat: <white>" + combatRem + "s"
                             : ((grace != null && grace.isProtected(id)) ? GuiTheme.SUCCESS + "🛡 Grace: <white>" + grace.formattedRemaining(id)
                             : GuiTheme.MUTED + "Online: <white>" + visibleOnline),
                     GuiTheme.MUTED + "K/D: <#4ade80>" + kd[0] + GuiTheme.DARK + " / " + "<#f87171>" + kd[1],
-                    GuiTheme.MUTED + "Time: <white>" + (pt / 3600) + "h " + ((pt % 3600) / 60) + "m",
-                    GuiTheme.MUTED + "Ping: <#38bdf8>" + p.getPing() + "ms",
+                    GuiTheme.MUTED + "Time: <white>" + (pt / 3600) + "h " + ((pt % 3600) / 60) + "m " + GuiTheme.DARK + "| <#38bdf8>" + p.getPing() + "ms",
                     GuiTheme.DARK + "━━━━━━━━━━━━━━━━ ",
                     GuiTheme.PRIMARY + ip
             );
@@ -140,7 +143,7 @@ public final class ScoreboardModule implements Listener {
                     prev[i] = line;
                 }
             }
-            if (refreshTags) updateRelationNametags(p, sb, teamName);
+            if (refreshTags && (tabIntegration == null || !tabIntegration.yieldNametagsToTab())) updateRelationNametags(p, sb, teamName);
         }
     }
 

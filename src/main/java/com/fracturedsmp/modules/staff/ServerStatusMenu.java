@@ -39,7 +39,8 @@ public final class ServerStatusMenu extends ReactiveMenu {
                 GuiTheme.MUTED + String.format("Average: <white>%.2fms", guardrail.getMspt()),
                 GuiTheme.MUTED + "State: <white>" + guardrail.getState(),
                 GuiTheme.MUTED + "Auto-Mitigate: " + (guardrail.isMitigationActive() ? GuiTheme.DANGER + "ENGAGED" : GuiTheme.SUCCESS + "STANDBY"),
-                GuiTheme.MUTED + "Packets: <white>" + plugin.getPacketVisuals().activeBackend()));
+                GuiTheme.MUTED + "Packets: <white>" + plugin.getPacketVisuals().activeBackend(),
+                GuiTheme.MUTED + "Security Flags: " + GuiTheme.DANGER + plugin.getSecurityMonitor().getFlaggedStacks() + " stacks / " + plugin.getSecurityMonitor().getFlaggedSpikes() + " spikes"));
 
         setSlot(12, GuiTheme.button(Material.IRON_BLOCK, GuiTheme.ACCENT + "<bold>Memory</bold>", false,
                 GuiTheme.MUTED + "Used: <white>" + guardrail.usedMemoryMb() + " MB",

@@ -1,6 +1,7 @@
 package com.fracturedsmp.modules.unstable;
 
 import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.ui.ConfirmMenu;
 import com.fracturedsmp.core.ui.GuiTheme;
 import com.fracturedsmp.core.ui.MenuManager;
 import com.fracturedsmp.core.ui.PaginatedReactiveMenu;
@@ -21,7 +22,7 @@ public final class BlackMarketMenu extends PaginatedReactiveMenu<UnstableModule.
     private final EconomyService economy;
 
     public BlackMarketMenu(MenuManager manager, UnstableModule unstable, EconomyService economy) {
-        super(manager, GuiTheme.mm(GuiTheme.UNSTABLE + "<bold>Unstable Black Market</bold>"));
+        super(manager, GuiTheme.mm(GuiTheme.UNSTABLE + "<bold>☠ Rotating Black Market (/bm)</bold>"));
         this.unstable = unstable;
         this.economy = economy;
     }
@@ -40,22 +41,52 @@ public final class BlackMarketMenu extends PaginatedReactiveMenu<UnstableModule.
     @Override
     protected ItemStack renderEntry(Player viewer, UnstableModule.BlackMarketOffer offer) {
         long cdRem = unstable.getCooldownRemainingSeconds(viewer.getUniqueId(), offer.id());
+        int stock = unstable.getRemainingStock(offer);
+        boolean soldOut = offer.maxStock() > 0 && stock <= 0;
+
         List<String> lore = new ArrayList<>();
         lore.add(GuiTheme.DARK + "━━━━━━━━━━━━━━━━━━━");
         lore.addAll(offer.lore());
         lore.add(GuiTheme.DARK + "━━━━━━━━━━━━━━━━━━━");
-        lore.add(GuiTheme.MUTED + "Price: " + GuiTheme.GOLD + MoneyUtil.format(economy.symbol(), offer.priceCents()));
-        lore.add(GuiTheme.MUTED + "Status: " + (cdRem > 0 ? GuiTheme.DANGER + "⏳ Cooldown " + cdRem + "s" : GuiTheme.SUCCESS + "✔ Ready"));
-        lore.add(GuiTheme.ACCENT + "▸ Click to purchase contraband");
-        return GuiTheme.button(offer.icon(), offer.name(), cdRem == 0, lore);
+        if (offer.priceCents() > 0) {
+            lore.add(GuiTheme.MUTED + "Cash Price: " + GuiTheme.GOLD + MoneyUtil.format(economy.symbol(), offer.priceCents()));
+        }
+        if (offer.shardsCost() > 0) {
+            lore.add(GuiTheme.MUTED + "Shards Price: " + GuiTheme.ACCENT + offer.shardsCost() + " Shards");
+        }
+        if (offer.maxStock() > 0) {
+            lore.add(GuiTheme.MUTED + "Global Stock: " + (soldOut ? GuiTheme.DANGER + "SOLD OUT" : GuiTheme.SUCCESS + stock + " / " + offer.maxStock() + " left"));
+        }
+        lore.add(GuiTheme.MUTED + "Status: " + (soldOut ? GuiTheme.DANGER + "Restocks in " + unstable.formattedRestockCountdown()
+                : (cdRem > 0 ? GuiTheme.DANGER + "⏳ Cooldown " + cdRem + "s" : GuiTheme.SUCCESS + "✔ Ready")));
+        lore.add(soldOut ? GuiTheme.MUTED + "Wait for next cycle!" : GuiTheme.ACCENT + "▸ Click to buy contraband");
+        return GuiTheme.button(soldOut ? Material.BARRIER : offer.icon(), offer.name(), !soldOut && cdRem == 0, lore);
     }
 
     @Override
     protected void onEntryClick(Player viewer, UnstableModule.BlackMarketOffer offer, InventoryClickEvent event) {
+        if (offer.priceCents() >= 250_000_00L) {
+            playClick(viewer);
+            ItemStack preview = GuiTheme.button(offer.icon(), offer.name(), true,
+                    GuiTheme.MUTED + "Cash: " + GuiTheme.GOLD + MoneyUtil.format(economy.symbol(), offer.priceCents()),
+                    offer.shardsCost() > 0 ? GuiTheme.MUTED + "Shards: " + GuiTheme.ACCENT + offer.shardsCost() + " Shards" : GuiTheme.MUTED + "High-Value Contraband");
+            manager.push(viewer, new ConfirmMenu(manager, GuiTheme.UNSTABLE + "<bold>Confirm BM Purchase</bold>", preview,
+                    "Buy Contraband", () -> {
+                String err = unstable.purchaseOffer(viewer, offer);
+                if (err == null) {
+                    viewer.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "✔ Black Market purchase completed!"));
+                } else {
+                    playError(viewer);
+                    viewer.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
+                }
+                manager.back(viewer);
+            }, () -> manager.back(viewer)));
+            return;
+        }
         String err = unstable.purchaseOffer(viewer, offer);
         if (err == null) {
             playPurchase(viewer);
-            viewer.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Black Market purchase completed!"));
+            viewer.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "✔ Black Market purchase completed!"));
         } else {
             playError(viewer);
             viewer.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
@@ -67,11 +98,13 @@ public final class BlackMarketMenu extends PaginatedReactiveMenu<UnstableModule.
     protected void renderChrome(Player viewer, int currentPage, int totalPages) {
         boolean hooked = unstable.isUnstableCoreDetected();
         setSlot(4, GuiTheme.button(
-                hooked ? Material.NETHER_STAR : Material.ECHO_SHARD,
-                GuiTheme.PRIMARY + "<bold>UnstableCore Bridge</bold>",
-                hooked,
-                GuiTheme.MUTED + "Mode: " + (hooked ? GuiTheme.SUCCESS + "HOOKED (UnstableCore)" : GuiTheme.GOLD + "NATIVE PLAYABLE MODE"),
-                GuiTheme.MUTED + "UnderWorld Sell Bonus: <white>1.75x <gray>| FarLands: <white>2.00x"
+                Material.NETHER_STAR,
+                GuiTheme.UNSTABLE + "<bold>☠ Black Market Cycle</bold>",
+                true,
+                GuiTheme.MUTED + "Next Restock: " + GuiTheme.GOLD + unstable.formattedRestockCountdown(),
+                GuiTheme.MUTED + "Items Provider: <white>" + unstable.customItemProviderLabel(),
+                GuiTheme.MUTED + "UnstableCore: " + (hooked ? GuiTheme.SUCCESS + "HOOKED" : GuiTheme.ACCENT + "Native Playable"),
+                GuiTheme.MUTED + "Accepts Cash & /shards!"
         ));
 
         setSlot(49, GuiTheme.button(Material.AMETHYST_SHARD, GuiTheme.PRIMARY + "<bold>★ Switch to Dialog UI</bold>", true,

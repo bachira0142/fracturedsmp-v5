@@ -4,6 +4,7 @@ import com.fracturedsmp.core.bossbar.BossBarAnnouncer;
 import com.fracturedsmp.core.integrations.DiscordBridge;
 import com.fracturedsmp.core.ui.GuiTheme;
 import com.fracturedsmp.modules.events.CommunityMilestoneService;
+import com.fracturedsmp.modules.factions.FactionService;
 import com.fracturedsmp.storage.DatabaseManager;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.title.Title;
@@ -40,6 +41,7 @@ public final class EndDimensionService implements Listener {
     private final BossBarAnnouncer announcer;
     private final DiscordBridge discord;
     private CommunityMilestoneService milestones;
+    private FactionService factions;
 
     private volatile long unlockAtMillis = 0L; // 0 = unlocked
     private BukkitTask eggBuffTask;
@@ -55,6 +57,16 @@ public final class EndDimensionService implements Listener {
 
     public void setMilestones(CommunityMilestoneService milestones) {
         this.milestones = milestones;
+    }
+
+    public void setFactions(FactionService factions) {
+        this.factions = factions;
+    }
+
+    private boolean canBypassEndLock(Player p) {
+        if (p.hasPermission("fractured.end.bypass")) return true;
+        return plugin.getConfig().getBoolean("end-dimension.allow-voidborn-home", true)
+                && factions != null && factions.isInClan(p.getUniqueId(), "voidborn");
     }
 
     public void reload() {
@@ -198,7 +210,7 @@ public final class EndDimensionService implements Listener {
         if (!isEndLocked()) return;
         if (event.getTo() != null && event.getTo().getWorld() != null
                 && event.getTo().getWorld().getEnvironment() == World.Environment.THE_END
-                && !event.getPlayer().hasPermission("fractured.end.bypass")) {
+                && !canBypassEndLock(event.getPlayer())) {
             event.setCancelled(true);
             event.getPlayer().sendActionBar(GuiTheme.mm(GuiTheme.UNSTABLE + "🐉 The End is LOCKED! Opens in <white>" + formattedCountdown()));
         }
@@ -209,7 +221,7 @@ public final class EndDimensionService implements Listener {
         if (!isEndLocked()) return;
         if (event.getTo() != null && event.getTo().getWorld() != null
                 && event.getTo().getWorld().getEnvironment() == World.Environment.THE_END
-                && !event.getPlayer().hasPermission("fractured.end.bypass")) {
+                && !canBypassEndLock(event.getPlayer())) {
             event.setCancelled(true);
             event.getPlayer().sendMessage(GuiTheme.mm(GuiTheme.UNSTABLE + "🐉 The End Dimension is locked! Opening countdown: <white>" + formattedCountdown()));
         }

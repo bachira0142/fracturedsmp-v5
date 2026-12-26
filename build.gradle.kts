@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.fracturedsmp"
-version = "5.0.0"
+version = "6.2.0"
 
 java {
     toolchain {

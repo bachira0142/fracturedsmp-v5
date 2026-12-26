@@ -9,6 +9,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
+import java.util.Collection;
 import java.util.UUID;
 
 public final class LuckPermsIntegration {
@@ -60,6 +61,23 @@ public final class LuckPermsIntegration {
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    /** Enforces Max 1 Clan Role in LuckPerms (synced automatically to Discord via DiscordSRV). */
+    public void syncExclusiveClanGroupAsync(UUID uuid, String activeGroup, Collection<String> allClanGroups) {
+        if (api == null || uuid == null || allClanGroups == null || allClanGroups.isEmpty()) return;
+        try {
+            api.getUserManager().modifyUser(uuid, user -> {
+                for (String g : allClanGroups) {
+                    if (g != null && !g.isBlank()) {
+                        user.data().remove(InheritanceNode.builder(g).build());
+                    }
+                }
+                if (activeGroup != null && !activeGroup.isBlank() && api.getGroupManager().getGroup(activeGroup) != null) {
+                    user.data().add(InheritanceNode.builder(activeGroup).build());
+                }
+            });
+        } catch (Throwable ignored) {}
     }
 
     public void syncGroupAsync(UUID uuid, String groupName) {

@@ -78,7 +78,7 @@ public final class WarEventService implements Listener {
         FactionService.FactionDef atk = factions.getFaction(attackerId);
         FactionService.FactionDef def = factions.getFaction(defenderId);
         if (atk == null || def == null || atk.id().equals(def.id())) {
-            return "Choose two different Dimension Armies (vsaders, executors, arcs).";
+            return "Choose two different Dimension Clans (voidborn, vsaders, arcs).";
         }
         int mins = Math.clamp(durationMinutes, 2, 180);
         String title = (customTitle == null || customTitle.isBlank())

@@ -27,7 +27,7 @@ public final class FracturedPlaceholderExpansion extends PlaceholderExpansion {
         try {
             FracturedPlaceholderExpansion exp = new FracturedPlaceholderExpansion(plugin);
             exp.register();
-            plugin.getLogger().info("Registered PlaceholderAPI expansion %fractured_*% (26 live placeholders)!");
+            plugin.getLogger().info("Registered PlaceholderAPI expansion %fractured_*% (46 live placeholders)!");
             return exp;
         } catch (Throwable t) {
             plugin.getLogger().warning("PlaceholderAPI registration skipped: " + t.getMessage());
@@ -37,7 +37,7 @@ public final class FracturedPlaceholderExpansion extends PlaceholderExpansion {
 
     @Override public String getIdentifier() { return "fractured"; }
     @Override public String getAuthor() { return "Balaganeshan, FracturedSMP"; }
-    @Override public String getVersion() { return "5.0.0"; }
+    @Override public String getVersion() { return "6.2.0"; }
     @Override public boolean persist() { return true; }
 
     @Override
@@ -73,6 +73,11 @@ public final class FracturedPlaceholderExpansion extends PlaceholderExpansion {
                 return s > 0 ? String.format("%02d:%02d", s / 60, s % 60) : "None";
             }
             case "mspt_state" -> { return plugin.getGuardrail().getState().name(); }
+            case "orders_count" -> { return String.valueOf(plugin.getOrders().countActiveOrders()); }
+            case "bm_timer" -> { return plugin.getUnstable().formattedRestockCountdown(); }
+            case "bm_provider" -> { return plugin.getUnstable().customItemProviderLabel(); }
+            case "eco_boost" -> { return plugin.getDynamicMarket().getActiveBoostSummary(); }
+            case "hoverboard_backend" -> { return plugin.getHolograms().backendLabel(); }
             default -> {}
         }
 
@@ -96,16 +101,49 @@ public final class FracturedPlaceholderExpansion extends PlaceholderExpansion {
                 String t = plugin.getTeams().getPlayerTeam(id);
                 yield t != null ? t : "None";
             }
+            case "team_tag" -> {
+                String tag = plugin.getTeams().getFormattedClanTag(id);
+                yield tag != null ? "[" + tag + "]" : "";
+            }
+            case "team_color_tag" -> plugin.getTeams().getColoredClanBadge(id).trim();
+            case "team_level" -> {
+                String t = plugin.getTeams().getPlayerTeam(id);
+                TeamService.TeamInfo info = t != null ? plugin.getTeams().getTeam(t) : null;
+                yield info != null ? String.valueOf(info.level()) : "0";
+            }
+            case "team_xp" -> {
+                String t = plugin.getTeams().getPlayerTeam(id);
+                TeamService.TeamInfo info = t != null ? plugin.getTeams().getTeam(t) : null;
+                yield info != null ? String.valueOf(info.xp()) : "0";
+            }
+            case "team_role" -> {
+                String t = plugin.getTeams().getPlayerTeam(id);
+                TeamService.TeamInfo info = t != null ? plugin.getTeams().getTeam(t) : null;
+                yield info != null ? info.roleOf(id) : "None";
+            }
+            case "team_war" -> {
+                String t = plugin.getTeams().getPlayerTeam(id);
+                var cw = plugin.getClanWars().findActiveWarForClan(t);
+                yield cw != null ? (cw.attackerClan + " " + cw.attackerKills + "-" + cw.defenderKills + " " + cw.defenderClan) : "None";
+            }
             case "team_bank" -> {
                 String t = plugin.getTeams().getPlayerTeam(id);
                 TeamService.TeamInfo info = t != null ? plugin.getTeams().getTeam(t) : null;
                 yield info != null ? MoneyUtil.formatCompact(sym, info.bankCents()) : "$0.00";
             }
-            case "faction", "army" -> {
+            case "clan", "faction", "army" -> {
                 FactionService.FactionDef f = plugin.getFactions().getPlayerFaction(id);
                 yield f != null ? f.display() : "Unaligned";
             }
-            case "faction_dimension", "army_dimension" -> {
+            case "clan_tag" -> {
+                FactionService.FactionDef f = plugin.getFactions().getPlayerFaction(id);
+                yield f != null ? "[" + f.emoji() + " " + f.display() + "]" : "";
+            }
+            case "clan_role" -> {
+                FactionService.FactionDef f = plugin.getFactions().getPlayerFaction(id);
+                yield f != null ? f.discordRoleName() : "None";
+            }
+            case "clan_dimension", "faction_dimension", "army_dimension" -> {
                 FactionService.FactionDef f = plugin.getFactions().getPlayerFaction(id);
                 yield f != null ? f.dimensionName() : "None";
             }
@@ -127,6 +165,12 @@ public final class FracturedPlaceholderExpansion extends PlaceholderExpansion {
             case "bounty" -> MoneyUtil.formatCompact(sym, plugin.getBounties().getBountyAmount(id));
             case "bounty_raw" -> String.format(Locale.US, "%.2f", plugin.getBounties().getBountyAmount(id) / 100.0);
             case "trade_partner" -> plugin.getTrades().getPartnerName(id);
+            case "shards" -> String.valueOf(plugin.getShards().getShards(id));
+            case "area" -> online != null ? plugin.getAreasModule().getAreaLabel(online.getLocation()) : "OFFLINE";
+            case "authenticated" -> online != null && plugin.getAuthModule().isAuthenticated(online) ? "true" : "false";
+            case "votes" -> String.valueOf(plugin.getVoteParty().getPlayerVotes(id));
+            case "vote_streak" -> String.valueOf(plugin.getVoteParty().getPlayerStreak(id));
+            case "crates_opened" -> String.valueOf(plugin.getCrates().getOpenedCount(id));
             default -> null;
         };
     }

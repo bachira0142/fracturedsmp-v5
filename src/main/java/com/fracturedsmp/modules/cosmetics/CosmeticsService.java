@@ -353,8 +353,8 @@ public final class CosmeticsService implements Listener {
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             String csv = String.join(",", pc.unlockedTags());
             String sql = db.isMysql()
-                    ? "INSERT INTO player_cosmetics (uuid, active_tag, custom_tag, chat_color, unlocked_tags) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE active_tag=VALUES(active_tag), custom_tag=VALUES(custom_tag), chat_color=VALUES(chat_color), unlocked_tags=VALUES(unlocked_tags)"
-                    : "INSERT INTO player_cosmetics (uuid, active_tag, custom_tag, chat_color, unlocked_tags) VALUES (?, ?, ?, ?, ?) ON CONFLICT(uuid) DO UPDATE SET active_tag=excluded.active_tag, custom_tag=excluded.custom_tag, chat_color=excluded.chat_color, unlocked_tags=excluded.unlocked_tags";
+                    ? "INSERT INTO player_cosmetics (uuid, active_tag, custom_tag, chat_color, unlocked_tags, kill_effect, kill_msg) VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE active_tag=VALUES(active_tag), custom_tag=VALUES(custom_tag), chat_color=VALUES(chat_color), unlocked_tags=VALUES(unlocked_tags), kill_effect=VALUES(kill_effect), kill_msg=VALUES(kill_msg)"
+                    : "INSERT INTO player_cosmetics (uuid, active_tag, custom_tag, chat_color, unlocked_tags, kill_effect, kill_msg) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(uuid) DO UPDATE SET active_tag=excluded.active_tag, custom_tag=excluded.custom_tag, chat_color=excluded.chat_color, unlocked_tags=excluded.unlocked_tags, kill_effect=excluded.kill_effect, kill_msg=excluded.kill_msg";
             try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
                 ps.setString(1, uuid.toString());
                 ps.setString(2, pc.activeTagId());

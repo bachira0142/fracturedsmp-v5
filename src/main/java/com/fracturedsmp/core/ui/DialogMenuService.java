@@ -2,7 +2,6 @@ package com.fracturedsmp.core.ui;
 
 import com.fracturedsmp.FracturedSMPPlugin;
 import com.fracturedsmp.core.config.SoundProfile;
-import com.fracturedsmp.economy.DynamicMarketEngine;
 import com.fracturedsmp.economy.EconomyService;
 import com.fracturedsmp.economy.MoneyUtil;
 import com.fracturedsmp.modules.bounty.BountyMenu;
@@ -15,7 +14,7 @@ import com.fracturedsmp.modules.spawners.SpawnerService;
 import com.fracturedsmp.modules.kits.KitsMenu;
 import com.fracturedsmp.modules.mailbox.MailboxMenu;
 import com.fracturedsmp.modules.market.MarketHubMenu;
-import com.fracturedsmp.modules.market.ShopCatalog;
+import com.fracturedsmp.modules.market.OrdersService;
 import com.fracturedsmp.modules.settings.SettingsMenu;
 import com.fracturedsmp.modules.settings.SettingsService;
 import com.fracturedsmp.modules.staff.StaffMenu;
@@ -75,21 +74,21 @@ public final class DialogMenuService {
         plugin.getSounds().play(player, SoundProfile.Cue.OPEN);
         EconomyService eco = plugin.getEconomy();
         String bal = MoneyUtil.format(eco.symbol(), eco.getBalance(player.getUniqueId()));
-        String team = plugin.getTeams().getPlayerTeam(player.getUniqueId());
+        String team = plugin.getTeams().getFormattedClanTag(player.getUniqueId());
         int mail = plugin.getMailbox().count(player.getUniqueId());
 
         List<ActionButton> buttons = new ArrayList<>();
-        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.SUCCESS + "★ Server Market"))
-                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Browse categories, search products, or bulk sell."))
+        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.SUCCESS + "📜 Player Buy Orders"))
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "100% Player Economy! Fill or post Buy Orders for cash & Clan XP."))
                 .width(150)
                 .action(onClick((p, r) -> openMarketHome(p)))
                 .build());
-        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.GOLD + "⚡ Sell All Items"))
-                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Open the 45-slot Drag & Drop Sell Box."))
+        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.GOLD + "⚖ Auction House"))
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Browse player auctions (Buy-Now & Live Bidding)."))
                 .width(150)
-                .action(onClick((p, r) -> plugin.getMenuManager().openRoot(p, new SellBoxMenu(
-                        plugin.getMenuManager(), plugin.getShopCatalog(), plugin.getDynamicMarket(),
-                        plugin.getEconomy(), plugin.getMailbox(), plugin.getUnstable()))))
+                .action(onClick((p, r) -> plugin.getMenuManager().openRoot(p, new MarketHubMenu(
+                        plugin.getMenuManager(), plugin.getDynamicMarket(), plugin.getEconomy(),
+                        plugin.getAuctions(), plugin.getOrders(), plugin.getMailbox(), plugin.getUnstable(), MarketHubMenu.Tab.AUCTIONS))))
                 .build());
         buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.UNSTABLE + "☠ Black Market"))
                 .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Orbital Strikes, Pearl Cannons, Soul Links & Contraband."))
@@ -101,8 +100,8 @@ public final class DialogMenuService {
                 .width(150)
                 .action(onClick((p, r) -> plugin.getMenuManager().openRoot(p, new BountyMenu(plugin.getMenuManager(), plugin.getBounties(), eco))))
                 .build());
-        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.UNSTABLE + "<bold>⚔ Dimension Armies</bold>"))
-                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Join Vsaders (Overworld), Executors (End), or Arcs (Nether)!"))
+        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.UNSTABLE + "<bold>🏮 Dimension Clans</bold>"))
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "VoidBorn (End), Vsaders (Overworld), Arcs (Nether) — Separate from /team!"))
                 .width(150)
                 .action(onClick((p, r) -> openFactionsDialog(p)))
                 .build());
@@ -111,8 +110,8 @@ public final class DialogMenuService {
                 .width(150)
                 .action(onClick((p, r) -> openDonateDialog(p)))
                 .build());
-        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.ACCENT + "⚑ Teams & Bank"))
-                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Shared team bank, upgrades, homes & stasis."))
+        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.ACCENT + "⚑ Player Teams (/team)"))
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Create a custom Team squad, Shared Vault, Bank & Team Wars!"))
                 .width(150)
                 .action(onClick((p, r) -> plugin.getMenuManager().openRoot(p, new TeamMenu(plugin.getMenuManager(), plugin.getTeams(), eco, plugin.getUnstable(), plugin.getTeleports()))))
                 .build());
@@ -179,8 +178,13 @@ public final class DialogMenuService {
                 .width(150)
                 .action(onClick((p, r) -> plugin.getSpawn().randomTeleport(p)))
                 .build());
-        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.GOLD + "🏛 Custom Spawn"))
-                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Warp back to the SafeZone spawn."))
+        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.ACCENT + "🌍 Worlds & /mvtp"))
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Teleport between Spawn, Overworld, Nether, End & custom worlds!"))
+                .width(150)
+                .action(onClick((p, r) -> plugin.getMenuManager().openRoot(p, new com.fracturedsmp.modules.world.WorldsMenu(plugin.getMenuManager(), plugin))))
+                .build());
+        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.GOLD + "🏛 Server Spawn"))
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Warp back to the SafeZone spawn (/spawn)."))
                 .width(150)
                 .action(onClick((p, r) -> plugin.getSpawn().teleportToSpawn(p)))
                 .build());
@@ -227,89 +231,70 @@ public final class DialogMenuService {
     }
 
     // -------------------------------------------------------------------------
-    // 2. SERVER MARKET DIALOG (/market, /shop) — Matching the Screenshot!
+    // 2. PLAYER EXCHANGE DIALOG (/market, /orders) — 100% Player Economy (No Admin Shop!)
     // -------------------------------------------------------------------------
     public void openMarketHome(Player player) {
         plugin.getSounds().play(player, SoundProfile.Cue.OPEN);
         EconomyService eco = plugin.getEconomy();
         String bal = MoneyUtil.format(eco.symbol(), eco.getBalance(player.getUniqueId()));
-        double worldMult = plugin.getUnstable().getWorldEconomyMultiplier(player.getWorld().getName());
+        int activeOrders = plugin.getOrders().countActiveOrders();
 
         List<ActionButton> buttons = new ArrayList<>();
 
-        // Top row: Product Search + Sell All
-        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.ACCENT + "🔍 Product Search"))
-                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Search every shop category by item name."))
-                .width(150)
-                .action(onClick((p, r) -> openMarketSearch(p)))
-                .build());
-        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.GOLD + "💰 Sell All Inventory"))
-                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Instantly sell all plain shop items in your inventory\n"
-                        + GuiTheme.MUTED + "World Bonus: " + (worldMult > 1.0 ? GuiTheme.GOLD + String.format("%.2fx", worldMult) : "<white>1.00x")))
-                .width(150)
-                .action(onClick((p, r) -> {
-                    sellAllInventory(p);
-                    openMarketHome(p);
-                }))
-                .build());
-
-        // Dynamic Shop Categories
-        for (ShopCatalog.Category cat : plugin.getShopCatalog().getCategories()) {
-            buttons.add(ActionButton.builder(GuiTheme.mm(cat.display()))
-                    .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Browse " + cat.items().size() + " dynamic-priced items in this category."))
-                    .width(150)
-                    .action(onClick((p, r) -> openCategoryItems(p, cat.id())))
-                    .build());
-        }
-
-        // Economy Hubs: Auction House, Buy Orders, Drag-and-Drop SellBox, Black Market
-        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.GOLD + "⚖ Auction House"))
-                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Browse player auctions (Buy-Now & Live Bidding)."))
-                .width(150)
+        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.SUCCESS + "<bold>📜 Browse Buy Orders (" + activeOrders + ")</bold>"))
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Fill other players' orders for instant cash + 25 Clan XP!"))
+                .width(160)
                 .action(onClick((p, r) -> plugin.getMenuManager().openRoot(p, new MarketHubMenu(
-                        plugin.getMenuManager(), plugin.getShopCatalog(), plugin.getDynamicMarket(), eco,
-                        plugin.getAuctions(), plugin.getOrders(), plugin.getMailbox(), plugin.getUnstable(), MarketHubMenu.Tab.AUCTIONS))))
-                .build());
-        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.ACCENT + "📜 Buy Orders"))
-                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Fill escrow-backed player buy orders."))
-                .width(150)
-                .action(onClick((p, r) -> plugin.getMenuManager().openRoot(p, new MarketHubMenu(
-                        plugin.getMenuManager(), plugin.getShopCatalog(), plugin.getDynamicMarket(), eco,
+                        plugin.getMenuManager(), plugin.getDynamicMarket(), eco,
                         plugin.getAuctions(), plugin.getOrders(), plugin.getMailbox(), plugin.getUnstable(), MarketHubMenu.Tab.ORDERS))))
                 .build());
-        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.GOLD + "📦 Drag & Drop Sell Box"))
-                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Choose exact items to sell in a 45-slot chest."))
-                .width(150)
-                .action(onClick((p, r) -> plugin.getMenuManager().openRoot(p, new SellBoxMenu(
-                        plugin.getMenuManager(), plugin.getShopCatalog(), plugin.getDynamicMarket(),
-                        eco, plugin.getMailbox(), plugin.getUnstable()))))
+
+        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>➕ Quick-Post Buy Order</bold>"))
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Pick Diamonds, Totems, Obsidian, Crystals, Pearls & more!"))
+                .width(160)
+                .action(onClick((p, r) -> openQuickOrderPickerDialog(p)))
                 .build());
-        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.UNSTABLE + "☠ Unstable Black Market"))
-                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "High-tier contraband & raid weapons."))
-                .width(150)
+
+        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.GOLD + "⚖ Auction House (/ah)"))
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Browse filtered player auctions with Buy-Now & Bidding."))
+                .width(160)
+                .action(onClick((p, r) -> plugin.getMenuManager().openRoot(p, new MarketHubMenu(
+                        plugin.getMenuManager(), plugin.getDynamicMarket(), eco,
+                        plugin.getAuctions(), plugin.getOrders(), plugin.getMailbox(), plugin.getUnstable(), MarketHubMenu.Tab.AUCTIONS))))
+                .build());
+
+        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.UNSTABLE + "☠ Rotating Black Market"))
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Limited-stock illegal gear (Cash & Shards). Restocks in " + plugin.getUnstable().formattedRestockCountdown()))
+                .width(160)
                 .action(onClick((p, r) -> openBlackMarket(p)))
                 .build());
 
-        // Switch to classic Inventory UI
+        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.ACCENT + "✉ Mailbox (" + plugin.getMailbox().count(player.getUniqueId()) + ")"))
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Collect filled Buy Orders & won Auctions."))
+                .width(160)
+                .action(onClick((p, r) -> plugin.getMenuManager().openRoot(p, new MailboxMenu(plugin.getMenuManager(), plugin.getMailbox()))))
+                .build());
+
         buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.MUTED + "▤ Inventory UI Mode"))
-                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Switch your default shop experience to Chest Inventory UI."))
-                .width(150)
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Switch default exchange view to Chest Inventory UI."))
+                .width(160)
                 .action(onClick((p, r) -> {
                     plugin.getSettings().setUiMode(p.getUniqueId(), SettingsService.UiMode.INVENTORY);
                     plugin.getMenuManager().openRoot(p, new MarketHubMenu(
-                            plugin.getMenuManager(), plugin.getShopCatalog(), plugin.getDynamicMarket(), eco,
-                            plugin.getAuctions(), plugin.getOrders(), plugin.getMailbox(), plugin.getUnstable(), MarketHubMenu.Tab.SHOP));
+                            plugin.getMenuManager(), plugin.getDynamicMarket(), eco,
+                            plugin.getAuctions(), plugin.getOrders(), plugin.getMailbox(), plugin.getUnstable(), MarketHubMenu.Tab.ORDERS));
                 }))
                 .build());
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>Server Market</bold>"))
+                .base(DialogBase.builder(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>Player Exchange · Orders & AH</bold>"))
                         .canCloseWithEscape(true)
                         .afterAction(DialogBase.DialogAfterAction.CLOSE)
                         .body(List.of(
                                 DialogBody.plainMessage(GuiTheme.mm(
-                                        GuiTheme.MUTED + "Browse categories, search products, or sell instantly.\n"
+                                        GuiTheme.MUTED + "100% Player-Driven Economy — trade through Buy Orders, Auctions & Black Market!\n"
                                         + GuiTheme.MUTED + "Balance: " + GuiTheme.GOLD + bal
+                                        + GuiTheme.DARK + "  |  " + GuiTheme.SUCCESS + plugin.getDynamicMarket().getActiveBoostSummary()
                                 ))
                         ))
                         .build())
@@ -321,264 +306,119 @@ public final class DialogMenuService {
         player.showDialog(dialog);
     }
 
-    public void openMarketSearch(Player player) {
-        ActionButton searchBtn = ActionButton.builder(GuiTheme.mm(GuiTheme.SUCCESS + "🔍 Search Now"))
-                .width(150)
-                .action(onClick((p, resp) -> {
-                    String q = resp.getText("query");
-                    openSearchResults(p, q == null ? "" : q.trim());
-                }))
-                .build();
-        ActionButton backBtn = ActionButton.builder(GuiTheme.mm(GuiTheme.GOLD + "◂ Back to Market"))
-                .width(150)
-                .action(onClick((p, r) -> openMarketHome(p)))
-                .build();
-
-        Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(GuiTheme.mm(GuiTheme.ACCENT + "<bold>Product Search</bold>"))
-                        .canCloseWithEscape(true)
-                        .afterAction(DialogBase.DialogAfterAction.CLOSE)
-                        .body(List.of(DialogBody.plainMessage(GuiTheme.mm(GuiTheme.MUTED + "Enter an item name (e.g. obsidian, diamond, totem, beef):"))))
-                        .inputs(List.of(
-                                DialogInput.text("query", GuiTheme.mm(GuiTheme.ACCENT + "Search Term"))
-                                        .width(240)
-                                        .initial("")
-                                        .maxLength(40)
-                                        .build()
-                        ))
-                        .build())
-                .type(DialogType.confirmation(searchBtn, backBtn)));
-
-        player.showDialog(dialog);
-    }
-
-    public void openSearchResults(Player player, String query) {
-        String q = query.toLowerCase(Locale.ROOT);
-        List<ShopCatalog.ShopItem> matches = new ArrayList<>();
-        for (ShopCatalog.Category cat : plugin.getShopCatalog().getCategories()) {
-            for (ShopCatalog.ShopItem it : cat.items()) {
-                if (q.isEmpty() || it.material().name().toLowerCase(Locale.ROOT).contains(q)
-                        || prettify(it.material().name()).toLowerCase(Locale.ROOT).contains(q)) {
-                    matches.add(it);
-                }
-            }
-        }
-        openItemListDialog(player, GuiTheme.ACCENT + "<bold>Search: </bold><white>" + (query.isEmpty() ? "All" : query), matches, null);
-    }
-
-    public void openCategoryItems(Player player, String categoryId) {
-        ShopCatalog.Category cat = plugin.getShopCatalog().getCategory(categoryId);
-        if (cat == null) {
-            openMarketHome(player);
-            return;
-        }
-        openItemListDialog(player, cat.display(), cat.items(), categoryId);
-    }
-
-    private void openItemListDialog(Player player, String titleMm, List<ShopCatalog.ShopItem> items, String backCategoryId) {
-        DynamicMarketEngine dyn = plugin.getDynamicMarket();
-        EconomyService eco = plugin.getEconomy();
-        String sym = eco.symbol();
-
+    public void openQuickOrderPickerDialog(Player player) {
+        plugin.getSounds().play(player, SoundProfile.Cue.OPEN);
         List<ActionButton> buttons = new ArrayList<>();
-        for (ShopCatalog.ShopItem item : items) {
-            long buy = dyn.adjustedBuyPrice(item.key(), item.baseBuyCents());
-            long sell = dyn.adjustedSellPrice(item.key(), item.baseSellCents());
-            boolean vol = dyn.isVolatileDeal(item.key());
-            String label = (vol ? GuiTheme.GOLD + "★ " : "<white>") + prettify(item.material().name())
-                    + " " + GuiTheme.MUTED + "x" + item.amount();
-            String tip = GuiTheme.MUTED + "Trend: " + dyn.trendTag(item.key()) + "\n"
-                    + GuiTheme.MUTED + "Buy: " + GuiTheme.SUCCESS + MoneyUtil.format(sym, buy) + "\n"
-                    + GuiTheme.MUTED + "Sell: " + GuiTheme.GOLD + MoneyUtil.format(sym, sell) + "\n"
-                    + GuiTheme.ACCENT + "Click to open Buy / Sell slider";
-            buttons.add(ActionButton.builder(GuiTheme.mm(label))
-                    .tooltip(GuiTheme.mm(tip))
-                    .width(155)
-                    .action(onClick((p, r) -> openItemTradeDialog(p, item, backCategoryId)))
-                    .build());
-        }
-
-        if (buttons.isEmpty()) {
-            buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.DANGER + "No matching items found"))
-                    .width(200)
-                    .action(onClick((p, r) -> openMarketSearch(p)))
+        for (Material mat : OrdersService.POPULAR_ORDER_MATERIALS) {
+            buttons.add(ActionButton.builder(GuiTheme.mm("<white>" + prettify(mat.name())))
+                    .tooltip(GuiTheme.mm(GuiTheme.ACCENT + "Click to post a Buy Order for " + prettify(mat.name())))
+                    .width(145)
+                    .action(onClick((p, r) -> openOrderCreateDialog(p, mat)))
                     .build());
         }
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(GuiTheme.mm(titleMm))
+                .base(DialogBase.builder(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>Quick-Post Buy Order</bold>"))
                         .canCloseWithEscape(true)
                         .afterAction(DialogBase.DialogAfterAction.CLOSE)
                         .body(List.of(DialogBody.plainMessage(GuiTheme.mm(
-                                GuiTheme.MUTED + "Balance: " + GuiTheme.GOLD + MoneyUtil.format(sym, eco.getBalance(player.getUniqueId()))
-                                + GuiTheme.DARK + "  |  " + GuiTheme.MUTED + "Hover any item to inspect prices."
+                                GuiTheme.MUTED + "Pick a popular SMP resource below, or use <white>/orders create <item> <amount> <unitPrice></white> for any item!"
                         ))))
                         .build())
                 .type(DialogType.multiAction(buttons)
                         .columns(2)
-                        .exitAction(ActionButton.builder(GuiTheme.mm(GuiTheme.GOLD + "◂ Back to Market"))
-                                .width(160)
+                        .exitAction(ActionButton.builder(GuiTheme.mm(GuiTheme.GOLD + "◂ Back"))
+                                .width(150)
                                 .action(onClick((p, r) -> openMarketHome(p)))
                                 .build())
                         .build()));
-
         player.showDialog(dialog);
     }
 
-    public void openItemTradeDialog(Player player, ShopCatalog.ShopItem item, String backCategoryId) {
-        DynamicMarketEngine dyn = plugin.getDynamicMarket();
-        EconomyService eco = plugin.getEconomy();
-        String sym = eco.symbol();
-        double worldMult = plugin.getUnstable().getWorldEconomyMultiplier(player.getWorld().getName());
-
-        long buyBatch = dyn.adjustedBuyPrice(item.key(), item.baseBuyCents());
-        long sellBatch = Math.round(dyn.adjustedSellPrice(item.key(), item.baseSellCents()) * worldMult);
-        int ownedPlain = countPlainMaterial(player, item.material());
-        int ownedBatches = ownedPlain / item.amount();
-        long balance = eco.getBalance(player.getUniqueId());
-        int maxAfford = buyBatch <= 0 ? 16 : (int) Math.min(32L, balance / buyBatch);
-        int sliderMax = Math.max(2, Math.min(32, Math.max(maxAfford, Math.max(ownedBatches, 16))));
-
-        ItemStack preview = new ItemStack(item.material(), Math.min(item.amount(), item.material().getMaxStackSize()));
-        String desc = "<white><bold>" + prettify(item.material().name()) + "</bold> " + GuiTheme.MUTED + "(Batch of " + item.amount() + ")\n"
-                + GuiTheme.MUTED + "Trend: " + dyn.trendTag(item.key()) + "\n"
-                + GuiTheme.MUTED + "Buy 1 Batch: " + GuiTheme.SUCCESS + MoneyUtil.format(sym, buyBatch) + "\n"
-                + GuiTheme.MUTED + "Sell 1 Batch: " + GuiTheme.GOLD + MoneyUtil.format(sym, sellBatch) + "\n"
-                + GuiTheme.MUTED + "You Own: <white>" + ownedPlain + "x " + GuiTheme.DARK + "(" + ownedBatches + " batches)\n"
-                + GuiTheme.MUTED + "Your Balance: " + GuiTheme.GOLD + MoneyUtil.format(sym, balance);
-
-        List<ActionButton> actions = new ArrayList<>();
-        actions.add(ActionButton.builder(GuiTheme.mm(GuiTheme.SUCCESS + "<bold>✔ Buy Batches</bold>"))
-                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Purchases the number of batches selected on the slider."))
-                .width(150)
+    public void openOrderCreateDialog(Player player, Material mat) {
+        String sym = plugin.getEconomy().symbol();
+        String bal = MoneyUtil.format(sym, plugin.getEconomy().getBalance(player.getUniqueId()));
+        ActionButton post = ActionButton.builder(GuiTheme.mm(GuiTheme.SUCCESS + "<bold>✔ Post Buy Order</bold>"))
+                .width(155)
                 .action(onClick((p, resp) -> {
-                    Float f = resp.getFloat("batches");
-                    int qty = Math.clamp(f == null ? 1 : Math.round(f), 1, 64);
-                    long cost = dyn.adjustedBuyPrice(item.key(), item.baseBuyCents()) * qty;
-                    if (!eco.withdraw(p.getUniqueId(), cost, "shop:buy:" + item.key())) {
-                        plugin.getSounds().play(p, SoundProfile.Cue.ERROR);
-                        p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Insufficient funds! Need " + MoneyUtil.format(sym, cost)));
-                    } else {
-                        int totalItems = qty * item.amount();
-                        int maxStack = item.material().getMaxStackSize();
-                        while (totalItems > 0) {
-                            int stackAmt = Math.min(totalItems, maxStack);
-                            plugin.getMailbox().deliverOrMail(p, new ItemStack(item.material(), stackAmt), "Shop Purchase");
-                            totalItems -= stackAmt;
-                        }
-                        dyn.recordBuy(item.key(), qty);
+                    String qtyStr = resp.getText("qty");
+                    String priceStr = resp.getText("unit_price");
+                    int qty;
+                    try { qty = Integer.parseInt(qtyStr == null ? "" : qtyStr.trim()); } catch (NumberFormatException ex) { qty = -1; }
+                    long unit = MoneyUtil.parseCents(priceStr == null ? "" : priceStr.trim());
+                    String err = plugin.getOrders().createOrder(p, mat, qty, unit);
+                    if (err == null) {
                         plugin.getSounds().play(p, SoundProfile.Cue.PURCHASE);
-                        p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Bought <white>" + (qty * item.amount()) + "x " + prettify(item.material().name())
-                                + GuiTheme.SUCCESS + " for " + GuiTheme.GOLD + MoneyUtil.format(sym, cost)));
+                        p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "✔ Posted Buy Order for <white>" + qty + "x " + prettify(mat.name())
+                                + GuiTheme.SUCCESS + " @ " + GuiTheme.GOLD + MoneyUtil.format(sym, unit) + GuiTheme.MUTED + " each!"));
+                    } else {
+                        plugin.getSounds().play(p, SoundProfile.Cue.ERROR);
+                        p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
                     }
-                    openItemTradeDialog(p, item, backCategoryId);
+                    openMarketHome(p);
                 }))
-                .build());
-
-        actions.add(ActionButton.builder(GuiTheme.mm(GuiTheme.GOLD + "<bold>💰 Sell Batches</bold>"))
-                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Sells the number of batches selected on the slider."))
+                .build();
+        ActionButton back = ActionButton.builder(GuiTheme.mm(GuiTheme.GOLD + "◂ Back"))
                 .width(150)
-                .action(onClick((p, resp) -> {
-                    Float f = resp.getFloat("batches");
-                    int qty = Math.clamp(f == null ? 1 : Math.round(f), 1, 64);
-                    int totalItems = qty * item.amount();
-                    if (countPlainMaterial(p, item.material()) < totalItems) {
-                        plugin.getSounds().play(p, SoundProfile.Cue.ERROR);
-                        p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "You need at least " + totalItems + "x plain " + prettify(item.material().name()) + "."));
-                    } else {
-                        double wm = plugin.getUnstable().getWorldEconomyMultiplier(p.getWorld().getName());
-                        long payout = Math.round(dyn.adjustedSellPrice(item.key(), item.baseSellCents()) * qty * wm);
-                        removePlainMaterial(p, item.material(), totalItems);
-                        eco.deposit(p.getUniqueId(), payout, "shop:sell:" + item.key());
-                        dyn.recordSell(item.key(), qty);
-                        plugin.getSounds().play(p, SoundProfile.Cue.PURCHASE);
-                        p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Sold <white>" + totalItems + "x " + prettify(item.material().name())
-                                + GuiTheme.SUCCESS + " for " + GuiTheme.GOLD + MoneyUtil.format(sym, payout)));
-                    }
-                    openItemTradeDialog(p, item, backCategoryId);
-                }))
-                .build());
-
-        if (ownedPlain > 0 && item.baseSellCents() > 0) {
-            double perItem = (double) sellBatch / item.amount();
-            long allPayout = Math.max(1L, Math.round(perItem * ownedPlain));
-            actions.add(ActionButton.builder(GuiTheme.mm(GuiTheme.ACCENT + "⚡ Sell All (" + ownedPlain + "x)"))
-                    .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Instant payout: " + GuiTheme.GOLD + MoneyUtil.format(sym, allPayout)))
-                    .width(150)
-                    .action(onClick((p, r) -> {
-                        int nowOwned = countPlainMaterial(p, item.material());
-                        if (nowOwned <= 0) {
-                            plugin.getSounds().play(p, SoundProfile.Cue.ERROR);
-                        } else {
-                            double wm = plugin.getUnstable().getWorldEconomyMultiplier(p.getWorld().getName());
-                            long bSell = dyn.adjustedSellPrice(item.key(), item.baseSellCents());
-                            long pay = Math.max(1L, Math.round(((double) bSell / item.amount()) * nowOwned * wm));
-                            removePlainMaterial(p, item.material(), nowOwned);
-                            eco.deposit(p.getUniqueId(), pay, "shop:sellall:" + item.key());
-                            dyn.recordSell(item.key(), Math.max(1, nowOwned / item.amount()));
-                            plugin.getSounds().play(p, SoundProfile.Cue.PURCHASE);
-                            p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Sold all <white>" + nowOwned + "x " + prettify(item.material().name())
-                                    + GuiTheme.SUCCESS + " for " + GuiTheme.GOLD + MoneyUtil.format(sym, pay)));
-                        }
-                        openItemTradeDialog(p, item, backCategoryId);
-                    }))
-                    .build());
-        }
+                .action(onClick((p, r) -> openQuickOrderPickerDialog(p)))
+                .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>" + prettify(item.material().name()) + "</bold>"))
+                .base(DialogBase.builder(GuiTheme.mm(GuiTheme.ACCENT + "<bold>Post Order: </bold><white>" + prettify(mat.name())))
                         .canCloseWithEscape(true)
                         .afterAction(DialogBase.DialogAfterAction.CLOSE)
-                        .body(List.of(
-                                DialogBody.item(preview, DialogBody.plainMessage(GuiTheme.mm(desc), 280), true, true, 16, 16)
-                        ))
+                        .body(List.of(DialogBody.item(
+                                new ItemStack(mat, 1),
+                                DialogBody.plainMessage(GuiTheme.mm(GuiTheme.MUTED + "Escrow is locked safely until players fill your order.\nYour Balance: " + GuiTheme.GOLD + bal), 260),
+                                true, true, 16, 16)))
                         .inputs(List.of(
-                                DialogInput.numberRange("batches", GuiTheme.mm(GuiTheme.ACCENT + "Batch Count (x" + item.amount() + " each)"), 1.0f, (float) sliderMax)
-                                        .initial(1.0f)
-                                        .step(1.0f)
-                                        .width(240)
-                                        .build()
+                                DialogInput.text("qty", GuiTheme.mm(GuiTheme.ACCENT + "Quantity (1 - 2304)")).width(220).initial("64").maxLength(6).build(),
+                                DialogInput.text("unit_price", GuiTheme.mm(GuiTheme.GOLD + "Unit Price Each (e.g. 500 or 2.5K)")).width(220).initial("500").maxLength(16).build()
                         ))
                         .build())
-                .type(DialogType.multiAction(actions)
-                        .columns(2)
-                        .exitAction(ActionButton.builder(GuiTheme.mm(GuiTheme.GOLD + "◂ Back"))
-                                .width(150)
-                                .action(onClick((p, r) -> {
-                                    if (backCategoryId != null) openCategoryItems(p, backCategoryId);
-                                    else openMarketHome(p);
-                                }))
-                                .build())
-                        .build()));
-
+                .type(DialogType.confirmation(post, back)));
         player.showDialog(dialog);
     }
 
     // -------------------------------------------------------------------------
-    // 3. UNSTABLE BLACK MARKET DIALOG (/blackmarket)
+    // 3. ROTATING BLACK MARKET DIALOG (/bm, /blackmarket)
     // -------------------------------------------------------------------------
     public void openBlackMarket(Player player) {
         plugin.getSounds().play(player, SoundProfile.Cue.OPEN);
         UnstableModule unstable = plugin.getUnstable();
         EconomyService eco = plugin.getEconomy();
         String sym = eco.symbol();
+        long shardBal = plugin.getShards().getShards(player.getUniqueId());
 
         List<ActionButton> buttons = new ArrayList<>();
         for (UnstableModule.BlackMarketOffer offer : unstable.getOffers()) {
             long cdRem = unstable.getCooldownRemainingSeconds(player.getUniqueId(), offer.id());
+            int stock = unstable.getRemainingStock(offer);
+            boolean soldOut = offer.maxStock() > 0 && stock <= 0;
+
             StringBuilder tip = new StringBuilder();
             for (String line : offer.lore()) tip.append(line).append("\n");
-            tip.append(GuiTheme.MUTED).append("Price: ").append(GuiTheme.GOLD).append(MoneyUtil.format(sym, offer.priceCents())).append("\n");
-            tip.append(GuiTheme.MUTED).append("Status: ").append(cdRem > 0 ? GuiTheme.DANGER + "Cooldown " + cdRem + "s" : GuiTheme.SUCCESS + "Ready to purchase");
+            if (offer.priceCents() > 0) tip.append(GuiTheme.MUTED).append("Cash: ").append(GuiTheme.GOLD).append(MoneyUtil.format(sym, offer.priceCents())).append("\n");
+            if (offer.shardsCost() > 0) tip.append(GuiTheme.MUTED).append("Shards: ").append(GuiTheme.ACCENT).append(offer.shardsCost()).append(" Shards\n");
+            if (offer.maxStock() > 0) tip.append(GuiTheme.MUTED).append("Stock: ").append(soldOut ? GuiTheme.DANGER + "SOLD OUT" : GuiTheme.SUCCESS + stock + "/" + offer.maxStock()).append("\n");
+            tip.append(GuiTheme.MUTED).append("Status: ").append(soldOut ? GuiTheme.DANGER + "Restocks in " + unstable.formattedRestockCountdown()
+                    : (cdRem > 0 ? GuiTheme.DANGER + "Cooldown " + cdRem + "s" : GuiTheme.SUCCESS + "Ready to buy"));
 
-            buttons.add(ActionButton.builder(GuiTheme.mm(offer.name() + " " + GuiTheme.GOLD + "(" + MoneyUtil.formatCompact(sym, offer.priceCents()) + ")"))
+            String priceBadge = offer.priceCents() > 0
+                    ? MoneyUtil.formatCompact(sym, offer.priceCents()) + (offer.shardsCost() > 0 ? " + " + offer.shardsCost() + "✦" : "")
+                    : offer.shardsCost() + " Shards";
+            String label = soldOut
+                    ? GuiTheme.DARK + "[SOLD OUT] " + offer.name().replaceAll("<[^>]+>", "")
+                    : offer.name() + " " + GuiTheme.GOLD + "(" + priceBadge + ")";
+
+            buttons.add(ActionButton.builder(GuiTheme.mm(label))
                     .tooltip(GuiTheme.mm(tip.toString()))
-                    .width(160)
+                    .width(165)
                     .action(onClick((p, r) -> {
                         String err = unstable.purchaseOffer(p, offer);
                         if (err == null) {
                             plugin.getSounds().play(p, SoundProfile.Cue.PURCHASE);
-                            p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Black Market purchase completed!"));
+                            p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "✔ Black Market purchase completed!"));
                         } else {
                             plugin.getSounds().play(p, SoundProfile.Cue.ERROR);
                             p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
@@ -589,19 +429,19 @@ public final class DialogMenuService {
         }
 
         buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.MUTED + "▤ Open Chest UI"))
-                .width(160)
+                .width(165)
                 .action(onClick((p, r) -> plugin.getMenuManager().openRoot(p, new BlackMarketMenu(plugin.getMenuManager(), unstable, eco))))
                 .build());
 
-        boolean hooked = unstable.isUnstableCoreDetected();
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(GuiTheme.mm(GuiTheme.UNSTABLE + "<bold>Unstable Black Market</bold>"))
+                .base(DialogBase.builder(GuiTheme.mm(GuiTheme.UNSTABLE + "<bold>☠ Rotating Black Market</bold>"))
                         .canCloseWithEscape(true)
                         .afterAction(DialogBase.DialogAfterAction.CLOSE)
                         .body(List.of(DialogBody.plainMessage(GuiTheme.mm(
-                                GuiTheme.MUTED + "Bridge: " + (hooked ? GuiTheme.SUCCESS + "UnstableCore Hooked" : GuiTheme.GOLD + "Native Playable Mode")
-                                + GuiTheme.DARK + "  |  " + GuiTheme.MUTED + "Balance: " + GuiTheme.GOLD + MoneyUtil.format(sym, eco.getBalance(player.getUniqueId()))
-                                + "\n" + GuiTheme.MUTED + "MSPT Guardrail: <white>" + String.format("%.1fms", plugin.getGuardrail().getMspt()) + " (" + plugin.getGuardrail().getState() + ")"
+                                GuiTheme.MUTED + "Next Restock: " + GuiTheme.GOLD + unstable.formattedRestockCountdown()
+                                + GuiTheme.DARK + " | " + GuiTheme.MUTED + "Items: <white>" + unstable.customItemProviderLabel()
+                                + "\n" + GuiTheme.MUTED + "Cash: " + GuiTheme.GOLD + MoneyUtil.format(sym, eco.getBalance(player.getUniqueId()))
+                                + GuiTheme.DARK + " | " + GuiTheme.MUTED + "Shards: " + GuiTheme.ACCENT + shardBal
                         ))))
                         .build())
                 .type(DialogType.multiAction(buttons)
@@ -981,24 +821,78 @@ public final class DialogMenuService {
     // -------------------------------------------------------------------------
     // 6. DIMENSION ARMIES DIALOG (/faction) & DONATION GOAL DIALOG (/donate)
     // -------------------------------------------------------------------------
+    /** Mandatory/interactive Newcomer Dimension Clan Selection Dialog (VoidBorn, Vsaders, Arcs — Max 1 role only). */
+    public void openClanSelectionDialog(Player player, boolean mandatory) {
+        plugin.getSounds().play(player, SoundProfile.Cue.OPEN);
+        FactionService fs = plugin.getFactions();
+
+        List<ActionButton> buttons = new ArrayList<>();
+        for (FactionService.FactionDef def : fs.getFactions()) {
+            String tip = def.description() + "\n"
+                    + GuiTheme.MUTED + "Home Dimension: <white>" + def.dimensionName() + "\n"
+                    + GuiTheme.MUTED + "Clan Leader: <white>" + def.leaderIgn() + "\n"
+                    + GuiTheme.MUTED + "Discord Role: " + GuiTheme.ACCENT + def.discordRoleName() + "\n"
+                    + GuiTheme.GOLD + "Max: 1 role only\n"
+                    + GuiTheme.SUCCESS + "Click to join & spawn in " + def.dimensionName() + "!";
+
+            buttons.add(ActionButton.builder(GuiTheme.mm(def.tag() + " <white>- " + def.dimensionName()))
+                    .tooltip(GuiTheme.mm(tip))
+                    .width(210)
+                    .action(onClick((p, r) -> {
+                        String err = fs.joinFaction(p, def.id());
+                        if (err == null) {
+                            plugin.getRoles().applyPlayer(p);
+                            plugin.getSounds().play(p, SoundProfile.Cue.PURCHASE);
+                        } else {
+                            plugin.getSounds().play(p, SoundProfile.Cue.ERROR);
+                            p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
+                        }
+                    }))
+                    .build());
+        }
+
+        Dialog dialog = Dialog.create(b -> b.empty()
+                .base(DialogBase.builder(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>⚑ CHOOSE YOUR DIMENSION CLAN</bold>"))
+                        .canCloseWithEscape(!mandatory)
+                        .afterAction(DialogBase.DialogAfterAction.CLOSE)
+                        .body(List.of(DialogBody.plainMessage(GuiTheme.mm(
+                                GuiTheme.MUTED + "Welcome to <white>FracturedSMP</white>! Pick your permanent Dimension Clan (Max: 1 role only):\n\n"
+                                + "<gradient:#e5deae:#b47edb><bold>🏮 VoidBorn - Clan</bold></gradient> <#94a3b8>· <white>The End</white> · Leader: <white>Voidwalkerz7</white>\n"
+                                + "<gradient:#475569:#ffffff><bold>👻 Vsaders - Clan</bold></gradient> <#94a3b8>· <white>Overworld</white> · Leader: <white>vsad_</white>\n"
+                                + "<gradient:#ef4444:#7f1d1d><bold>⚔️ Arcs - Clan</bold></gradient> <#94a3b8>· <white>The Nether</white> · Leader: <white>_Ryftt_</white>\n\n"
+                                + GuiTheme.ACCENT + "Choosing a Clan spawns you in its Dimension! (Teams are separate via /team)"
+                        ), 340)))
+                        .build())
+                .type(DialogType.multiAction(buttons)
+                        .columns(1)
+                        .exitAction(ActionButton.builder(GuiTheme.mm(mandatory ? GuiTheme.GOLD + "Decide in Chat (/clan choose)" : GuiTheme.DANGER + "✕ Close")).width(180).build())
+                        .build()));
+        player.showDialog(dialog);
+    }
+
     public void openFactionsDialog(Player player) {
         plugin.getSounds().play(player, SoundProfile.Cue.OPEN);
         FactionService fs = plugin.getFactions();
         FactionService.FactionDef current = fs.getPlayerFaction(player.getUniqueId());
+        if (current == null) {
+            openClanSelectionDialog(player, false);
+            return;
+        }
         WarEventService.ActiveWar war = plugin.getWarEvents().getActiveWar();
 
         List<ActionButton> buttons = new ArrayList<>();
         for (FactionService.FactionDef def : fs.getFactions()) {
             FactionService.FactionStats st = fs.getStats(def.id());
-            boolean isMine = current != null && current.id().equals(def.id());
+            boolean isMine = current.id().equals(def.id());
             int members = fs.countMembers(def.id());
             int online = fs.getOnlineMembers(def.id()).size();
             String tip = def.description() + "\n"
                     + GuiTheme.MUTED + "Leader: " + def.leaderTitle() + " (<white>" + def.leaderIgn() + GuiTheme.MUTED + ")\n"
                     + GuiTheme.MUTED + "Dimension: <white>" + def.dimensionName() + "\n"
-                    + GuiTheme.MUTED + "Army Size: <white>" + members + " (" + online + " online)\n"
+                    + GuiTheme.MUTED + "Discord Role: " + GuiTheme.ACCENT + def.discordRoleName() + "\n"
+                    + GuiTheme.MUTED + "Clan Size: <white>" + members + " (" + online + " online)\n"
                     + GuiTheme.MUTED + "War Record: " + GuiTheme.GOLD + st.warWins() + " Wins" + GuiTheme.DARK + " | " + GuiTheme.DANGER + st.warKills() + " Kills\n"
-                    + (isMine ? GuiTheme.SUCCESS + "● Your Current Army" : GuiTheme.ACCENT + "Click to pledge allegiance!");
+                    + (isMine ? GuiTheme.SUCCESS + "● Your Dimension Clan (Max: 1 role only)" : GuiTheme.GOLD + "Max: 1 role only");
             buttons.add(ActionButton.builder(GuiTheme.mm(def.tag() + " <white>(" + def.dimensionName() + ")" + (isMine ? " <#4ade80>✔" : "")))
                     .tooltip(GuiTheme.mm(tip))
                     .width(165)
@@ -1016,43 +910,46 @@ public final class DialogMenuService {
                     .build());
         }
 
-        if (current != null) {
-            buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.ACCENT + "🚩 Teleport to Army Rally"))
-                    .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Deploy directly to your army's rally point."))
-                    .width(165)
-                    .action(onClick((p, r) -> {
-                        org.bukkit.Location rally = fs.getRally(current.id());
-                        if (rally == null) {
-                            plugin.getSounds().play(p, SoundProfile.Cue.ERROR);
-                            p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Your leader hasn't set an Army Rally Point yet (/faction setrally)."));
-                        } else {
-                            plugin.getTeleports().teleport(p, rally, current.display() + " Rally");
-                        }
-                    }))
-                    .build());
-            buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.DANGER + "✕ Leave Army"))
-                    .width(165)
-                    .action(onClick((p, r) -> {
-                        String err = fs.leaveFaction(p);
-                        if (err == null) {
-                            plugin.getRoles().applyPlayer(p);
-                            p.sendMessage(GuiTheme.mm(GuiTheme.GOLD + "You left " + current.display() + "."));
-                        }
-                        openFactionsDialog(p);
-                    }))
-                    .build());
-        }
+        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.SUCCESS + "🌌 Teleport to " + current.dimensionName() + " Spawn"))
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Travel to your Clan's home dimension spawn!"))
+                .width(165)
+                .action(onClick((p, r) -> {
+                    org.bukkit.Location dimSpawn = fs.resolveClanDimensionSpawn(current);
+                    if (dimSpawn != null) plugin.getTeleports().teleport(p, dimSpawn, current.display() + " (" + current.dimensionName() + ")");
+                }))
+                .build());
+
+        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.ACCENT + "🚩 Teleport to Clan Rally"))
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Deploy directly to your Clan Leader's rally point."))
+                .width(165)
+                .action(onClick((p, r) -> {
+                    org.bukkit.Location rally = fs.getRally(current.id());
+                    if (rally == null) {
+                        plugin.getSounds().play(p, SoundProfile.Cue.ERROR);
+                        p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Your Clan Leader hasn't set a Rally Point yet (/clan setrally)."));
+                    } else {
+                        plugin.getTeleports().teleport(p, rally, current.display() + " Rally");
+                    }
+                }))
+                .build());
+
+        buttons.add(ActionButton.builder(GuiTheme.mm(GuiTheme.PRIMARY + "⚑ Open Player Teams (/team)"))
+                .tooltip(GuiTheme.mm(GuiTheme.MUTED + "Teams are separate from Dimension Clans! Manage your Team squad, vault & bank."))
+                .width(165)
+                .action(onClick((p, r) -> plugin.getMenuManager().openRoot(p, new TeamMenu(
+                        plugin.getMenuManager(), plugin.getTeams(), plugin.getEconomy(), plugin.getUnstable(), plugin.getTeleports()))))
+                .build());
 
         String warHeader = war == null
-                ? GuiTheme.MUTED + "No active Dimension War right now. Recruit & prepare!"
+                ? GuiTheme.MUTED + "No active Dimension War right now. Chat with your Clan using /cc <msg>!"
                 : GuiTheme.UNSTABLE + "<bold>⚔ LIVE WAR: " + war.title + "</bold> (ATK " + war.attackerScore + " vs DEF " + war.defenderScore + ")";
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(GuiTheme.mm(GuiTheme.UNSTABLE + "<bold>Dimension Armies</bold>"))
+                .base(DialogBase.builder(GuiTheme.mm(GuiTheme.UNSTABLE + "<bold>Dimension Clans (/clan)</bold>"))
                         .canCloseWithEscape(true)
                         .afterAction(DialogBase.DialogAfterAction.CLOSE)
                         .body(List.of(DialogBody.plainMessage(GuiTheme.mm(
-                                GuiTheme.MUTED + "Your Army: " + (current == null ? GuiTheme.DARK + "Unaligned" : current.tag() + " <white>(" + current.dimensionName() + ")")
+                                GuiTheme.MUTED + "Your Clan: " + current.tag() + " <white>(" + current.dimensionName() + " · " + current.discordRoleName() + ")"
                                 + "\n" + warHeader
                         ))))
                         .build())
@@ -1241,69 +1138,6 @@ public final class DialogMenuService {
     // -------------------------------------------------------------------------
     // HELPERS
     // -------------------------------------------------------------------------
-    public void sellAllInventory(Player player) {
-        double worldMult = plugin.getUnstable().getWorldEconomyMultiplier(player.getWorld().getName());
-        ItemStack[] contents = player.getInventory().getStorageContents();
-        long payout = 0L;
-        int itemsSold = 0;
-        Map<String, Integer> batchSales = new HashMap<>();
-
-        for (int i = 0; i < contents.length; i++) {
-            ItemStack s = contents[i];
-            if (s == null || s.getType().isAir() || s.hasItemMeta()) continue;
-            ShopCatalog.ShopItem si = plugin.getShopCatalog().findByMaterial(s.getType());
-            if (si == null || si.baseSellCents() <= 0) continue;
-
-            long batchSell = plugin.getDynamicMarket().adjustedSellPrice(si.key(), si.baseSellCents());
-            double perItem = (double) batchSell / si.amount();
-            payout += Math.max(1L, Math.round(perItem * s.getAmount() * worldMult));
-            itemsSold += s.getAmount();
-            batchSales.merge(si.key(), Math.max(1, s.getAmount() / si.amount()), Integer::sum);
-            contents[i] = null;
-        }
-
-        if (payout <= 0) {
-            plugin.getSounds().play(player, SoundProfile.Cue.ERROR);
-            player.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "No sellable plain shop items found in your inventory."));
-            return;
-        }
-
-        if (!plugin.getDynamicMarket().consumeDailySellCap(player, payout)) {
-            plugin.getSounds().play(player, SoundProfile.Cue.ERROR);
-            player.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Daily shop sell cap reached! Remaining today: <white>" + MoneyUtil.format(plugin.getEconomy().symbol(), plugin.getDynamicMarket().getRemainingDailySellCap(player))));
-            return;
-        }
-        player.getInventory().setStorageContents(contents);
-        plugin.getEconomy().deposit(player.getUniqueId(), payout, "shop:sellall:" + itemsSold);
-        batchSales.forEach(plugin.getDynamicMarket()::recordSell);
-        plugin.getSounds().play(player, SoundProfile.Cue.PURCHASE);
-        player.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Sold <white>" + itemsSold + "x" + GuiTheme.SUCCESS + " items for "
-                + GuiTheme.GOLD + MoneyUtil.format(plugin.getEconomy().symbol(), payout) + GuiTheme.SUCCESS + "!"));
-    }
-
-    private static int countPlainMaterial(Player p, Material mat) {
-        int count = 0;
-        for (ItemStack s : p.getInventory().getStorageContents()) {
-            if (s != null && s.getType() == mat && !s.hasItemMeta()) count += s.getAmount();
-        }
-        return count;
-    }
-
-    private static void removePlainMaterial(Player p, Material mat, int amount) {
-        int rem = amount;
-        ItemStack[] contents = p.getInventory().getStorageContents();
-        for (int i = 0; i < contents.length && rem > 0; i++) {
-            ItemStack s = contents[i];
-            if (s != null && s.getType() == mat && !s.hasItemMeta()) {
-                int take = Math.min(rem, s.getAmount());
-                s.setAmount(s.getAmount() - take);
-                if (s.getAmount() <= 0) contents[i] = null;
-                rem -= take;
-            }
-        }
-        p.getInventory().setStorageContents(contents);
-    }
-
     private static String prettify(String enumName) {
         String[] parts = enumName.toLowerCase(Locale.ROOT).split("_");
         StringBuilder sb = new StringBuilder();

@@ -102,9 +102,9 @@ public final class CashCosmeticsMenu extends ReactiveMenu {
             Material baseMat = Material.CYAN_BANNER;
             DyeColor accent = DyeColor.PURPLE;
             if (fac != null) {
-                if (fac.id().equalsIgnoreCase("arcs")) { baseMat = Material.RED_BANNER; accent = DyeColor.ORANGE; }
-                else if (fac.id().equalsIgnoreCase("executors")) { baseMat = Material.PURPLE_BANNER; accent = DyeColor.MAGENTA; }
-                else if (fac.id().equalsIgnoreCase("vsaders")) { baseMat = Material.LIME_BANNER; accent = DyeColor.CYAN; }
+                if (fac.id().equalsIgnoreCase("arcs")) { baseMat = Material.RED_BANNER; accent = DyeColor.BLACK; }
+                else if (fac.id().equalsIgnoreCase("voidborn")) { baseMat = Material.PURPLE_BANNER; accent = DyeColor.YELLOW; }
+                else if (fac.id().equalsIgnoreCase("vsaders")) { baseMat = Material.BLACK_BANNER; accent = DyeColor.WHITE; }
             }
             ItemStack banner = new ItemStack(baseMat, 1);
             String title = team != null ? "<gradient:#3fe0d0:#fbbf24><bold>⚑ [" + team + "] War Banner</bold></gradient>"

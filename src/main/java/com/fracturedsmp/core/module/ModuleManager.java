@@ -21,7 +21,7 @@ public final class ModuleManager {
                 "teams", "homes", "warps", "tpa", "settings",
                 "roles", "cosmetics", "zones", "spawn", "airdrops", "factions", "wars", "donations", "fracture_events", "artifacts", "grace", "daily", "spawners", "dealer", "referrals", "duels", "hall_of_fame", "end_dimension", "world_border", "milestones", "voteparty", "motd", "trade", "packet_visuals", "chunk_limits", "backups", "restarts", "exploit_guard", "alt_protection", "rules", "patch_notes", "reports", "boosters", "world_boss", "coinflip", "polls", "retention", "combat_meta", "fracture_pit", "shrines", "team_vault", "combat_watch", "qol_enchants", "player_warps", "launch",
                 "kits", "mailbox", "scoreboard", "unstable",
-                "holograms", "npcs", "staff"
+                "holograms", "npcs", "staff", "auth", "areas", "shards"
         };
         for (String id : defaults) {
             states.put(id, plugin.getConfig().getBoolean("modules." + id, true));

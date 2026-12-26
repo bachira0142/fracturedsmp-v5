@@ -1,0 +1,54 @@
+# Ready-to-drop NEZNAMY TAB config for FracturedSMP v4.1.0
+# Place in: plugins/TAB/config.yml (Requires PlaceholderAPI!)
+
+header-footer:
+  enabled: true
+  header:
+    - ""
+    - "<gradient:#3fe0d0:#7c5cff><bold>✦ FRACTURED SMP ✦</bold></gradient>"
+    - "<#94a3b8>Player Economy · Clans · Rotating Black Market"
+    - ""
+  footer:
+    - ""
+    - "<#94a3b8>Online: <white>%online%</white> <#475569>| <#94a3b8>Ping: <#38bdf8>%ping%ms</#38bdf8> <#475569>| <#94a3b8>TPS: <#4ade80>%fractured_tps%</#4ade80>"
+    - "<#94a3b8>Active Orders: <#4ade80>%fractured_orders_count%</#4ade80> <#475569>| <#94a3b8>BM Restock: <#fbbf24>%fractured_bm_timer%</#fbbf24>"
+    - "<gradient:#3fe0d0:#7c5cff>fracturedsmp.mcsh.gg</gradient>"
+    - ""
+
+tablist-name-formatting:
+  enabled: true
+  anti-override: true
+
+scoreboard-teams:
+  enabled: true
+  enable-collision: true
+  invisible-nametags: false
+  sorting-types:
+    - "GROUPS:owner,admin,mod,helper,media,mvp,vip,default"
+    - "PLACEHOLDER_A_TO_Z:%player%"
+
+# Use in plugins/TAB/groups.yml:
+# _DEFAULT_:
+#   tabprefix: "%luckperms-prefix% %fractured_clan_tag% "
+#   tagprefix: "%luckperms-prefix% %fractured_clan_tag% "
+#   tabsuffix: " <#fbbf24>%fractured_bounty%"
+
+scoreboard:
+  enabled: true
+  toggle-command: /sb
+  remember-toggle-choice: true
+  scoreboards:
+    fractured:
+      title: "<gradient:#3fe0d0:#7c5cff><bold>FRACTURED SMP</bold></gradient>"
+      lines:
+        - "<#475569>━━━━━━━━━━━━━━━━"
+        - "<#94a3b8>Cash: <#fbbf24>%fractured_balance_compact%"
+        - "<#94a3b8>Shards: <#38bdf8>%fractured_shards%"
+        - "<#94a3b8>Clan: <white>%fractured_clan_tag% <#94a3b8>(%fractured_clan_dimension%)"
+        - "<#94a3b8>Team: <#3fe0d0>%fractured_team_tag% <#94a3b8>(Lv.%fractured_team_level%)"
+        - "<#94a3b8>Zone: <white>%fractured_zone%"
+        - "<#94a3b8>Orders: <#4ade80>%fractured_orders_count% active"
+        - "<#94a3b8>BM Restock: <#c084fc>%fractured_bm_timer%"
+        - "<#94a3b8>Bounty: <#f87171>%fractured_bounty%"
+        - "<#475569>━━━━━━━━━━━━━━━━ "
+        - "<gradient:#3fe0d0:#7c5cff>fracturedsmp.mcsh.gg</gradient>"

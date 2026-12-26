@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class BoosterService implements Listener {
     public enum BoosterType {
         XP("2x Global XP", BossBar.Color.GREEN),
-        SELL("2x Global Sell", BossBar.Color.YELLOW);
+        SELL("1.5x Orders & 0% Tax", BossBar.Color.YELLOW);
 
         public final String display;
         public final BossBar.Color color;
@@ -137,7 +137,7 @@ public final class BoosterService implements Listener {
         this.thanked.clear();
 
         if (type == BoosterType.SELL) {
-            dynamicMarket.setGlobalSellBoost(2.0, mins * 60_000L);
+            dynamicMarket.setGlobalSellBoost(1.5, mins * 60_000L);
         }
 
         this.boosterBar = BossBar.bossBar(GuiTheme.mm(buildBarLabel()), 1.0f, type.color, BossBar.Overlay.PROGRESS);

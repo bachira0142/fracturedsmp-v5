@@ -3,20 +3,16 @@
 
 special-overrides:
   vsad_:
-    prefix: "<gradient:#fbbf24:#4ade80><bold>[Overworld Leader]</bold></gradient>"
-    display-name: "<#fbbf24>Vsad</#fbbf24>"
-    chat-color: "<#fef08a>"
-  bachira:
-    prefix: "<gradient:#a855f7:#6366f1><bold>[End Leader]</bold></gradient>"
-    display-name: "<#c084fc>Bachira</#c084fc>"
-    chat-color: "<#e9d5ff>"
+    prefix: "<gradient:#475569:#ffffff><bold>[👻 Vsaders Leader]</bold></gradient>"
+    display-name: "<gradient:#cbd5e1:#ffffff>vsad_</gradient>"
+    chat-color: "<#f8fafc>"
   voidwalkerz7:
-    prefix: "<gradient:#a855f7:#6366f1><bold>[End Leader]</bold></gradient>"
-    display-name: "<#c084fc>Bachira</#c084fc>"
-    chat-color: "<#e9d5ff>"
-  arcryftt:
-    prefix: "<gradient:#ef4444:#f97316><bold>[Nether Leader]</bold></gradient>"
-    display-name: "<#f87171>ArcRyftt</#f87171>"
+    prefix: "<gradient:#e5deae:#b47edb><bold>[🏮 VoidBorn Leader]</bold></gradient>"
+    display-name: "<gradient:#e5deae:#b47edb>Voidwalkerz7</gradient>"
+    chat-color: "<#ede9fe>"
+  _ryftt_:
+    prefix: "<gradient:#ef4444:#7f1d1d><bold>[⚔️ Arcs Leader]</bold></gradient>"
+    display-name: "<gradient:#ef4444:#fca5a5>_Ryftt_</gradient>"
     chat-color: "<#fecaca>"
 
 roles:
@@ -30,6 +26,8 @@ roles:
     permissions:
       - "fractured.public"
       - "fractured.rtp"
+      - "fractured.spawn"
+      - "fractured.world.tp"
   vip:
     display: "Fractured+"
     prefix: "<gradient:#38bdf8:#818cf8><bold>[Fractured+]</bold></gradient>"

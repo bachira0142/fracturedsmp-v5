@@ -175,18 +175,8 @@ public final class MenuManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDrag(InventoryDragEvent event) {
-        if (event.getView().getTopInventory().getHolder() instanceof ReactiveMenu menu) {
-            if (!(menu instanceof SellBoxMenu)) {
-                event.setCancelled(true);
-            } else if (event.getWhoClicked() instanceof Player p) {
-                for (int slot : event.getRawSlots()) {
-                    if (slot >= 45 && slot < 54) {
-                        event.setCancelled(true);
-                        return;
-                    }
-                }
-                Bukkit.getScheduler().runTask(plugin, () -> menu.refresh(p));
-            }
+        if (event.getView().getTopInventory().getHolder() instanceof ReactiveMenu) {
+            event.setCancelled(true);
         }
     }
 

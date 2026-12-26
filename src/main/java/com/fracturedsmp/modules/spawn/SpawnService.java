@@ -2,6 +2,9 @@ package com.fracturedsmp.modules.spawn;
 
 import com.fracturedsmp.core.teleport.TeleportService;
 import com.fracturedsmp.core.ui.GuiTheme;
+import com.fracturedsmp.modules.endgame.EndDimensionService;
+import com.fracturedsmp.modules.factions.FactionService;
+import com.fracturedsmp.modules.world.WorldTeleportService;
 import com.fracturedsmp.modules.zones.ZoneService;
 import com.fracturedsmp.storage.DatabaseManager;
 import net.kyori.adventure.title.Title;
@@ -36,6 +39,9 @@ public final class SpawnService implements Listener {
     private final DatabaseManager db;
     private final TeleportService teleports;
     private final ZoneService zones;
+    private FactionService factions;
+    private EndDimensionService endDimension;
+    private WorldTeleportService worldTeleports;
     private final Random random = new Random();
 
     private volatile Location spawnLocation;
@@ -48,6 +54,9 @@ public final class SpawnService implements Listener {
         this.teleports = teleports;
         this.zones = zones;
     }
+
+    public void setFactions(FactionService factions) { this.factions = factions; }
+    public void setTravelHelpers(EndDimensionService endDimension, WorldTeleportService worldTeleports) { this.endDimension = endDimension; this.worldTeleports = worldTeleports; }
 
     public void reload() {
         try (Connection c = db.getConnection();
@@ -159,6 +168,11 @@ public final class SpawnService implements Listener {
     }
 
     public void randomTeleport(Player player) {
+        randomTeleport(player, null);
+    }
+
+    /** Multi-world safe /rtp [world] — works cleanly in Overworld, Nether (under bedrock roof), and The End! */
+    public void randomTeleport(Player player, String requestedWorld) {
         if (!plugin.getConfig().getBoolean("rtp.enabled", true)) {
             player.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Random teleport is disabled."));
             return;
@@ -171,39 +185,95 @@ public final class SpawnService implements Listener {
             return;
         }
 
-        World w = Bukkit.getWorld(plugin.getConfig().getString("rtp.world", "world"));
-        if (w == null) w = player.getWorld();
+        World w;
+        if (requestedWorld != null && !requestedWorld.isBlank() && worldTeleports != null) {
+            w = worldTeleports.resolveWorld(requestedWorld);
+            if (w == null) {
+                player.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "World '" + requestedWorld + "' not found for /rtp."));
+                return;
+            }
+        } else {
+            // If standing in Nether/End/Survival world, RTP there; if in a lobby/spawn world, RTP into default survival world!
+            World cur = player.getWorld();
+            String defWorld = plugin.getConfig().getString("rtp.world", "world");
+            if (cur.getEnvironment() == World.Environment.NETHER || cur.getEnvironment() == World.Environment.THE_END
+                    || cur.getName().equalsIgnoreCase(defWorld)) {
+                w = cur;
+            } else {
+                w = Bukkit.getWorld(defWorld);
+                if (w == null) w = cur;
+            }
+        }
+
+        if (w.getEnvironment() == World.Environment.THE_END && endDimension != null && endDimension.isEndLocked()) {
+            boolean allowed = player.hasPermission("fractured.end.bypass")
+                    || (plugin.getConfig().getBoolean("end-dimension.allow-voidborn-home", true)
+                        && factions != null && factions.isInClan(player.getUniqueId(), "voidborn"));
+            if (!allowed) {
+                player.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "🐉 The End is LOCKED! Opens in " + endDimension.formattedCountdown()));
+                return;
+            }
+        }
+
         int minR = Math.max(100, plugin.getConfig().getInt("rtp.min-radius", 300));
         int maxR = Math.max(minR + 200, plugin.getConfig().getInt("rtp.max-radius", 4500));
+        if (w.getEnvironment() == World.Environment.NETHER) {
+            minR = Math.min(minR, 150);
+            maxR = Math.min(maxR, 1500);
+        } else if (w.getEnvironment() == World.Environment.THE_END) {
+            minR = 800;
+            maxR = Math.max(1200, Math.min(maxR, 3000));
+        }
 
-        Location origin = getSpawn() != null && getSpawn().getWorld().equals(w) ? getSpawn() : w.getSpawnLocation();
+        Location origin = (getSpawn() != null && getSpawn().getWorld().equals(w)) ? getSpawn() : w.getSpawnLocation();
         Location found = null;
-        for (int tries = 0; tries < 25; tries++) {
+        for (int tries = 0; tries < 30; tries++) {
             double angle = random.nextDouble() * Math.PI * 2.0;
             double dist = minR + random.nextDouble() * (maxR - minR);
             int x = (int) Math.round(origin.getX() + Math.cos(angle) * dist);
             int z = (int) Math.round(origin.getZ() + Math.sin(angle) * dist);
-            int y = w.getHighestBlockYAt(x, z);
-            if (y <= w.getMinHeight() + 2) continue;
 
-            Block ground = w.getBlockAt(x, y, z);
-            Material gm = ground.getType();
-            if (!gm.isSolid() || gm == Material.LAVA || gm == Material.WATER || gm == Material.CACTUS || gm == Material.MAGMA_BLOCK || gm == Material.POWDER_SNOW) {
-                continue;
-            }
-            Location candidate = new Location(w, x + 0.5, y + 1.0, z + 0.5);
+            Location candidate = findSafeColumn(w, x, z);
+            if (candidate == null) continue;
             if (zones.getZoneTypeAt(candidate) != ZoneService.ZoneType.WILDERNESS) continue;
             found = candidate;
             break;
         }
 
         if (found == null) {
-            player.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Could not find a safe wilderness spot—try /rtp again!"));
+            player.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Could not find a safe wilderness spot in " + w.getName() + " — try /rtp again!"));
             return;
         }
-        if (teleports.teleport(player, found, "Wilderness (" + found.getBlockX() + ", " + found.getBlockZ() + ")")) {
+        String label = (worldTeleports != null ? worldTeleports.prettyWorldName(w) : w.getName())
+                + " (" + found.getBlockX() + ", " + found.getBlockZ() + ")";
+        if (teleports.teleport(player, found, label)) {
             rtpCooldowns.put(player.getUniqueId(), now + (cdSec * 1000L));
         }
+    }
+
+    private Location findSafeColumn(World w, int x, int z) {
+        if (w.getEnvironment() == World.Environment.NETHER) {
+            for (int y = 34; y <= 114; y++) {
+                Block ground = w.getBlockAt(x, y, z);
+                Block b1 = w.getBlockAt(x, y + 1, z);
+                Block b2 = w.getBlockAt(x, y + 2, z);
+                if (isSafeGround(ground.getType()) && b1.getType().isAir() && b2.getType().isAir()) {
+                    return new Location(w, x + 0.5, y + 1.0, z + 0.5);
+                }
+            }
+            return null;
+        }
+        int y = w.getHighestBlockYAt(x, z);
+        if (w.getEnvironment() == World.Environment.THE_END && y < 45) return null;
+        if (y <= w.getMinHeight() + 2) return null;
+        Block ground = w.getBlockAt(x, y, z);
+        if (!isSafeGround(ground.getType())) return null;
+        return new Location(w, x + 0.5, y + 1.0, z + 0.5);
+    }
+
+    private static boolean isSafeGround(Material gm) {
+        return gm.isSolid() && gm != Material.LAVA && gm != Material.WATER && gm != Material.FIRE
+                && gm != Material.CACTUS && gm != Material.MAGMA_BLOCK && gm != Material.POWDER_SNOW && gm != Material.BEDROCK;
     }
 
     public void teleportBack(Player player) {
@@ -238,10 +308,21 @@ public final class SpawnService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onRespawn(PlayerRespawnEvent event) {
-        if (!plugin.getConfig().getBoolean("spawn.respawn-at-spawn-if-no-bed", true)) return;
         if (!event.isBedSpawn() && !event.isAnchorSpawn()) {
-            Location loc = getSpawn();
-            if (loc != null) event.setRespawnLocation(loc);
+            if (factions != null && factions.isRespawnAtClanDimension()) {
+                FactionService.FactionDef clan = factions.getPlayerFaction(event.getPlayer().getUniqueId());
+                if (clan != null) {
+                    Location dimSpawn = factions.resolveClanDimensionSpawn(clan);
+                    if (dimSpawn != null) {
+                        event.setRespawnLocation(dimSpawn);
+                        return;
+                    }
+                }
+            }
+            if (plugin.getConfig().getBoolean("spawn.respawn-at-spawn-if-no-bed", true)) {
+                Location loc = getSpawn();
+                if (loc != null) event.setRespawnLocation(loc);
+            }
         }
     }
 

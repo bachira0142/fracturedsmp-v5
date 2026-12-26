@@ -3,6 +3,7 @@ package com.fracturedsmp.economy;
 import com.fracturedsmp.core.cache.CacheService;
 import com.fracturedsmp.core.integrations.DiscordBridge;
 import com.fracturedsmp.core.security.AuditService;
+import com.fracturedsmp.core.security.SecurityMonitor;
 import com.fracturedsmp.modules.events.CommunityMilestoneService;
 import com.fracturedsmp.core.ui.GuiTheme;
 import com.fracturedsmp.storage.DatabaseManager;
@@ -29,6 +30,7 @@ public final class EconomyService {
     private final AuditService audit;
     private final CacheService cache;
     private DiscordBridge discord;
+    private SecurityMonitor securityMonitor;
     private CommunityMilestoneService milestones;
     private final Object lock = new Object();
 
@@ -41,6 +43,10 @@ public final class EconomyService {
 
     public void setDiscord(DiscordBridge discord) {
         this.discord = discord;
+    }
+
+    public void setSecurityMonitor(SecurityMonitor securityMonitor) {
+        this.securityMonitor = securityMonitor;
     }
 
     public void setMilestones(CommunityMilestoneService milestones) {
@@ -126,6 +132,7 @@ public final class EconomyService {
             boolean ok = persistBalance(uuid, Math.addExact(current, cents), cents, reason);
             if (ok) {
                 logLargeTxAsync(uuid, uuid, "DEPOSIT", cents, reason);
+                if (securityMonitor != null) securityMonitor.recordCredit(uuid, Bukkit.getOfflinePlayer(uuid).getName(), cents, reason);
                 checkSpikeAlert(uuid, cents, reason);
             }
             return ok;
@@ -155,6 +162,7 @@ public final class EconomyService {
             long toBal = getBalance(to);
             persistBalance(to, toBal + cents, cents, reason + ":in");
             logLargeTxAsync(from, to, "TRANSFER", cents, reason);
+            if (securityMonitor != null) securityMonitor.recordCredit(to, Bukkit.getOfflinePlayer(to).getName(), cents, reason);
             checkSpikeAlert(to, cents, reason);
             return true;
         }

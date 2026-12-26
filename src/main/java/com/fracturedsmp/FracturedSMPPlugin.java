@@ -12,6 +12,12 @@ import com.fracturedsmp.core.integrations.FracturedPlaceholderExpansion;
 import com.fracturedsmp.core.integrations.LuckPermsIntegration;
 import com.fracturedsmp.core.integrations.VaultEconomyProvider;
 import com.fracturedsmp.core.integrations.PacketVisualBridge;
+import com.fracturedsmp.core.integrations.CustomItemBridge;
+import com.fracturedsmp.core.integrations.ExternalClanBridge;
+import com.fracturedsmp.core.integrations.ExternalCratesBridge;
+import com.fracturedsmp.core.integrations.ExternalGuiBridge;
+import com.fracturedsmp.core.integrations.HoverboardBridge;
+import com.fracturedsmp.core.integrations.TabIntegration;
 import com.fracturedsmp.core.integrations.WorldGuardBridge;
 import com.fracturedsmp.modules.trade.TradeService;
 import com.fracturedsmp.core.config.SoundProfile;
@@ -20,11 +26,13 @@ import com.fracturedsmp.core.perf.PerformanceGuardrail;
 import com.fracturedsmp.core.security.AuditService;
 import com.fracturedsmp.core.security.FreezeService;
 import com.fracturedsmp.core.security.RateLimiter;
+import com.fracturedsmp.core.security.SecurityMonitor;
 import com.fracturedsmp.core.security.VanishService;
 import com.fracturedsmp.core.teleport.TeleportService;
 import com.fracturedsmp.core.backup.BackupService;
 import com.fracturedsmp.core.perf.ChunkLimiterService;
 import com.fracturedsmp.core.perf.RestartSchedulerService;
+import com.fracturedsmp.core.perf.TimingRegistry;
 import com.fracturedsmp.core.bossbar.BossBarStackService;
 import com.fracturedsmp.core.security.AltProtectionService;
 import com.fracturedsmp.core.security.ExploitGuardService;
@@ -55,6 +63,7 @@ import com.fracturedsmp.economy.DynamicMarketEngine;
 import com.fracturedsmp.economy.EconomyService;
 import com.fracturedsmp.modules.bounty.BountyService;
 import com.fracturedsmp.modules.cosmetics.CosmeticsService;
+import com.fracturedsmp.modules.crates.CratesService;
 import com.fracturedsmp.modules.donations.DonationGoalService;
 import com.fracturedsmp.modules.daily.DailyRewardService;
 import com.fracturedsmp.modules.events.AirDropService;
@@ -67,6 +76,7 @@ import com.fracturedsmp.modules.events.CommunityMilestoneService;
 import com.fracturedsmp.modules.hof.HallOfFameService;
 import com.fracturedsmp.modules.votes.VotePartyService;
 import com.fracturedsmp.modules.world.WorldBorderService;
+import com.fracturedsmp.modules.world.WorldTeleportService;
 import com.fracturedsmp.modules.referrals.ReferralService;
 import com.fracturedsmp.modules.spawners.SpawnerService;
 import com.fracturedsmp.modules.grace.GracePeriodService;
@@ -78,15 +88,18 @@ import com.fracturedsmp.modules.kits.KitsModule;
 import com.fracturedsmp.modules.mailbox.MailboxService;
 import com.fracturedsmp.modules.market.AuctionService;
 import com.fracturedsmp.modules.market.OrdersService;
-import com.fracturedsmp.modules.market.ShopCatalog;
 import com.fracturedsmp.modules.npc.NpcService;
 import com.fracturedsmp.modules.roles.RoleService;
 import com.fracturedsmp.modules.scoreboard.ScoreboardModule;
 import com.fracturedsmp.modules.settings.SettingsService;
 import com.fracturedsmp.modules.spawn.SpawnService;
+import com.fracturedsmp.modules.teams.ClanWarService;
 import com.fracturedsmp.modules.teams.TeamService;
 import com.fracturedsmp.modules.teleport.HomeWarpService;
 import com.fracturedsmp.modules.unstable.UnstableModule;
+import com.fracturedsmp.modules.areas.AreasModule;
+import com.fracturedsmp.modules.auth.AuthModule;
+import com.fracturedsmp.modules.shards.ShardsService;
 import com.fracturedsmp.modules.zones.ZoneService;
 import com.fracturedsmp.storage.DatabaseManager;
 import org.bukkit.Bukkit;
@@ -113,9 +126,17 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
     private CoreProtectBridge coreProtect;
     private DiscordBridge discord;
     private PacketVisualBridge packetVisuals;
+    private CustomItemBridge customItems;
+    private ExternalGuiBridge externalGui;
+    private ExternalCratesBridge externalCrates;
+    private TabIntegration tabIntegration;
+    private HoverboardBridge hoverboardBridge;
+    private ExternalClanBridge externalClans;
     private TradeService trades;
     private SoundProfile sounds;
     private PerformanceGuardrail guardrail;
+    private TimingRegistry timings;
+    private SecurityMonitor securityMonitor;
     private AuditService audit;
     private FreezeService freezeService;
     private VanishService vanishService;
@@ -157,12 +178,12 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
     private DialogMenuService dialogMenus;
     private DynamicMarketEngine dynamicMarket;
     private MailboxService mailbox;
-    private ShopCatalog shopCatalog;
     private AuctionService auctions;
     private OrdersService orders;
     private BountyService bounties;
     private CosmeticsService cosmetics;
     private TeamService teams;
+    private ClanWarService clanWars;
     private FactionService factions;
     private WarEventService warEvents;
     private DonationGoalService donations;
@@ -182,12 +203,17 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
     private HallOfFameService hallOfFame;
     private EndDimensionService endDimension;
     private WorldBorderService worldBorder;
+    private WorldTeleportService worldTeleports;
     private CommunityMilestoneService milestones;
     private VotePartyService voteParty;
     private ServerListService serverList;
     private NpcService npcs;
     private HologramService holograms;
     private ScoreboardModule scoreboard;
+    private AuthModule authModule;
+    private AreasModule areasModule;
+    private ShardsService shards;
+    private CratesService crates;
 
     private volatile boolean maintenanceMode = false;
 
@@ -210,9 +236,17 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         this.coreProtect = new CoreProtectBridge(optionalBridge);
         this.discord = new DiscordBridge(this, optionalBridge);
         this.packetVisuals = new PacketVisualBridge(this, optionalBridge);
+        this.customItems = new CustomItemBridge(optionalBridge);
+        this.externalGui = new ExternalGuiBridge(this, optionalBridge);
+        this.externalCrates = new ExternalCratesBridge(optionalBridge);
+        this.tabIntegration = new TabIntegration(this, optionalBridge);
+        this.hoverboardBridge = new HoverboardBridge(optionalBridge);
+        this.externalClans = new ExternalClanBridge(optionalBridge);
         this.sounds = new SoundProfile(this);
         this.guardrail = new PerformanceGuardrail(this);
+        this.timings = new TimingRegistry();
         this.audit = new AuditService(this, database);
+        this.securityMonitor = new SecurityMonitor(this, audit, discord);
         this.freezeService = new FreezeService(this);
         this.vanishService = new VanishService(this);
         this.commandRateLimiter = new RateLimiter(
@@ -223,6 +257,7 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         this.economy = new EconomyService(this, database, audit, cache);
         this.holograms = new HologramService(this, economy);
         this.economy.setDiscord(discord);
+        this.economy.setSecurityMonitor(securityMonitor);
         this.zones = new ZoneService(this, database, economy);
         this.combatTag = new CombatTagService(this, database, zones);
         this.restarts = new RestartSchedulerService(this, combatTag, sounds);
@@ -245,10 +280,10 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         this.rules = new RulesAgreementService(this, database, sounds, bedrock);
         this.reports = new ReportService(this, discord, guardrail, audit, sounds);
         this.guardrail.setDiscord(discord);
+        this.guardrail.setDiagnostics(timings, securityMonitor);
         this.menuManager.start();
         this.dialogMenus = new DialogMenuService(this);
 
-        this.shopCatalog = new ShopCatalog(this);
         this.dynamicMarket = new DynamicMarketEngine(this, database);
         this.mailbox = new MailboxService(this, database);
         this.auctions = new AuctionService(this, database, economy, mailbox);
@@ -257,6 +292,7 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         this.combatTag.setBountyService(bounties);
         this.cosmetics = new CosmeticsService(this, database, economy);
         this.teams = new TeamService(this, database, economy);
+        this.clanWars = new ClanWarService(this, teams, economy, sounds, discord);
         this.factions = new FactionService(this, database);
         this.scoreboard = new ScoreboardModule(this, database, economy, teams, factions, settings, combatTag, vanishService, zones);
         this.warEvents = new WarEventService(this, factions, economy, sounds);
@@ -266,7 +302,7 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         this.kits = new KitsModule(this, database, economy, mailbox);
         this.unstable = new UnstableModule(this, database, economy, mailbox, guardrail, optionalBridge, teams);
         this.airDrops = new AirDropService(this, zones, economy, announcer);
-        this.fractureEvents = new FractureEventService(this, economy, dynamicMarket, shopCatalog, airDrops, discord);
+        this.fractureEvents = new FractureEventService(this, economy, dynamicMarket, airDrops, discord);
         this.artifacts = new ArtifactService(this, database, bounties, mailbox, discord);
         this.grace = new GracePeriodService(this, database);
         this.dailyRewards = new DailyRewardService(this, database, economy, mailbox, cosmetics, optionalBridge);
@@ -279,7 +315,8 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         this.endDimension = new EndDimensionService(this, database, announcer, discord);
         this.worldBorder = new WorldBorderService(this, announcer, discord);
         this.milestones = new CommunityMilestoneService(this, database, dynamicMarket, cosmetics, announcer, discord);
-        this.voteParty = new VotePartyService(this, economy, mailbox, dealer, announcer, discord);
+        this.shards = new ShardsService(this, database, audit);
+        this.voteParty = new VotePartyService(this, database, economy, shards, mailbox, dealer, announcer, discord);
         this.serverList = new ServerListService(this);
         this.patchNotes = new PatchNotesService(this, database, economy, mailbox, sounds, rules);
         this.boosters = new BoosterService(this, database, economy, dynamicMarket, discord, sounds);
@@ -309,6 +346,29 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         this.dailyRewards.setAltProtection(altProtection);
         this.referrals.setAltProtection(altProtection);
         this.npcs = new NpcService(this, database, optionalBridge);
+        this.authModule = new AuthModule(this, database, modules, sounds, audit);
+        this.areasModule = new AreasModule(this, database, modules, sounds);
+        this.crates = new CratesService(this, database, menuManager, economy, shards, mailbox, unstable, teams, boosters, customItems, externalCrates, discord, sounds);
+        this.voteParty.setCrates(crates);
+        this.dealer.setCrates(crates);
+        this.holograms.setVotes(voteParty);
+        this.factions.setIntegrations(luckPerms, discord, sounds, bedrock, settings, menuManager, dialogMenus, authModule, rules);
+        this.worldTeleports = new WorldTeleportService(this, database, teleports, spawn, factions, endDimension);
+        this.spawn.setFactions(factions);
+        this.spawn.setTravelHelpers(endDimension, worldTeleports);
+        this.endDimension.setFactions(factions);
+        this.authModule.setFactions(factions);
+        this.rules.setFactions(factions);
+        this.teams.setExternalClans(externalClans);
+        this.orders.setEcoBoosts(dynamicMarket);
+        this.orders.setClans(teams);
+        this.auctions.setEcoBoosts(dynamicMarket);
+        this.unstable.setBlackMarketExtras(customItems, shards);
+        this.roles.setTabIntegration(tabIntegration);
+        this.scoreboard.setTabIntegration(tabIntegration);
+        this.holograms.setClans(teams);
+        this.holograms.setUnstable(unstable);
+        this.holograms.setHoverboardBridge(hoverboardBridge);
 
         this.roles.setLuckPerms(luckPerms);
         this.roles.setGrace(grace);
@@ -341,8 +401,10 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         this.vanishService.start();
         this.combatTag.start();
         this.roles.start();
-        this.dynamicMarket.start(shopCatalog);
+        this.dynamicMarket.start();
+        this.unstable.start();
         this.teams.start();
+        this.clanWars.start();
         this.factions.start();
         this.airDrops.start();
         this.zones.start();
@@ -361,6 +423,7 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         this.combatWatch.hookGrimIfPresent();
         this.voteParty.hookVotifierIfPresent();
         this.holograms.start();
+        this.authModule.start();
         this.scoreboard.start();
 
         var pm = Bukkit.getPluginManager();
@@ -402,7 +465,9 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         pm.registerEvents(spawners, this);
         pm.registerEvents(dealer, this);
         pm.registerEvents(duels, this);
+        pm.registerEvents(securityMonitor, this);
         pm.registerEvents(teams, this);
+        pm.registerEvents(clanWars, this);
         pm.registerEvents(trades, this);
         pm.registerEvents(endDimension, this);
         pm.registerEvents(milestones, this);
@@ -410,17 +475,20 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         pm.registerEvents(factions, this);
         pm.registerEvents(warEvents, this);
         pm.registerEvents(npcs, this);
+        pm.registerEvents(authModule, this);
+        pm.registerEvents(areasModule, this);
+        pm.registerEvents(crates, this);
         pm.registerEvents(scoreboard, this);
 
         FracturedCommands cmdHandler = new FracturedCommands(this);
-        for (String name : List.of("fs", "hub", "market", "sellgui", "ah", "orders", "blackmarket", "trade", "bounty",
-                "tag", "chatcolor", "spawn", "setspawn", "zone", "rtp", "back", "fracture", "artifact", "grace", "daily", "discordreward", "spawner", "dealer", "refer", "duel", "killeffect", "media", "hof", "end", "border", "milestone", "vote", "voteparty", "voice", "rules", "patchnotes", "report", "bug", "booster", "thank", "boss", "nick", "hat", "stats", "trash", "craft", "anvil", "cashshop", "cf", "poll", "clip", "pit", "shrine", "disguise", "enchants", "pwarp", "airdrop", "combat",
-                "faction", "fc", "war", "donate", "balance", "pay", "baltop", "eco", "audit", "team", "tc",
+        for (String name : List.of("fs", "hub", "market", "ah", "orders", "blackmarket", "trade", "bounty",
+                "tag", "chatcolor", "spawn", "setspawn", "world", "worlds", "mvtp", "zone", "rtp", "back", "fracture", "artifact", "grace", "daily", "discordreward", "spawner", "dealer", "refer", "duel", "killeffect", "media", "hof", "end", "border", "milestone", "vote", "voteparty", "voice", "rules", "patchnotes", "report", "bug", "booster", "thank", "boss", "nick", "hat", "stats", "trash", "craft", "anvil", "cashshop", "cf", "poll", "clip", "pit", "shrine", "disguise", "enchants", "pwarp", "airdrop", "combat",
+                "clan", "cc", "war", "donate", "balance", "pay", "baltop", "eco", "audit", "team", "teamwars", "tc",
                 "home", "sethome", "delhome", "warp", "setwarp", "delwarp",
                 "tpa", "tpaccept", "tpdeny", "msg", "reply", "settings",
                 "crate", "kits", "mailbox", "role", "staffmenu", "serverstatus",
                 "freeze", "vanish", "gm", "broadcast", "lagreport", "maintenance",
-                "npc", "holo", "modules", "tps", "mspt")) {
+                "npc", "holo", "modules", "tps", "mspt", "register", "login", "authadmin", "area", "shards")) {
             PluginCommand pc = getCommand(name);
             if (pc != null) {
                 pc.setExecutor(cmdHandler);
@@ -428,7 +496,7 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
             }
         }
 
-        getLogger().info("FracturedSMP v5.0.0 enabled on Paper 1.21.11 | Storage: " + database.storageLabel()
+        getLogger().info("FracturedSMP v6.2.0 OMEGA (World TP [/world, /mvtp, /worlds] + Multi-World /rtp + Dimension Clans) enabled on Paper 1.21.11 | Storage: " + database.storageLabel()
                 + " | Hooks: " + optionalBridge.getSnapshot());
     }
 
@@ -436,6 +504,7 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
     public void onDisable() {
         if (papiExpansion != null) { try { papiExpansion.unregister(); } catch (Throwable ignored) {} }
         if (vaultProvider != null) vaultProvider.unregister();
+        if (authModule != null) authModule.shutdown();
         if (scoreboard != null) scoreboard.shutdown();
         if (holograms != null) holograms.shutdown();
         if (launch != null) launch.shutdown();
@@ -463,11 +532,13 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         if (airDrops != null) airDrops.shutdown();
         if (warEvents != null) warEvents.stopWar(false);
         if (factions != null) factions.shutdown();
+        if (clanWars != null) clanWars.shutdown();
         if (teams != null) teams.shutdown();
         if (roles != null) roles.shutdown();
         if (combatTag != null) combatTag.shutdown();
         if (vanishService != null) vanishService.shutdown();
         if (menuManager != null) menuManager.shutdown();
+        if (unstable != null) unstable.shutdown();
         if (dynamicMarket != null) dynamicMarket.shutdown();
         if (guardrail != null) guardrail.shutdown();
         if (database != null) database.close();
@@ -480,13 +551,13 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         discord.reload();
         if (luckPerms != null) luckPerms.hook();
         sounds.reload();
-        shopCatalog.reload();
         cosmetics.reload();
         factions.reload();
         donations.reload();
         roles.reload();
         zones.reload();
         spawn.reload();
+        if (worldTeleports != null) worldTeleports.reload();
         kits.reload();
         unstable.reload();
         artifacts.reload();
@@ -506,6 +577,10 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
         lootShrines.reload();
         playerWarps.reload();
         npcs.reload();
+        if (authModule != null) authModule.reload();
+        if (areasModule != null) areasModule.reload();
+        if (shards != null) shards.invalidateCache();
+        if (crates != null) crates.reload();
     }
 
     public boolean isMaintenanceMode() { return maintenanceMode; }
@@ -523,6 +598,7 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player p = event.getPlayer();
         economy.ensureAccount(p.getUniqueId(), p.getName());
+        if (shards != null) shards.ensureAccount(p.getUniqueId(), p.getName());
     }
 
     public DatabaseManager getDatabase() { return database; }
@@ -535,6 +611,10 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
     public CoreProtectBridge getCoreProtect() { return coreProtect; }
     public DiscordBridge getDiscord() { return discord; }
     public PacketVisualBridge getPacketVisuals() { return packetVisuals; }
+    public CustomItemBridge getCustomItems() { return customItems; }
+    public ExternalGuiBridge getExternalGui() { return externalGui; }
+    public TabIntegration getTabIntegration() { return tabIntegration; }
+    public HoverboardBridge getHoverboardBridge() { return hoverboardBridge; }
     public TradeService getTrades() { return trades; }
     public ModerationService getModeration() { return moderation; }
     public BackupService getBackups() { return backups; }
@@ -582,6 +662,9 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
     public LaunchCountdownService getLaunch() { return launch; }
     public SoundProfile getSounds() { return sounds; }
     public PerformanceGuardrail getGuardrail() { return guardrail; }
+    public TimingRegistry getTimings() { return timings; }
+    public SecurityMonitor getSecurityMonitor() { return securityMonitor; }
+    public ClanWarService getClanWars() { return clanWars; }
     public AuditService getAudit() { return audit; }
     public FreezeService getFreezeService() { return freezeService; }
     public VanishService getVanishService() { return vanishService; }
@@ -598,7 +681,6 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
     public DynamicMarketEngine getDynamicMarket() { return dynamicMarket; }
     public MailboxService getMailbox() { return mailbox; }
     public ScoreboardModule getScoreboard() { return scoreboard; }
-    public ShopCatalog getShopCatalog() { return shopCatalog; }
     public AuctionService getAuctions() { return auctions; }
     public OrdersService getOrders() { return orders; }
     public BountyService getBounties() { return bounties; }
@@ -623,8 +705,14 @@ public final class FracturedSMPPlugin extends JavaPlugin implements Listener {
     public HallOfFameService getHallOfFame() { return hallOfFame; }
     public EndDimensionService getEndDimension() { return endDimension; }
     public WorldBorderService getWorldBorder() { return worldBorder; }
+    public WorldTeleportService getWorldTeleports() { return worldTeleports; }
     public CommunityMilestoneService getMilestones() { return milestones; }
     public VotePartyService getVoteParty() { return voteParty; }
     public NpcService getNpcs() { return npcs; }
     public HologramService getHolograms() { return holograms; }
+    public AuthModule getAuthModule() { return authModule; }
+    public AreasModule getAreasModule() { return areasModule; }
+    public ShardsService getShards() { return shards; }
+    public CratesService getCrates() { return crates; }
+    public ExternalCratesBridge getExternalCrates() { return externalCrates; }
 }

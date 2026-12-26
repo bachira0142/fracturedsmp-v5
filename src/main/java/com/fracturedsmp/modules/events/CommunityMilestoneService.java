@@ -157,18 +157,18 @@ public final class CommunityMilestoneService implements Listener {
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
             p.showTitle(Title.title(
                     GuiTheme.mm(GuiTheme.SUCCESS + "<bold>★ COMMUNITY GOAL HIT! ★</bold>"),
-                    GuiTheme.mm(GuiTheme.GOLD + String.format(Locale.US, "%.1fx Server-Wide Sell Boost for %d mins!", mult, mins)),
+                    GuiTheme.mm(GuiTheme.GOLD + String.format(Locale.US, "%.1fx Order Bonus + 0% Tax for %d mins!", mult, mins)),
                     Title.Times.times(Duration.ofMillis(250), Duration.ofSeconds(4), Duration.ofMillis(500))
             ));
         }
         Bukkit.broadcast(GuiTheme.mm(
                 GuiTheme.DARK + "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
                 + GuiTheme.SUCCESS + "<bold>★ COMMUNITY MILESTONE COMPLETED: " + finished.display.toUpperCase(Locale.ROOT) + "!</bold>\n"
-                + GuiTheme.GOLD + "Server-Wide " + String.format(Locale.US, "%.1fx", mult) + " Shop Sell Multiplier unlocked for <white>" + mins + " minutes</white>!\n"
+                + GuiTheme.GOLD + "Server-Wide " + String.format(Locale.US, "%.1fx", mult) + " Order Fill Bonus + 0% Tax unlocked for <white>" + mins + " minutes</white>!\n"
                 + GuiTheme.MUTED + "Next Goal: <white>" + currentGoal.display + " (" + String.format(Locale.US, "%,d", getTarget()) + ")\n"
                 + GuiTheme.DARK + "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
         ));
-        announcer.broadcastTimed(GuiTheme.SUCCESS + "<bold>★ 2x SERVER SELL BOOST ACTIVE (" + mins + "m)!</bold>", BossBar.Color.GREEN, 15);
+        announcer.broadcastTimed(GuiTheme.SUCCESS + "<bold>★ 0% TAX + ORDER BOOST ACTIVE (" + mins + "m)!</bold>", BossBar.Color.GREEN, 15);
         if (discord != null) {
             discord.sendEmbed(DiscordBridge.Channel.EVENTS,
                     "★ Community Milestone Reached!",

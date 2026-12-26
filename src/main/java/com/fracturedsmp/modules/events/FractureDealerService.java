@@ -7,6 +7,8 @@ import com.fracturedsmp.core.ui.MenuManager;
 import com.fracturedsmp.core.ui.ReactiveMenu;
 import com.fracturedsmp.economy.EconomyService;
 import com.fracturedsmp.economy.MoneyUtil;
+import com.fracturedsmp.modules.crates.CratesHubMenu;
+import com.fracturedsmp.modules.crates.CratesService;
 import com.fracturedsmp.modules.mailbox.MailboxService;
 import com.fracturedsmp.modules.unstable.UnstableModule;
 import com.fracturedsmp.modules.zones.ZoneService;
@@ -69,6 +71,7 @@ public final class FractureDealerService implements Listener {
     private final UnstableModule unstable;
     private final BossBarAnnouncer announcer;
     private final DiscordBridge discord;
+    private CratesService crates;
     private final NamespacedKey dealerKey;
     private final NamespacedKey crateKeyPdc;
     private final Random random = new Random();
@@ -112,12 +115,15 @@ public final class FractureDealerService implements Listener {
         despawnDealer(false);
     }
 
+    public void setCrates(CratesService crates) { this.crates = crates; }
+
     public Location getActiveLocation() { return activeDealerLoc; }
     public long remainingSeconds() {
         return activeDealerUuid == null ? 0L : Math.max(0L, (despawnAt - System.currentTimeMillis()) / 1000L);
     }
 
     public ItemStack createCrateKey(int amount) {
+        if (crates != null) return crates.createKey("relic", amount);
         ItemStack key = new ItemStack(Material.TRIPWIRE_HOOK, Math.max(1, amount));
         key.editMeta(meta -> {
             meta.displayName(GuiTheme.mm(GuiTheme.UNSTABLE + "<bold>🗝 Fracture Relic Crate Key</bold>"));
@@ -227,7 +233,7 @@ public final class FractureDealerService implements Listener {
         event.setCancelled(true);
         Player p = event.getPlayer();
         if (p.isSneaking()) {
-            menuManager.openRoot(p, new CratePreviewMenu(menuManager));
+            if (crates != null) menuManager.openRoot(p, new CratesHubMenu(menuManager, crates));
             return;
         }
         if (item.getAmount() > 1) item.setAmount(item.getAmount() - 1);

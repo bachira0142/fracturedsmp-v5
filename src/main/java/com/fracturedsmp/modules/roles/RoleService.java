@@ -1,6 +1,7 @@
 package com.fracturedsmp.modules.roles;
 
 import com.fracturedsmp.core.integrations.LuckPermsIntegration;
+import com.fracturedsmp.core.integrations.TabIntegration;
 import com.fracturedsmp.core.perf.PerformanceGuardrail;
 import com.fracturedsmp.core.security.ModerationService;
 import com.fracturedsmp.core.security.VanishService;
@@ -64,6 +65,7 @@ public final class RoleService implements Listener {
     private final VanishService vanish;
     private final PerformanceGuardrail guardrail;
     private LuckPermsIntegration luckPerms;
+    private TabIntegration tabIntegration;
     private GracePeriodService grace;
     private ModerationService moderation;
     private ScoreboardModule scoreboard;
@@ -89,6 +91,9 @@ public final class RoleService implements Listener {
 
     public void setLuckPerms(LuckPermsIntegration luckPerms) {
         this.luckPerms = luckPerms;
+    }
+    public void setTabIntegration(TabIntegration tabIntegration) {
+        this.tabIntegration = tabIntegration;
     }
 
     public void setGrace(GracePeriodService grace) {
@@ -153,6 +158,7 @@ public final class RoleService implements Listener {
             }
         }
 
+        loadNicknames();
         for (Player p : Bukkit.getOnlinePlayers()) {
             applyPlayer(p);
         }
@@ -236,8 +242,7 @@ public final class RoleService implements Listener {
         String tagPart = !activeTag.isBlank() ? activeTag + " " : "";
         FactionService.FactionDef fDef = factions != null ? factions.getPlayerFaction(player.getUniqueId()) : null;
         String factionPart = fDef != null ? fDef.tag() + " " : "";
-        String team = teams.getPlayerTeam(player.getUniqueId());
-        String teamPart = team != null ? GuiTheme.ACCENT + "[" + team + "] " : "";
+        String teamPart = teams.getColoredClanBadge(player.getUniqueId());
 
         OverrideDef ov = overrides.get(player.getName().toLowerCase(Locale.ROOT));
         if (ov != null) {
@@ -384,6 +389,7 @@ public final class RoleService implements Listener {
     }
 
     private void updateTablist() {
+        if (tabIntegration != null && tabIntegration.yieldTablistToTab()) return;
         if (!plugin.getConfig().getBoolean("chat.tablist-enabled", true)) return;
         String headerRaw = plugin.getConfig().getString("chat.tablist-header", "\n<gradient:#3fe0d0:#7c5cff><bold>FRACTURED SMP</bold></gradient>\n");
         String footerRaw = plugin.getConfig().getString("chat.tablist-footer", "\n<#94a3b8>Online: <white>{online}</white> | TPS: <#4ade80>{tps}</#4ade80>\n");
@@ -445,8 +451,8 @@ public final class RoleService implements Listener {
         String tagPart = !activeTag.isBlank() ? activeTag + " " : "";
         FactionService.FactionDef fDef = factions != null ? factions.getPlayerFaction(p.getUniqueId()) : null;
         String factionPart = fDef != null ? fDef.tag() + " " : "";
-        String team = teams.getPlayerTeam(p.getUniqueId());
-        String teamPart = team != null ? GuiTheme.ACCENT + "[" + team + "] " : "";
+        String team = teams.getFormattedClanTag(p.getUniqueId());
+        String teamPart = teams.getColoredClanBadge(p.getUniqueId());
         if (grace != null && grace.isProtected(p.getUniqueId())) teamPart = GuiTheme.SUCCESS + "[🛡 Newbie] " + teamPart;
 
         final String prefixPart;

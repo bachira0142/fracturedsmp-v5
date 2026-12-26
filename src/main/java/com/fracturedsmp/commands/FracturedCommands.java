@@ -4,7 +4,6 @@ import com.fracturedsmp.FracturedSMPPlugin;
 import com.fracturedsmp.core.config.SoundProfile;
 import com.fracturedsmp.core.security.AuditService;
 import com.fracturedsmp.core.ui.GuiTheme;
-import com.fracturedsmp.core.ui.SellBoxMenu;
 import com.fracturedsmp.core.ui.ServerHubMenu;
 import com.fracturedsmp.economy.EconomyService;
 import com.fracturedsmp.economy.MoneyUtil;
@@ -19,12 +18,18 @@ import com.fracturedsmp.modules.settings.SettingsService;
 import com.fracturedsmp.modules.staff.FreezeMenu;
 import com.fracturedsmp.modules.staff.ServerStatusMenu;
 import com.fracturedsmp.modules.staff.StaffMenu;
+import com.fracturedsmp.core.perf.TimingRegistry;
+import com.fracturedsmp.modules.teams.ClanWarsMenu;
 import com.fracturedsmp.modules.teams.TeamMenu;
 import com.fracturedsmp.modules.teams.TeamService;
 import com.fracturedsmp.modules.teleport.HomeWarpService;
 import com.fracturedsmp.modules.teleport.HomesMenu;
 import com.fracturedsmp.modules.teleport.WarpsMenu;
-import com.fracturedsmp.modules.events.CratePreviewMenu;
+import com.fracturedsmp.modules.crates.CrateLootPreviewMenu;
+import com.fracturedsmp.modules.crates.CratesHubMenu;
+import com.fracturedsmp.modules.crates.CratesService;
+import com.fracturedsmp.modules.votes.VoteMenu;
+import com.fracturedsmp.modules.votes.VotePartyService;
 import com.fracturedsmp.modules.events.FractureEventService;
 import com.fracturedsmp.modules.cosmetics.CosmeticsService;
 import com.fracturedsmp.economy.EconomyService;
@@ -38,6 +43,7 @@ import com.fracturedsmp.modules.enchants.EnchantsMenu;
 import com.fracturedsmp.modules.teleport.PlayerWarpService;
 import com.fracturedsmp.modules.teleport.PlayerWarpsMenu;
 import com.fracturedsmp.modules.world.LootShrineService;
+import com.fracturedsmp.modules.world.WorldsMenu;
 import org.bukkit.inventory.MenuType;
 import com.fracturedsmp.modules.spawners.SpawnerService;
 import org.bukkit.inventory.ItemStack;
@@ -46,6 +52,8 @@ import org.bukkit.entity.EntityType;
 import com.fracturedsmp.modules.unstable.BlackMarketMenu;
 import com.fracturedsmp.modules.factions.FactionService;
 import com.fracturedsmp.modules.factions.WarEventService;
+import com.fracturedsmp.modules.areas.Area;
+import com.fracturedsmp.modules.shards.ShardsService;
 import com.fracturedsmp.modules.zones.ZoneService;
 import net.kyori.adventure.bossbar.BossBar;
 import org.bukkit.Bukkit;
@@ -92,36 +100,26 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
         }
 
         String name = cmd.getName().toLowerCase(Locale.ROOT);
+        long startNs = System.nanoTime();
+        try {
         switch (name) {
             case "hub" -> {
                 if (!(sender instanceof Player p)) return onlyPlayers(sender);
+                if (args.length == 0 && plugin.getExternalGui().tryOpenDeluxeMenu(p, "hub")) return true;
                 if (wantsDialog(p, args)) plugin.getDialogMenus().openHub(p);
                 else plugin.getMenuManager().openRoot(p, new ServerHubMenu(plugin.getMenuManager(), plugin));
                 return true;
             }
             case "market" -> {
                 if (!(sender instanceof Player p)) return onlyPlayers(sender);
-                if (args.length >= 1 && args[0].equalsIgnoreCase("sellall")) {
-                    plugin.getDialogMenus().sellAllInventory(p);
-                    return true;
-                }
+                if (args.length == 0 && plugin.getExternalGui().tryOpenDeluxeMenu(p, "market")) return true;
                 if (wantsDialog(p, args)) {
                     plugin.getDialogMenus().openMarketHome(p);
                 } else {
-                    plugin.getMenuManager().openRoot(p, new MarketHubMenu(plugin.getMenuManager(), plugin.getShopCatalog(),
+                    plugin.getMenuManager().openRoot(p, new MarketHubMenu(plugin.getMenuManager(),
                             plugin.getDynamicMarket(), plugin.getEconomy(), plugin.getAuctions(), plugin.getOrders(),
-                            plugin.getMailbox(), plugin.getUnstable(), MarketHubMenu.Tab.SHOP));
+                            plugin.getMailbox(), plugin.getUnstable(), MarketHubMenu.Tab.ORDERS));
                 }
-                return true;
-            }
-            case "sellgui" -> {
-                if (!(sender instanceof Player p)) return onlyPlayers(sender);
-                if (args.length >= 1 && args[0].equalsIgnoreCase("all")) {
-                    plugin.getDialogMenus().sellAllInventory(p);
-                    return true;
-                }
-                plugin.getMenuManager().openRoot(p, new SellBoxMenu(plugin.getMenuManager(), plugin.getShopCatalog(),
-                        plugin.getDynamicMarket(), plugin.getEconomy(), plugin.getMailbox(), plugin.getUnstable()));
                 return true;
             }
             case "ah" -> {
@@ -135,13 +133,17 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
                             : GuiTheme.DANGER + err));
                     return true;
                 }
-                plugin.getMenuManager().openRoot(p, new MarketHubMenu(plugin.getMenuManager(), plugin.getShopCatalog(),
+                plugin.getMenuManager().openRoot(p, new MarketHubMenu(plugin.getMenuManager(),
                         plugin.getDynamicMarket(), plugin.getEconomy(), plugin.getAuctions(), plugin.getOrders(),
                         plugin.getMailbox(), plugin.getUnstable(), MarketHubMenu.Tab.AUCTIONS));
                 return true;
             }
             case "orders" -> {
                 if (!(sender instanceof Player p)) return onlyPlayers(sender);
+                if (args.length >= 1 && args[0].equalsIgnoreCase("quick")) {
+                    plugin.getDialogMenus().openQuickOrderPickerDialog(p);
+                    return true;
+                }
                 if (args.length >= 4 && args[0].equalsIgnoreCase("create")) {
                     Material mat = Material.matchMaterial(args[1]);
                     int amount;
@@ -153,13 +155,19 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
                             : GuiTheme.DANGER + err));
                     return true;
                 }
-                plugin.getMenuManager().openRoot(p, new MarketHubMenu(plugin.getMenuManager(), plugin.getShopCatalog(),
+                plugin.getMenuManager().openRoot(p, new MarketHubMenu(plugin.getMenuManager(),
                         plugin.getDynamicMarket(), plugin.getEconomy(), plugin.getAuctions(), plugin.getOrders(),
                         plugin.getMailbox(), plugin.getUnstable(), MarketHubMenu.Tab.ORDERS));
                 return true;
             }
             case "blackmarket" -> {
+                if (args.length >= 1 && args[0].equalsIgnoreCase("restock")) {
+                    if (!sender.hasPermission("fractured.unstable.admin")) return noPerm(sender);
+                    plugin.getUnstable().restockBlackMarket(true);
+                    return true;
+                }
                 if (!(sender instanceof Player p)) return onlyPlayers(sender);
+                if (args.length == 0 && plugin.getExternalGui().tryOpenDeluxeMenu(p, "blackmarket")) return true;
                 if (wantsDialog(p, args)) plugin.getDialogMenus().openBlackMarket(p);
                 else plugin.getMenuManager().openRoot(p, new BlackMarketMenu(plugin.getMenuManager(), plugin.getUnstable(), plugin.getEconomy()));
                 return true;
@@ -233,9 +241,95 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
             case "zone" -> {
                 return handleZone(sender, args);
             }
+            case "world" -> {
+                if (!(sender instanceof Player p)) return onlyPlayers(sender);
+                if (!p.hasPermission("fractured.world.tp")) return noPerm(sender);
+                if (args.length == 0) {
+                    // /world with no arguments teleports directly to the main survival Overworld!
+                    String err = plugin.getWorldTeleports().teleportToWorld(p, plugin.getWorldTeleports().getDefaultWorldName(), false);
+                    if (err != null) p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
+                    return true;
+                }
+                String sub = args[0].toLowerCase(Locale.ROOT);
+                if (sub.equals("list") || sub.equals("gui") || sub.equals("menu")) {
+                    plugin.getMenuManager().openRoot(p, new WorldsMenu(plugin.getMenuManager(), plugin));
+                    return true;
+                }
+                if (sub.equals("setspawn")) {
+                    if (!p.hasPermission("fractured.world.manage")) return noPerm(sender);
+                    boolean ok = plugin.getWorldTeleports().saveWorldSpawn(p.getLocation());
+                    p.sendMessage(GuiTheme.mm(ok
+                            ? GuiTheme.SUCCESS + "✔ Saved world arrival spawn for <white>" + p.getWorld().getName() + "</white>!"
+                            : GuiTheme.DANGER + "Failed to save world spawn."));
+                    return true;
+                }
+                if (sub.equals("create") || sub.equals("load")) {
+                    if (!p.hasPermission("fractured.world.manage")) return noPerm(sender);
+                    if (args.length < 2) {
+                        p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /world create <name> [NORMAL|NETHER|THE_END|FLAT|VOID]"));
+                        return true;
+                    }
+                    String env = args.length >= 3 ? args[2] : "NORMAL";
+                    p.sendMessage(GuiTheme.mm(GuiTheme.GOLD + "⏳ Loading/creating world '" + args[1] + "' (" + env + ")..."));
+                    String err = plugin.getWorldTeleports().createOrLoadWorld(args[1], env);
+                    p.sendMessage(GuiTheme.mm(err == null
+                            ? GuiTheme.SUCCESS + "✔ World '<white>" + args[1] + "</white>' is loaded! Teleport with /world " + args[1]
+                            : GuiTheme.DANGER + err));
+                    return true;
+                }
+                // /world <worldName> [targetPlayer]
+                if (args.length >= 2 && p.hasPermission("fractured.world.tp.others")) {
+                    Player target = Bukkit.getPlayerExact(args[1]);
+                    if (target == null) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Player '" + args[1] + "' is not online.")); return true; }
+                    String err = plugin.getWorldTeleports().teleportToWorld(target, args[0], true);
+                    p.sendMessage(GuiTheme.mm(err == null ? GuiTheme.SUCCESS + "Teleported " + target.getName() + " to " + args[0] + "." : GuiTheme.DANGER + err));
+                    return true;
+                }
+                String err = plugin.getWorldTeleports().teleportToWorld(p, args[0], false);
+                if (err != null) p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
+                return true;
+            }
+            case "worlds" -> {
+                if (!(sender instanceof Player p)) return onlyPlayers(sender);
+                if (!p.hasPermission("fractured.world.tp")) return noPerm(sender);
+                plugin.getMenuManager().openRoot(p, new WorldsMenu(plugin.getMenuManager(), plugin));
+                return true;
+            }
+            case "mvtp" -> {
+                if (args.length == 0) {
+                    if (sender instanceof Player p) {
+                        if (!p.hasPermission("fractured.world.tp")) return noPerm(sender);
+                        plugin.getMenuManager().openRoot(p, new WorldsMenu(plugin.getMenuManager(), plugin));
+                    } else {
+                        sender.sendMessage("Usage: /mvtp <player> <world>");
+                    }
+                    return true;
+                }
+                if (args.length == 1) {
+                    if (!(sender instanceof Player p)) return onlyPlayers(sender);
+                    if (!p.hasPermission("fractured.world.tp")) return noPerm(sender);
+                    String err = plugin.getWorldTeleports().teleportToWorld(p, args[0], false);
+                    if (err != null) p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
+                    return true;
+                }
+                // Supports BOTH /mvtp <player> <world> (Multiverse order) AND /mvtp <world> <player>!
+                if (!sender.hasPermission("fractured.world.tp.others")) return noPerm(sender);
+                Player pFirst = Bukkit.getPlayerExact(args[0]);
+                Player pSecond = Bukkit.getPlayerExact(args[1]);
+                Player target = pFirst != null ? pFirst : pSecond;
+                String worldArg = pFirst != null ? args[1] : args[0];
+                if (target == null) {
+                    sender.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Target player is not online. Usage: /mvtp <player> <world>"));
+                    return true;
+                }
+                String err = plugin.getWorldTeleports().teleportToWorld(target, worldArg, true);
+                sender.sendMessage(GuiTheme.mm(err == null ? GuiTheme.SUCCESS + "Teleported <white>" + target.getName() + GuiTheme.SUCCESS + " to <white>" + worldArg + GuiTheme.SUCCESS + "." : GuiTheme.DANGER + err));
+                return true;
+            }
             case "rtp" -> {
                 if (!(sender instanceof Player p)) return onlyPlayers(sender);
-                plugin.getSpawn().randomTeleport(p);
+                if (!p.hasPermission("fractured.rtp")) return noPerm(sender);
+                plugin.getSpawn().randomTeleport(p, args.length >= 1 ? args[0] : null);
                 return true;
             }
             case "back" -> {
@@ -405,8 +499,54 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
                 return true;
             }
             case "vote" -> {
+                if (args.length >= 1 && args[0].equalsIgnoreCase("top")) {
+                    List<VotePartyService.VoterTopEntry> top = plugin.getVoteParty().getTopVoters(10);
+                    sender.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "<bold>🗳 TOP VOTERS LEADERBOARD</bold>"));
+                    if (top.isEmpty()) {
+                        sender.sendMessage(GuiTheme.mm(GuiTheme.MUTED + "No votes recorded yet — be the first with /vote!"));
+                    } else {
+                        int rank = 1;
+                        for (VotePartyService.VoterTopEntry e : top) {
+                            sender.sendMessage(GuiTheme.mm(" " + GuiTheme.GOLD + "#" + (rank++) + " <white>" + e.name()
+                                    + GuiTheme.DARK + " » " + GuiTheme.SUCCESS + e.totalVotes() + " votes "
+                                    + GuiTheme.MUTED + "(Streak: " + e.streak() + "x)"));
+                        }
+                    }
+                    return true;
+                }
+                if (args.length >= 1 && args[0].equalsIgnoreCase("addlink")) {
+                    if (!sender.hasPermission("fractured.voteparty.admin")) return noPerm(sender);
+                    if (args.length < 3) {
+                        sender.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /vote addlink <id> <https://url> [Display Name]"));
+                        return true;
+                    }
+                    String disp = args.length >= 4 ? String.join(" ", Arrays.copyOfRange(args, 3, args.length)) : args[1];
+                    String err = plugin.getVoteParty().addOrUpdateSite(args[1], args[2], disp);
+                    sender.sendMessage(GuiTheme.mm(err == null
+                            ? GuiTheme.SUCCESS + "✔ Saved live vote site '<white>" + disp + "</white>' (<aqua>" + args[2] + "</aqua>)! Players see it immediately in /vote."
+                            : GuiTheme.DANGER + err));
+                    return true;
+                }
+                if (args.length >= 2 && args[0].equalsIgnoreCase("removelink")) {
+                    if (!sender.hasPermission("fractured.voteparty.admin")) return noPerm(sender);
+                    boolean ok = plugin.getVoteParty().removeSite(args[1]);
+                    sender.sendMessage(GuiTheme.mm(ok
+                            ? GuiTheme.GOLD + "Removed vote site '" + args[1] + "'."
+                            : GuiTheme.DANGER + "Vote site ID not found."));
+                    return true;
+                }
+                if (args.length >= 2 && args[0].equalsIgnoreCase("test")) {
+                    if (!sender.hasPermission("fractured.voteparty.admin")) return noPerm(sender);
+                    plugin.getVoteParty().recordVote(args[1], "TestVote");
+                    return true;
+                }
                 if (!(sender instanceof Player p)) return onlyPlayers(sender);
+                if (args.length >= 1 && args[0].equalsIgnoreCase("chat")) {
+                    plugin.getVoteParty().sendVoteLinks(p);
+                    return true;
+                }
                 plugin.getVoteParty().sendVoteLinks(p);
+                plugin.getMenuManager().openRoot(p, new VoteMenu(plugin.getMenuManager(), plugin.getVoteParty()));
                 return true;
             }
             case "voteparty" -> {
@@ -658,8 +798,64 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
                 return true;
             }
             case "crate" -> {
+                if (args.length >= 1 && args[0].equalsIgnoreCase("list")) {
+                    sender.sendMessage(GuiTheme.mm(GuiTheme.UNSTABLE + "<bold>🗝 Custom Crates:</bold>"));
+                    for (CratesService.CrateDef c : plugin.getCrates().getCrates()) {
+                        sender.sendMessage(GuiTheme.mm(" - <white>" + c.id() + "</white> " + GuiTheme.DARK + "» " + c.display()
+                                + GuiTheme.MUTED + " (" + c.rewards().size() + " drops)"));
+                    }
+                    return true;
+                }
+                if (args.length >= 3 && args[0].equalsIgnoreCase("give")) {
+                    if (!sender.hasPermission("fractured.crate.admin")) return noPerm(sender);
+                    Player target = Bukkit.getPlayerExact(args[1]);
+                    if (target == null) { sender.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Player must be online.")); return true; }
+                    CratesService.CrateDef def = plugin.getCrates().getCrate(args[2]);
+                    if (def == null) { sender.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Unknown crate ID. Use: vote, relic, unstable, cosmetic")); return true; }
+                    int amt = 1;
+                    if (args.length >= 4) { try { amt = Math.max(1, Integer.parseInt(args[3])); } catch (NumberFormatException ignored) {} }
+                    plugin.getCrates().giveKey(target, def.id(), amt);
+                    sender.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Gave <white>" + amt + "x</white> " + def.display() + " <white>Key</white> to " + target.getName() + "."));
+                    target.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "🗝 You received <white>" + amt + "x</white> " + def.display() + " <white>Key</white>! Right-click to unbox!"));
+                    return true;
+                }
+                if (args.length >= 2 && args[0].equalsIgnoreCase("keyall")) {
+                    if (!sender.hasPermission("fractured.crate.admin")) return noPerm(sender);
+                    CratesService.CrateDef def = plugin.getCrates().getCrate(args[1]);
+                    if (def == null) { sender.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Unknown crate ID. Use: vote, relic, unstable, cosmetic")); return true; }
+                    int amt = 1;
+                    if (args.length >= 3) { try { amt = Math.max(1, Integer.parseInt(args[2])); } catch (NumberFormatException ignored) {} }
+                    plugin.getCrates().keyAll(def.id(), amt);
+                    return true;
+                }
                 if (!(sender instanceof Player p)) return onlyPlayers(sender);
-                plugin.getMenuManager().openRoot(p, new CratePreviewMenu(plugin.getMenuManager()));
+                if (args.length >= 2 && args[0].equalsIgnoreCase("setblock")) {
+                    if (!p.hasPermission("fractured.crate.admin")) return noPerm(sender);
+                    var targetBlock = p.getTargetBlockExact(8);
+                    if (targetBlock == null || targetBlock.getType().isAir()) {
+                        p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Look directly at a Chest, Ender Chest, or Beacon within 8 blocks!"));
+                        return true;
+                    }
+                    boolean ok = plugin.getCrates().bindCrateBlock(targetBlock.getLocation(), args[1]);
+                    p.sendMessage(GuiTheme.mm(ok
+                            ? GuiTheme.SUCCESS + "✔ Bound physical crate block (<white>" + args[1] + "</white>) with live 3D Hoverboard!"
+                            : GuiTheme.DANGER + "Unknown crate ID. Use: vote, relic, unstable, cosmetic"));
+                    return true;
+                }
+                if (args.length >= 1 && args[0].equalsIgnoreCase("removeblock")) {
+                    if (!p.hasPermission("fractured.crate.admin")) return noPerm(sender);
+                    var targetBlock = p.getTargetBlockExact(8);
+                    boolean ok = targetBlock != null && plugin.getCrates().unbindCrateBlock(targetBlock.getLocation());
+                    p.sendMessage(GuiTheme.mm(ok ? GuiTheme.GOLD + "Unbound physical crate block & hoverboard." : GuiTheme.DANGER + "Not looking at a bound crate block."));
+                    return true;
+                }
+                if (args.length >= 2 && args[0].equalsIgnoreCase("preview")) {
+                    CratesService.CrateDef def = plugin.getCrates().getCrate(args[1]);
+                    if (def == null) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Unknown crate ID. Use: vote, relic, unstable, cosmetic")); return true; }
+                    plugin.getMenuManager().openRoot(p, new CrateLootPreviewMenu(plugin.getMenuManager(), plugin.getCrates(), def));
+                    return true;
+                }
+                plugin.getMenuManager().openRoot(p, new CratesHubMenu(plugin.getMenuManager(), plugin.getCrates()));
                 return true;
             }
             case "kits" -> {
@@ -882,9 +1078,30 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
                     p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Spawned live Top PvP Bounties hologram!"));
                     return true;
                 }
+                if (args[0].equalsIgnoreCase("hub")) {
+                    plugin.getHolograms().spawnHubTrio(p.getLocation());
+                    p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "✔ Spawned 3-Panel Spawn Hoverboard Trio (Top Orders | Top Clans | Top Bounties)! "
+                            + GuiTheme.MUTED + "Backend: " + plugin.getHolograms().backendLabel()));
+                    return true;
+                }
+                if (args[0].equalsIgnoreCase("clans")) {
+                    plugin.getHolograms().spawnClansLeaderboard(p.getLocation().add(0, 1.8, 0));
+                    p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Spawned live Top Clans Hoverboard!"));
+                    return true;
+                }
+                if (args[0].equalsIgnoreCase("voters")) {
+                    plugin.getHolograms().spawnVotersLeaderboard(p.getLocation().add(0, 1.8, 0));
+                    p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Spawned live Top Voters Hoverboard!"));
+                    return true;
+                }
+                if (args[0].equalsIgnoreCase("bm") || args[0].equalsIgnoreCase("blackmarket")) {
+                    plugin.getHolograms().spawnBlackMarketBoard(p.getLocation().add(0, 1.8, 0));
+                    p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Spawned live Rotating Black Market Hoverboard!"));
+                    return true;
+                }
                 if (args[0].equalsIgnoreCase("orders")) {
                     plugin.getHolograms().spawnOrdersLeaderboard(p.getLocation().add(0, 1.8, 0));
-                    p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Spawned live Top Buy Orders hologram!"));
+                    p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Spawned live Top Buy Orders Hoverboard!"));
                     return true;
                 }
                 if (args[0].equalsIgnoreCase("milestone")) {
@@ -973,12 +1190,12 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
                 plugin.getTeams().sendTeamChat(p, String.join(" ", args));
                 return true;
             }
-            case "faction" -> {
+            case "clan" -> {
                 return handleFaction(sender, args);
             }
-            case "fc" -> {
+            case "cc" -> {
                 if (!(sender instanceof Player p)) return onlyPlayers(sender);
-                if (args.length == 0) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /fc <message>")); return true; }
+                if (args.length == 0) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /cc <message>")); return true; }
                 plugin.getFactions().sendFactionChat(p, String.join(" ", args));
                 return true;
             }
@@ -991,6 +1208,11 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
             case "team" -> {
                 if (!(sender instanceof Player p)) return onlyPlayers(sender);
                 return handleTeam(p, args);
+            }
+            case "teamwars" -> {
+                if (!(sender instanceof Player p)) return onlyPlayers(sender);
+                plugin.getMenuManager().openRoot(p, new ClanWarsMenu(plugin.getMenuManager(), plugin.getClanWars(), plugin.getTeams(), plugin.getEconomy()));
+                return true;
             }
             case "role" -> {
                 if (!sender.hasPermission("fractured.role.manage")) return noPerm(sender);
@@ -1040,7 +1262,150 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
                 return true;
             }
             case "modules" -> {
-                sender.sendMessage(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>FracturedSMP v5.0 Modules:</bold> " + GuiTheme.MUTED + plugin.getModules().getAll()));
+                sender.sendMessage(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>FracturedSMP v6.2 Modules:</bold> " + GuiTheme.MUTED + plugin.getModules().getAll()));
+                return true;
+            }
+            case "register" -> {
+                if (!(sender instanceof Player p)) return onlyPlayers(sender);
+                plugin.getAuthModule().handleRegister(p, args);
+                return true;
+            }
+            case "login" -> {
+                if (!(sender instanceof Player p)) return onlyPlayers(sender);
+                plugin.getAuthModule().handleLogin(p, args);
+                return true;
+            }
+            case "authadmin" -> {
+                if (!sender.hasPermission("fractured.auth.admin")) return noPerm(sender);
+                if (args.length >= 2 && args[0].equalsIgnoreCase("reset")) {
+                    OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
+                    boolean ok = plugin.getAuthModule().resetPlayer(target.getUniqueId(), sender.getName());
+                    sender.sendMessage(GuiTheme.mm(ok
+                            ? GuiTheme.SUCCESS + "Reset authentication account for <white>" + args[1] + "</white>."
+                            : GuiTheme.DANGER + "No authentication record found for " + args[1] + "."));
+                    return true;
+                }
+                if (args.length >= 2 && args[0].equalsIgnoreCase("status")) {
+                    Player online = Bukkit.getPlayerExact(args[1]);
+                    if (online == null) {
+                        sender.sendMessage(GuiTheme.mm(GuiTheme.MUTED + args[1] + " is offline."));
+                    } else {
+                        boolean authed = plugin.getAuthModule().isAuthenticated(online);
+                        sender.sendMessage(GuiTheme.mm(GuiTheme.ACCENT + online.getName() + " Auth: "
+                                + (authed ? GuiTheme.SUCCESS + "AUTHENTICATED" : GuiTheme.DANGER + "LOCKED")));
+                    }
+                    return true;
+                }
+                if (args.length >= 1 && args[0].equalsIgnoreCase("reload")) {
+                    plugin.getAuthModule().reload();
+                    sender.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Reloaded auth.yml cleanly."));
+                    return true;
+                }
+                sender.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /authadmin <reset <player> | status <player> | reload>"));
+                return true;
+            }
+            case "area" -> {
+                if (!(sender instanceof Player p)) return onlyPlayers(sender);
+                if (args.length == 0 || args[0].equalsIgnoreCase("info")) {
+                    p.sendMessage(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>CUBOID AREA</bold> <#475569>» <white>" + plugin.getAreasModule().getAreaLabel(p.getLocation())));
+                    return true;
+                }
+                if (args[0].equalsIgnoreCase("list")) {
+                    var all = plugin.getAreasModule().service().all();
+                    if (all.isEmpty()) {
+                        p.sendMessage(GuiTheme.mm(GuiTheme.MUTED + "No cuboid areas defined yet. Use /area wand."));
+                    } else {
+                        p.sendMessage(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>Cuboid Areas (" + all.size() + "):</bold>"));
+                        for (Area a : all) {
+                            p.sendMessage(GuiTheme.mm(" - <white>" + a.name() + "</white> " + GuiTheme.ACCENT + "[" + a.type().name() + "] "
+                                    + GuiTheme.MUTED + a.world() + " (" + a.sizeX() + "x" + a.sizeY() + "x" + a.sizeZ() + ")"));
+                        }
+                    }
+                    return true;
+                }
+                if (!p.hasPermission("fractured.areas.manage")) return noPerm(sender);
+                if (args[0].equalsIgnoreCase("wand")) {
+                    plugin.getAreasModule().giveWand(p);
+                    return true;
+                }
+                if (args[0].equalsIgnoreCase("create") && args.length >= 3) {
+                    String err = plugin.getAreasModule().createFromSelection(p, args[1], args[2]);
+                    p.sendMessage(GuiTheme.mm(err == null
+                            ? GuiTheme.SUCCESS + "✔ Created cuboid area '<white>" + args[1] + "</white>' (" + args[2].toUpperCase(Locale.ROOT) + ")!"
+                            : GuiTheme.DANGER + err));
+                    return true;
+                }
+                if (args[0].equalsIgnoreCase("delete") && args.length >= 2) {
+                    boolean ok = plugin.getAreasModule().service().delete(args[1]);
+                    p.sendMessage(GuiTheme.mm(ok
+                            ? GuiTheme.GOLD + "Deleted cuboid area '<white>" + args[1] + "</white>'."
+                            : GuiTheme.DANGER + "Area not found."));
+                    return true;
+                }
+                p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /area <wand | create <name> <lobby|world> | delete <name> | list | info>"));
+                return true;
+            }
+            case "shards" -> {
+                if (!plugin.getModules().isEnabled("shards")) {
+                    sender.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "The Shards module is currently disabled."));
+                    return true;
+                }
+                if (args.length == 0) {
+                    if (!(sender instanceof Player p)) return onlyPlayers(sender);
+                    long bal = plugin.getShards().getShards(p.getUniqueId());
+                    p.sendMessage(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>SHARDS</bold> <#475569>» " + GuiTheme.ACCENT + bal + " Shards"));
+                    return true;
+                }
+                String sub = args[0].toLowerCase(Locale.ROOT);
+                if (sub.equals("top")) {
+                    List<ShardsService.TopEntry> top = plugin.getShards().getTop(10);
+                    sender.sendMessage(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>✦ TOP SHARDS</bold>"));
+                    if (top.isEmpty()) {
+                        sender.sendMessage(GuiTheme.mm(GuiTheme.MUTED + "No shard balances recorded yet."));
+                    } else {
+                        int rank = 1;
+                        for (ShardsService.TopEntry e : top) {
+                            sender.sendMessage(GuiTheme.mm(" " + GuiTheme.GOLD + "#" + (rank++) + " <white>" + e.name() + " " + GuiTheme.DARK + "» " + GuiTheme.ACCENT + e.shards() + " Shards"));
+                        }
+                    }
+                    return true;
+                }
+                if (sub.equals("pay") && args.length >= 3) {
+                    if (!(sender instanceof Player p)) return onlyPlayers(sender);
+                    Player target = Bukkit.getPlayerExact(args[1]);
+                    if (target == null) {
+                        p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Player must be online to receive shards."));
+                        return true;
+                    }
+                    long amt;
+                    try { amt = Long.parseLong(args[2]); } catch (NumberFormatException ex) { amt = -1; }
+                    String err = plugin.getShards().payShards(p.getUniqueId(), p.getName(), target.getUniqueId(), target.getName(), amt);
+                    if (err != null) {
+                        p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
+                    } else {
+                        p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Sent " + GuiTheme.ACCENT + amt + " Shards" + GuiTheme.SUCCESS + " to <white>" + target.getName() + "</white>."));
+                        target.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Received " + GuiTheme.ACCENT + amt + " Shards" + GuiTheme.SUCCESS + " from <white>" + p.getName() + "</white>."));
+                    }
+                    return true;
+                }
+                if ((sub.equals("give") || sub.equals("take") || sub.equals("set")) && args.length >= 3) {
+                    if (!sender.hasPermission("fractured.shards.admin")) return noPerm(sender);
+                    OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
+                    long amt;
+                    try { amt = Long.parseLong(args[2]); } catch (NumberFormatException ex) { amt = -1; }
+                    String targetName = target.getName() != null ? target.getName() : args[1];
+                    boolean ok = switch (sub) {
+                        case "give" -> plugin.getShards().addShards(target.getUniqueId(), sender.getName(), amt, "admin:give");
+                        case "take" -> plugin.getShards().takeShards(target.getUniqueId(), sender.getName(), amt, "admin:take");
+                        case "set" -> plugin.getShards().setShards(target.getUniqueId(), targetName, amt, sender.getName());
+                        default -> false;
+                    };
+                    sender.sendMessage(GuiTheme.mm(ok
+                            ? GuiTheme.SUCCESS + "Updated <white>" + targetName + "</white> shards (" + sub + " " + amt + "). New balance: " + GuiTheme.ACCENT + plugin.getShards().getShards(target.getUniqueId())
+                            : GuiTheme.DANGER + "Invalid amount or insufficient shards."));
+                    return true;
+                }
+                sender.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /shards [top | pay <player> <amount> | give|take|set <player> <amount>]"));
                 return true;
             }
             case "fs" -> {
@@ -1049,6 +1414,9 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
             default -> {
                 return false;
             }
+        }
+        } finally {
+            plugin.getTimings().record("cmd:" + name, System.nanoTime() - startNs);
         }
     }
 
@@ -1488,39 +1856,77 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
     }
 
     private boolean handleFaction(CommandSender sender, String[] args) {
-        if (!(sender instanceof Player p)) return onlyPlayers(sender);
         FactionService fs = plugin.getFactions();
+        if (args.length >= 2 && args[0].equalsIgnoreCase("reset")) {
+            if (!sender.hasPermission("fractured.war.admin")) return noPerm(sender);
+            OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
+            boolean ok = fs.forceResetClan(target.getUniqueId());
+            if (ok && target.isOnline() && target.getPlayer() != null) {
+                plugin.getRoles().applyPlayer(target.getPlayer());
+                fs.promptClanSelection(target.getPlayer(), false);
+            }
+            sender.sendMessage(GuiTheme.mm(ok
+                    ? GuiTheme.SUCCESS + "✔ Reset Dimension Clan for <white>" + args[1] + "</white> — they can now choose a new Clan!"
+                    : GuiTheme.DANGER + "Failed to reset clan."));
+            return true;
+        }
+        if (!(sender instanceof Player p)) return onlyPlayers(sender);
         if (args.length == 0) {
-            plugin.getDialogMenus().openFactionsDialog(p);
+            if (!fs.hasClan(p.getUniqueId())) fs.promptClanSelection(p, false);
+            else if (wantsDialog(p, args)) plugin.getDialogMenus().openFactionsDialog(p);
+            else plugin.getMenuManager().openRoot(p, new com.fracturedsmp.modules.factions.ClanSelectMenu(plugin.getMenuManager(), fs));
             return true;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "choose", "select" -> {
+                if (wantsDialog(p, new String[]{})) plugin.getDialogMenus().openClanSelectionDialog(p, false);
+                else plugin.getMenuManager().openRoot(p, new com.fracturedsmp.modules.factions.ClanSelectMenu(plugin.getMenuManager(), fs));
+            }
             case "list" -> {
-                p.sendMessage(GuiTheme.mm(GuiTheme.UNSTABLE + "<bold>Dimension Armies:</bold>"));
+                p.sendMessage(GuiTheme.mm(GuiTheme.UNSTABLE + "<bold>Dimension Clans (Max: 1 role only):</bold>"));
                 for (FactionService.FactionDef d : fs.getFactions()) {
                     FactionService.FactionStats st = fs.getStats(d.id());
                     p.sendMessage(GuiTheme.mm(" - " + d.tag() + " <white>(" + d.dimensionName() + ") " + GuiTheme.MUTED
                             + "Leader: <white>" + d.leaderIgn() + GuiTheme.MUTED + " | Members: <white>" + fs.countMembers(d.id())
+                            + GuiTheme.MUTED + " | Role: " + GuiTheme.ACCENT + d.discordRoleName()
                             + GuiTheme.MUTED + " | Wins: " + GuiTheme.GOLD + st.warWins()));
                 }
             }
             case "join" -> {
-                if (args.length < 2) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /faction join <vsaders|executors|arcs>")); return true; }
+                if (args.length < 2) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /clan join <voidborn|vsaders|arcs>")); return true; }
                 String err = fs.joinFaction(p, args[1]);
                 if (err != null) p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
                 else plugin.getRoles().applyPlayer(p);
             }
+            case "spawn" -> {
+                FactionService.FactionDef myClan = fs.getPlayerFaction(p.getUniqueId());
+                if (myClan == null) {
+                    p.sendMessage(GuiTheme.mm(GuiTheme.GOLD + "Choose your Clan first with /clan choose!"));
+                    return true;
+                }
+                Location dimSpawn = fs.resolveClanDimensionSpawn(myClan);
+                if (dimSpawn == null) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Dimension world is not loaded.")); return true; }
+                plugin.getTeleports().teleport(p, dimSpawn, myClan.display() + " (" + myClan.dimensionName() + ")");
+            }
+            case "setspawn" -> {
+                if (!p.hasPermission("fractured.war.admin") && !p.hasPermission("fractured.spawn.manage")) return noPerm(sender);
+                if (args.length < 2) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /clan setspawn <voidborn|vsaders|arcs>")); return true; }
+                String err = fs.setDimensionSpawn(args[1], p.getLocation());
+                p.sendMessage(GuiTheme.mm(err == null
+                        ? GuiTheme.SUCCESS + "✔ Saved custom Dimension Spawn for <white>" + args[1] + "</white> at your location!"
+                        : GuiTheme.DANGER + err));
+            }
             case "leave" -> {
                 String err = fs.leaveFaction(p);
-                p.sendMessage(GuiTheme.mm(err == null ? GuiTheme.GOLD + "You left your Dimension Army." : GuiTheme.DANGER + err));
+                p.sendMessage(GuiTheme.mm(err == null ? GuiTheme.GOLD + "You left your Dimension Clan." : GuiTheme.DANGER + err));
                 plugin.getRoles().applyPlayer(p);
             }
             case "recruit" -> {
-                if (args.length < 2) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /faction recruit <player>")); return true; }
+                if (args.length < 2) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /clan recruit <player>")); return true; }
                 Player target = Bukkit.getPlayerExact(args[1]);
                 if (target == null) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Player not online.")); return true; }
                 String err = fs.recruitPlayer(p, target);
-                p.sendMessage(GuiTheme.mm(err == null ? GuiTheme.SUCCESS + "Sent army recruitment invite to " + target.getName() + "!" : GuiTheme.DANGER + err));
+                p.sendMessage(GuiTheme.mm(err == null ? GuiTheme.SUCCESS + "Sent Clan recruitment invite to " + target.getName() + "!" : GuiTheme.DANGER + err));
             }
             case "accept" -> {
                 String err = fs.acceptRecruit(p);
@@ -1528,7 +1934,7 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
                 else plugin.getRoles().applyPlayer(p);
             }
             case "ally" -> {
-                if (args.length < 2) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /faction ally <vsaders|executors|arcs>")); return true; }
+                if (args.length < 2) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /clan ally <voidborn|vsaders|arcs>")); return true; }
                 String res = fs.toggleAlly(p, args[1]);
                 if (!"ALLIED".equals(res) && !"UNALLIED".equals(res)) p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + res));
             }
@@ -1538,7 +1944,7 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
             }
             case "rally" -> {
                 String fId = fs.getPlayerFactionId(p.getUniqueId());
-                if (fId == null) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Join a Dimension Army first.")); return true; }
+                if (fId == null) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Join a Dimension Clan first (/clan choose).")); return true; }
                 Location rally = fs.getRally(fId);
                 if (rally == null) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "No rally point set yet.")); return true; }
                 plugin.getTeleports().teleport(p, rally, fs.getFaction(fId).display() + " Rally");
@@ -1771,10 +2177,84 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
                 p.sendMessage(GuiTheme.mm(err == null ? GuiTheme.GOLD + "Kicked " + args[1] + " from your team." : GuiTheme.DANGER + err));
             }
             case "promote" -> {
-                if (args.length < 2) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /team promote <player>")); return true; }
+                if (args.length < 2) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /clan promote <player>")); return true; }
                 OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
                 String err = ts.promoteLeader(p, target.getUniqueId());
-                p.sendMessage(GuiTheme.mm(err == null ? GuiTheme.SUCCESS + "Transferred leadership to " + args[1] + "!" : GuiTheme.DANGER + err));
+                p.sendMessage(GuiTheme.mm(err == null ? GuiTheme.SUCCESS + "Transferred clan leadership to " + args[1] + "!" : GuiTheme.DANGER + err));
+            }
+            case "officer" -> {
+                if (args.length < 2) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /clan officer <player>")); return true; }
+                OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
+                String res = ts.toggleOfficer(p, target.getUniqueId());
+                if (res.startsWith("ROLE:")) {
+                    p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + args[1] + " is now <white>" + res.substring(5) + GuiTheme.SUCCESS + "!"));
+                } else {
+                    p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + res));
+                }
+            }
+            case "tag" -> {
+                if (args.length < 2) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /clan tag <2-5 chars>")); return true; }
+                String err = ts.setClanTag(p, args[1]);
+                if (err == null) {
+                    plugin.getRoles().applyPlayer(p);
+                    p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Updated Clan Tag to <white>[" + args[1].trim().toUpperCase(Locale.ROOT) + "]" + GuiTheme.SUCCESS + "!"));
+                } else {
+                    p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
+                }
+            }
+            case "desc", "motd" -> {
+                if (args.length < 2) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /clan desc <description>")); return true; }
+                String err = ts.setClanDescription(p, String.join(" ", Arrays.copyOfRange(args, 1, args.length)));
+                p.sendMessage(GuiTheme.mm(err == null ? GuiTheme.SUCCESS + "Updated Clan MOTD!" : GuiTheme.DANGER + err));
+            }
+            case "color" -> {
+                if (args.length < 2) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /clan color <AQUA|GOLD|RED|GREEN|BLUE|LIGHT_PURPLE|YELLOW|CYAN|DARK_RED|GRAY|WHITE>")); return true; }
+                String err = ts.setClanColor(p, args[1]);
+                if (err == null) {
+                    plugin.getRoles().applyPlayer(p);
+                    p.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Updated Clan Tag color to <white>" + args[1].toUpperCase(Locale.ROOT) + GuiTheme.SUCCESS + "!"));
+                } else p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
+            }
+            case "war" -> {
+                if (args.length < 2 || args[1].equalsIgnoreCase("status") || args[1].equalsIgnoreCase("list")) {
+                    plugin.getMenuManager().openRoot(p, new ClanWarsMenu(plugin.getMenuManager(), plugin.getClanWars(), ts, plugin.getEconomy()));
+                    return true;
+                }
+                String wsub = args[1].toLowerCase(Locale.ROOT);
+                if (wsub.equals("declare") && args.length >= 3) {
+                    int mins = 15;
+                    long wager = 0L;
+                    if (args.length >= 4) { try { mins = Integer.parseInt(args[3]); } catch (NumberFormatException ignored) {} }
+                    if (args.length >= 5) { wager = Math.max(0L, MoneyUtil.parseCents(args[4])); }
+                    String err = plugin.getClanWars().declareWar(p, args[2], mins, wager);
+                    if (err != null) p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
+                } else if (wsub.equals("accept")) {
+                    String err = plugin.getClanWars().acceptWar(p);
+                    if (err != null) p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
+                } else if (wsub.equals("decline")) {
+                    String err = plugin.getClanWars().declineWar(p);
+                    if (err != null) p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
+                } else if (wsub.equals("surrender")) {
+                    String err = plugin.getClanWars().surrenderWar(p);
+                    if (err != null) p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
+                } else {
+                    p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /clan war <declare <clan> [mins] [wager] | accept | decline | surrender | status>"));
+                }
+            }
+            case "top" -> {
+                List<TeamService.TeamInfo> top = ts.getTopClans(10);
+                p.sendMessage(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>🏆 TOP CLANS LEADERBOARD</bold>"));
+                if (top.isEmpty()) {
+                    p.sendMessage(GuiTheme.mm(GuiTheme.MUTED + "No clans founded yet. Run /clan create <name>!"));
+                } else {
+                    int rank = 1;
+                    String sym = plugin.getEconomy().symbol();
+                    for (TeamService.TeamInfo t : top) {
+                        p.sendMessage(GuiTheme.mm(" " + GuiTheme.GOLD + "#" + (rank++) + " " + GuiTheme.ACCENT + "[" + t.displayTag() + "] <white>" + t.name()
+                                + GuiTheme.DARK + " » " + GuiTheme.SUCCESS + "Lv." + t.level()
+                                + GuiTheme.MUTED + " (" + t.members().size() + " members, Bank " + MoneyUtil.formatCompact(sym, t.bankCents()) + ")"));
+                    }
+                }
             }
             case "ally", "enemy", "neutral" -> {
                 if (args.length < 2) { p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Usage: /team " + args[0].toLowerCase(Locale.ROOT) + " <teamName>")); return true; }
@@ -1831,14 +2311,14 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
 
     private boolean handleFs(CommandSender sender, String[] args) {
         if (args.length == 0 || args[0].equalsIgnoreCase("version")) {
-            sender.sendMessage(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>FracturedSMP v5.0.0</bold> " + GuiTheme.MUTED
+            sender.sendMessage(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>FracturedSMP v6.2.0</bold> " + GuiTheme.MUTED
                     + "(Paper 1.21.11 | Storage: " + plugin.getDatabase().storageLabel()
                     + " | Hooks: " + plugin.getOptionalBridge().getSnapshot() + ")"));
             return true;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "hooks" -> {
-                sender.sendMessage(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>FracturedSMP v5.0 Ecosystem Hooks (" + plugin.getOptionalBridge().countHooked() + "/" + plugin.getOptionalBridge().getSnapshot().size() + "):</bold>"));
+                sender.sendMessage(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>FracturedSMP v6.2 Ecosystem Hooks (" + plugin.getOptionalBridge().countHooked() + "/" + plugin.getOptionalBridge().getSnapshot().size() + "):</bold>"));
                 for (Map.Entry<String, Boolean> e : plugin.getOptionalBridge().getSnapshot().entrySet()) {
                     sender.sendMessage(GuiTheme.mm(" - <white>" + e.getKey() + " " + GuiTheme.DARK + "» " + (e.getValue() ? GuiTheme.SUCCESS + "● HOOKED" : GuiTheme.MUTED + "○ Standalone")));
                 }
@@ -1953,6 +2433,20 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
                     sender.sendMessage(GuiTheme.mm(GuiTheme.ACCENT + plugin.getCache().summary()));
                 }
             }
+            case "timings" -> {
+                if (!sender.hasPermission("fractured.staff.status")) return noPerm(sender);
+                if (args.length >= 2 && args[1].equalsIgnoreCase("reset")) {
+                    plugin.getTimings().reset();
+                    sender.sendMessage(GuiTheme.mm(GuiTheme.GOLD + "Reset plugin hot-path timing counters."));
+                    return true;
+                }
+                sender.sendMessage(GuiTheme.mm(GuiTheme.PRIMARY + "<bold>⏱ FracturedSMP v6.2 Hot-Path Timings:</bold> " + GuiTheme.MUTED + "(SecurityMonitor: " + plugin.getSecurityMonitor().getFlaggedStacks() + " stacks, " + plugin.getSecurityMonitor().getFlaggedSpikes() + " spikes)"));
+                var snaps = plugin.getTimings().snapshots();
+                if (snaps.isEmpty()) sender.sendMessage(GuiTheme.mm(GuiTheme.MUTED + "No profiled calls recorded yet."));
+                else for (TimingRegistry.Snapshot s : snaps.stream().limit(10).toList()) {
+                    sender.sendMessage(GuiTheme.mm(" - <white>" + s.name() + GuiTheme.DARK + " » " + GuiTheme.ACCENT + s.count() + " calls" + GuiTheme.MUTED + String.format(Locale.US, " (avg %.2fms, max %.2fms)", s.averageMillis(), s.maxMillis())));
+                }
+            }
             case "tps" -> sender.sendMessage(GuiTheme.mm(GuiTheme.ACCENT + "TPS: " + GuiTheme.SUCCESS + String.format("%.2f", plugin.getGuardrail().getTps())));
             case "mspt" -> sender.sendMessage(GuiTheme.mm(GuiTheme.ACCENT + "MSPT: " + GuiTheme.GOLD + String.format("%.2fms", plugin.getGuardrail().getMspt())));
             case "memory" -> sender.sendMessage(GuiTheme.mm(GuiTheme.ACCENT + "RAM: <white>" + plugin.getGuardrail().usedMemoryMb() + "MB / " + plugin.getGuardrail().maxMemoryMb() + "MB"));
@@ -1964,7 +2458,7 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
             case "reload" -> {
                 if (!sender.hasPermission("fractured.staff.menu")) return noPerm(sender);
                 plugin.reloadAllConfigs();
-                sender.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Reloaded FracturedSMP v5.0 configs cleanly."));
+                sender.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "Reloaded FracturedSMP v6.2 configs cleanly."));
             }
             case "module" -> {
                 if (!sender.hasPermission("fractured.staff.menu")) return noPerm(sender);
@@ -2013,8 +2507,9 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
         String c = cmd.getName().toLowerCase(Locale.ROOT);
-        if (c.equals("market") && args.length == 1) return List.of("dialog", "inv", "sellall");
-        if ((c.equals("hub") || c.equals("blackmarket") || c.equals("staffmenu")) && args.length == 1) return List.of("dialog", "inv");
+        if (c.equals("market") && args.length == 1) return List.of("dialog", "inv");
+        if (c.equals("blackmarket") && args.length == 1) return sender.hasPermission("fractured.unstable.admin") ? List.of("dialog", "inv", "restock") : List.of("dialog", "inv");
+        if ((c.equals("hub") || c.equals("staffmenu")) && args.length == 1) return List.of("dialog", "inv");
         if (c.equals("tag") && args.length == 1) return List.of("custom", "clear", "give", "setcustom", "dialog", "inv");
         if (c.equals("chatcolor") && args.length == 1) {
             List<String> out = new ArrayList<>();
@@ -2023,11 +2518,20 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
             return out;
         }
         if (c.equals("spawn") && args.length == 1 && sender.hasPermission("fractured.spawn.manage")) return List.of("build");
+        if (c.equals("world") && args.length == 1) {
+            List<String> out = new ArrayList<>(plugin.getWorldTeleports().getTabSuggestions(sender instanceof Player p ? p : null));
+            out.add("list");
+            if (sender.hasPermission("fractured.world.manage")) { out.add("setspawn"); out.add("create"); out.add("load"); }
+            return out;
+        }
+        if (c.equals("world") && args.length == 3 && args[0].equalsIgnoreCase("create")) return List.of("NORMAL", "NETHER", "THE_END", "FLAT", "VOID");
+        if ((c.equals("mvtp") || c.equals("rtp")) && args.length == 1) return plugin.getWorldTeleports().getTabSuggestions(sender instanceof Player p ? p : null);
+        if (c.equals("mvtp") && args.length == 2) return plugin.getWorldTeleports().getTabSuggestions(sender instanceof Player p ? p : null);
         if (c.equals("zone") && args.length == 1) return List.of("info", "list", "setspawn", "setwarzone", "setfracture", "create", "delete");
         if (c.equals("zone") && args.length == 3 && args[0].equalsIgnoreCase("create")) return List.of("SAFEZONE", "WARZONE", "FRACTUREZONE");
         if (c.equals("airdrop") && args.length == 1) return List.of("status", "drop");
         if (c.equals("vanish") && args.length == 1) return List.of("on", "off");
-        if (c.equals("fs") && args.length == 1) return List.of("version", "hooks", "cache", "reload", "launch", "backup", "restart", "ecoaudit", "retention", "flags", "ipwhitelist", "newseason", "module", "tps", "mspt", "memory", "lagreport", "maintenance", "broadcast", "immortal", "deathban");
+        if (c.equals("fs") && args.length == 1) return List.of("version", "timings", "hooks", "cache", "reload", "launch", "backup", "restart", "ecoaudit", "retention", "flags", "ipwhitelist", "newseason", "module", "tps", "mspt", "memory", "lagreport", "maintenance", "broadcast", "immortal", "deathban");
         if (c.equals("pwarp") && args.length == 1) return List.of("list", "set", "delete");
         if (c.equals("cf") && args.length == 1) return List.of("10000", "50000", "cancel");
         if (c.equals("poll") && args.length == 1) return List.of("status", "vote", "start", "end");
@@ -2036,26 +2540,31 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
         if (c.equals("boss") && args.length == 1) return List.of("status", "spawn", "kill");
         if (c.equals("rules") && args.length == 1) return List.of("agree");
         if (c.equals("patchnotes") && args.length == 1) return List.of("claim");
-        if (c.equals("faction") && args.length == 1) return List.of("join", "recruit", "accept", "leave", "ally", "rally", "setrally", "list");
-        if (c.equals("faction") && args.length == 2 && (args[0].equalsIgnoreCase("join") || args[0].equalsIgnoreCase("ally"))) return List.of("vsaders", "executors", "arcs");
+        if (c.equals("clan") && args.length == 1) return List.of("choose", "join", "spawn", "list", "recruit", "accept", "ally", "rally", "setrally", "leave", "setspawn", "reset");
+        if (c.equals("clan") && args.length == 2 && (args[0].equalsIgnoreCase("join") || args[0].equalsIgnoreCase("ally") || args[0].equalsIgnoreCase("setspawn"))) return List.of("voidborn", "vsaders", "arcs");
         if (c.equals("war") && args.length == 1) return List.of("start", "ally", "status", "stop");
-        if (c.equals("war") && (args.length == 2 || args.length == 3) && (args[0].equalsIgnoreCase("start") || args[0].equalsIgnoreCase("ally"))) return List.of("vsaders", "executors", "arcs");
+        if (c.equals("war") && (args.length == 2 || args.length == 3) && (args[0].equalsIgnoreCase("start") || args[0].equalsIgnoreCase("ally"))) return List.of("voidborn", "vsaders", "arcs");
         if (c.equals("donate") && args.length == 1 && sender.hasPermission("fractured.donate.admin")) return List.of("add", "setgoal", "reset");
-        if (c.equals("team") && args.length == 1) return List.of("create", "invite", "accept", "leave", "kick", "promote", "ally", "enemy", "neutral", "vault", "vaultlog", "chat", "bank", "home", "warp");
+        if (c.equals("team") && args.length == 1) return List.of("create", "tag", "color", "war", "desc", "top", "invite", "accept", "leave", "kick", "officer", "promote", "ally", "enemy", "neutral", "vault", "vaultlog", "chat", "bank", "home", "warp");
         if (c.equals("pit") && args.length == 1) return List.of("info", "set", "addpad", "clearpads", "clear");
         if (c.equals("shrine") && args.length == 1) return List.of("list", "build", "create", "refill", "delete");
         if (c.equals("disguise") && args.length == 1) return List.of("off");
         if (c.equals("trade") && args.length == 1) return List.of("accept", "deny");
         if (c.equals("team") && args.length == 2 && args[0].equalsIgnoreCase("bank")) return List.of("balance", "deposit", "withdraw");
+        if (c.equals("team") && args.length == 2 && args[0].equalsIgnoreCase("war")) return List.of("declare", "accept", "decline", "surrender", "status");
+        if (c.equals("team") && args.length == 2 && args[0].equalsIgnoreCase("color")) return List.of("AQUA", "GOLD", "RED", "GREEN", "BLUE", "LIGHT_PURPLE", "YELLOW", "CYAN", "DARK_RED", "GRAY", "WHITE");
         if (c.equals("bounty") && args.length == 1) return List.of("set");
         if (c.equals("eco") && args.length == 1) return List.of("give", "take", "set");
         if (c.equals("ah") && args.length == 1) return List.of("sell");
-        if (c.equals("orders") && args.length == 1) return List.of("create");
+        if (c.equals("orders") && args.length == 1) return List.of("quick", "create");
         if (c.equals("role") && args.length == 1) return List.of("list", "info", "set", "reset");
         if (c.equals("role") && args.length == 3 && args[0].equalsIgnoreCase("set")) return new ArrayList<>(plugin.getRoles().getRoleIds());
         if (c.equals("gm") && args.length == 1) return List.of("survival", "creative", "adventure", "spectator");
         if (c.equals("maintenance") && args.length == 1) return List.of("on", "off", "status");
-        if (c.equals("holo") && args.length == 1) return List.of("create", "leaderboard", "bounties", "orders", "milestone", "showcase", "remove", "list");
+        if (c.equals("holo") && args.length == 1) return List.of("hub", "clans", "bm", "voters", "orders", "bounties", "leaderboard", "milestone", "showcase", "create", "remove", "list");
+        if (c.equals("vote") && args.length == 1) return sender.hasPermission("fractured.voteparty.admin") ? List.of("top", "chat", "addlink", "removelink", "test") : List.of("top", "chat");
+        if (c.equals("crate") && args.length == 1) return sender.hasPermission("fractured.crate.admin") ? List.of("list", "preview", "give", "keyall", "setblock", "removeblock") : List.of("list", "preview");
+        if (c.equals("crate") && ((args.length == 2 && (args[0].equalsIgnoreCase("preview") || args[0].equalsIgnoreCase("setblock") || args[0].equalsIgnoreCase("keyall"))) || (args.length == 3 && args[0].equalsIgnoreCase("give")))) return List.of("vote", "relic", "unstable", "cosmetic");
         if (c.equals("holo") && args.length == 2 && args[0].equalsIgnoreCase("showcase")) return List.of("fractured_mace", "void_scythe", "chrono_blade", "solar_bow");
         if (c.equals("end") && args.length == 1) return List.of("status", "egg", "lock", "unlock");
         if (c.equals("border") && args.length == 1) return List.of("status", "init", "expand", "set");
@@ -2074,6 +2583,12 @@ public final class FracturedCommands implements CommandExecutor, TabCompleter {
         if (c.equals("fracture") && args.length == 2 && args[0].equalsIgnoreCase("start")) return List.of("blood_moon", "gravity_shift", "fracture_rift", "economic_fracture");
         if (c.equals("artifact") && args.length == 1) return List.of("list", "spawn", "reset");
         if (c.equals("artifact") && args.length == 2 && (args[0].equalsIgnoreCase("spawn") || args[0].equalsIgnoreCase("reset"))) return List.of("fractured_mace", "void_scythe", "chrono_blade", "solar_bow");
+        if (c.equals("authadmin") && args.length == 1) return List.of("reset", "status", "reload");
+        if (c.equals("area") && args.length == 1) return List.of("info", "list", "wand", "create", "delete");
+        if (c.equals("area") && args.length == 3 && args[0].equalsIgnoreCase("create")) return List.of("lobby", "world");
+        if (c.equals("shards") && args.length == 1) return sender.hasPermission("fractured.shards.admin")
+                ? List.of("top", "pay", "give", "take", "set")
+                : List.of("top", "pay");
         if (c.equals("grace") && args.length == 1) return List.of("disable");
         return null;
     }

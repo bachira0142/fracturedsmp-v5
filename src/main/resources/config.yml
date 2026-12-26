@@ -1,4 +1,4 @@
-# FracturedSMP v5.0.0 Production Release (Paper 1.21.11) Configuration (Paper 1.21.11)
+# FracturedSMP v6.2.0 Unified Release (v3 + v5 Combined · Paper 1.21.11) Configuration
 
 storage:
   type: sqlite # sqlite or mysql
@@ -26,11 +26,29 @@ optionalPlugins:
   coreProtect: true
   discordSRV: true
   tab: true
+  tabOverrideInternal: true # When TAB is installed, yields internal tablist to TAB (zero flicker!)
+  tabOverrideNametags: true # When TAB is installed, yields above-head nametags to TAB
+  itemsAdder: true
+  oraxen: true
+  nexo: true
+  deluxeMenus: true
+  fancyHolograms: true
+  decentHolograms: true
+  fancyNpcs: true
+  miniPlaceholders: true
+  simpleClans: true
+  ultimateClans: true
+  votingPlugin: true
+  excellentCrates: true
+  crazyCrates: true
+  modelEngine: true
+  mythicMobs: true
   simpleVoiceChat: true
   votifier: true
   viaVersion: true
   packetEvents: true
   grimAC: true
+  multiverseCore: true
   chunky: true
   spark: true
 
@@ -40,6 +58,13 @@ cache:
 
 ui:
   default-mode: DIALOG # DIALOG (Paper 1.21.11 native Dialog UI) or INVENTORY (classic Chest UI)
+
+# Optional DeluxeMenus overrides (leave blank "" to use built-in FracturedSMP Dialog/Chest GUIs)
+external-guis:
+  hub: ""
+  market: ""
+  blackmarket: ""
+
 
 chat:
   enable-item-showcase: true # Typing [item] displays held item tooltip in chat
@@ -84,17 +109,25 @@ combat:
     - tpaccept
     - rtp
     - wild
+    - world
+    - worlds
+    - mvtp
+    - wtp
     - back
     - hub
     - menu
-    - shop
     - market
-    - sellgui
+    - orders
     - ah
     - kits
     - kit
     - ec
     - enderchest
+
+world-tp:
+  enabled: true
+  default-world: "world"
+  blocked-worlds: []
 
 rtp:
   enabled: true
@@ -108,7 +141,7 @@ fracture-events:
   auto-interval-minutes: 45
   duration-minutes: 30
   min-players-online: 1
-  economic-fracture-multiplier: 3.0
+  economic-fracture-order-multiplier: 1.5
   blood-moon-mob-cash-bonus: "150.00"
 
 artifacts:
@@ -171,6 +204,7 @@ media-rank:
 
 end-dimension:
   enabled: true
+  allow-voidborn-home: true # Lets 🏮 VoidBorn Clan members live/spawn in The End even while locked for other clans!
   locked-by-default: true
   default-lock-days: 7
   egg-buff-enabled: true
@@ -374,6 +408,9 @@ teleport:
   default-home-limit: 3
 
 security:
+  dupe-detection:
+    spike-window-seconds: 60
+    spike-count: 6
   rate-limit:
     commands-per-window: 12
     window-seconds: 5
@@ -407,6 +444,18 @@ scoreboard:
   enabled: true
   title: "<gradient:#3fe0d0:#7c5cff><bold>FRACTURED SMP</bold></gradient>"
   server-ip: "fracturedsmp.mcsh.gg"
+
+areas:
+  lobby:
+    no-damage: true
+    no-hunger: true
+    no-pvp: true
+    no-block-place: true
+    no-block-break: true
+    no-drop: true
+  world:
+    pvp: true
+    damage: true
 
 modules:
   economy: true
@@ -473,3 +522,6 @@ modules:
   holograms: true
   npcs: true
   staff: true
+  auth: true
+  areas: true
+  shards: true

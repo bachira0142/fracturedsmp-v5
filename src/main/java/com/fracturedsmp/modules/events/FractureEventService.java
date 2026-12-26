@@ -5,7 +5,6 @@ import com.fracturedsmp.core.ui.GuiTheme;
 import com.fracturedsmp.economy.DynamicMarketEngine;
 import com.fracturedsmp.economy.EconomyService;
 import com.fracturedsmp.economy.MoneyUtil;
-import com.fracturedsmp.modules.market.ShopCatalog;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
@@ -37,7 +36,7 @@ public final class FractureEventService implements Listener {
         BLOOD_MOON("Blood Moon", "Hostile mobs drop 2x loot + bonus cash!", BossBar.Color.RED),
         GRAVITY_SHIFT("Gravity Shift", "Low gravity active — Jump Boost II & Slow Falling!", BossBar.Color.PURPLE),
         FRACTURE_RIFT("Fracture Rift", "Rift Supply Beacon dropped — fight over high-tier loot!", BossBar.Color.YELLOW),
-        ECONOMIC_FRACTURE("Economic Fracture", "3.0x Shop sell multiplier active on one category!", BossBar.Color.GREEN);
+        ECONOMIC_FRACTURE("Economic Fracture", "0% Market Tax + 1.5x Bonus Cash on filled /orders!", BossBar.Color.GREEN);
 
         public final String display;
         public final String description;
@@ -53,15 +52,12 @@ public final class FractureEventService implements Listener {
     private final Plugin plugin;
     private final EconomyService economy;
     private final DynamicMarketEngine dynamicMarket;
-    private final ShopCatalog shopCatalog;
     private final AirDropService airDrops;
     private final DiscordBridge discord;
     private CommunityMilestoneService milestones;
     private final Random random = new Random();
 
     private volatile EventType activeType;
-    private volatile String economicCategoryId;
-    private volatile String economicCategoryName;
     private volatile long startedAt;
     private volatile long endsAt;
     private volatile long nextAutoEventAt;
@@ -73,14 +69,12 @@ public final class FractureEventService implements Listener {
             Plugin plugin,
             EconomyService economy,
             DynamicMarketEngine dynamicMarket,
-            ShopCatalog shopCatalog,
             AirDropService airDrops,
             DiscordBridge discord
     ) {
         this.plugin = plugin;
         this.economy = economy;
         this.dynamicMarket = dynamicMarket;
-        this.shopCatalog = shopCatalog;
         this.airDrops = airDrops;
         this.discord = discord;
     }
@@ -119,8 +113,8 @@ public final class FractureEventService implements Listener {
         if (activeType == null) return "None";
         long s = getRemainingSeconds();
         String base = activeType.display + " (" + (s / 60) + "m " + (s % 60) + "s)";
-        if (activeType == EventType.ECONOMIC_FRACTURE && economicCategoryName != null) {
-            return base + " [" + economicCategoryName + " 3x]";
+        if (activeType == EventType.ECONOMIC_FRACTURE) {
+            return base + " [0% Tax + 1.5x Orders]";
         }
         return base;
     }
@@ -131,20 +125,11 @@ public final class FractureEventService implements Listener {
         this.activeType = type;
         this.startedAt = System.currentTimeMillis();
         this.endsAt = this.startedAt + (mins * 60_000L);
-        this.economicCategoryId = null;
-        this.economicCategoryName = null;
-
         String detail = type.description;
         if (type == EventType.ECONOMIC_FRACTURE) {
-            List<ShopCatalog.Category> cats = shopCatalog.getCategories();
-            if (!cats.isEmpty()) {
-                ShopCatalog.Category chosen = cats.get(random.nextInt(cats.size()));
-                this.economicCategoryId = chosen.id();
-                this.economicCategoryName = chosen.display().replaceAll("<[^>]+>", "");
-                double mult = plugin.getConfig().getDouble("fracture-events.economic-fracture-multiplier", 3.0);
-                dynamicMarket.setEconomicFractureBoost(chosen.id(), mult);
-                detail = economicCategoryName + " sells for " + String.format(Locale.US, "%.1fx", mult) + " value in /market & /sellgui!";
-            }
+            double mult = Math.min(2.0, Math.max(1.15, plugin.getConfig().getDouble("fracture-events.economic-fracture-order-multiplier", 1.5)));
+            dynamicMarket.setEconomicFractureBoost(mult, true);
+            detail = "0% Tax on /orders & /ah + " + String.format(Locale.US, "%.2fx", mult) + " Bonus Cash on filled Buy Orders!";
         } else if (type == EventType.FRACTURE_RIFT) {
             airDrops.spawnAirDrop(null);
         }
@@ -181,8 +166,6 @@ public final class FractureEventService implements Listener {
         if (activeType == null) return "No Fracture Event is currently active.";
         EventType ended = activeType;
         activeType = null;
-        economicCategoryId = null;
-        economicCategoryName = null;
         dynamicMarket.clearEconomicFractureBoost();
 
         if (tickTask != null) { tickTask.cancel(); tickTask = null; }
@@ -223,9 +206,7 @@ public final class FractureEventService implements Listener {
         if (activeType == null) return "";
         long secs = getRemainingSeconds();
         String timeStr = String.format("%02d:%02d", secs / 60, secs % 60);
-        String extra = (activeType == EventType.ECONOMIC_FRACTURE && economicCategoryName != null)
-                ? " (" + economicCategoryName + " 3x)"
-                : "";
+        String extra = activeType == EventType.ECONOMIC_FRACTURE ? " (0% Tax + Order Bonus)" : "";
         return GuiTheme.UNSTABLE + "<bold>⚡ " + activeType.display + extra + "</bold> " + GuiTheme.DARK + "| <white>" + timeStr;
     }
 

@@ -3,6 +3,7 @@ package com.fracturedsmp.modules.rules;
 import com.fracturedsmp.core.config.SoundProfile;
 import com.fracturedsmp.core.integrations.BedrockBridge;
 import com.fracturedsmp.core.ui.GuiTheme;
+import com.fracturedsmp.modules.factions.FactionService;
 import com.fracturedsmp.storage.DatabaseManager;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.event.player.AsyncChatEvent;
@@ -35,6 +36,7 @@ public final class RulesAgreementService implements Listener {
     private final DatabaseManager db;
     private final SoundProfile sounds;
     private final BedrockBridge bedrock;
+    private FactionService factions;
     private final Set<UUID> accepted = ConcurrentHashMap.newKeySet();
 
     public RulesAgreementService(Plugin plugin, DatabaseManager db, SoundProfile sounds, BedrockBridge bedrock) {
@@ -43,6 +45,8 @@ public final class RulesAgreementService implements Listener {
         this.sounds = sounds;
         this.bedrock = bedrock;
     }
+
+    public void setFactions(FactionService factions) { this.factions = factions; }
 
     public void reload() {
         accepted.clear();
@@ -76,6 +80,9 @@ public final class RulesAgreementService implements Listener {
         sounds.play(player, SoundProfile.Cue.SUCCESS);
         player.sendMessage(GuiTheme.mm(GuiTheme.SUCCESS + "<bold>✔ RULES ACCEPTED!</bold> "
                 + GuiTheme.MUTED + "Welcome to <white>FracturedSMP</white> — type <white>/menu</white> or visit the Spawn NPCs to start!"));
+        if (factions != null && !factions.hasClan(id)) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> factions.promptClanSelection(player, true), 12L);
+        }
         return firstTime;
     }
 

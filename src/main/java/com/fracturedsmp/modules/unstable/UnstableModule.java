@@ -2,16 +2,18 @@ package com.fracturedsmp.modules.unstable;
 
 import com.fracturedsmp.core.compat.OptionalPluginBridge;
 import com.fracturedsmp.core.integrations.CoreProtectBridge;
+import com.fracturedsmp.core.integrations.CustomItemBridge;
 import com.fracturedsmp.core.integrations.WorldGuardBridge;
-import com.fracturedsmp.core.security.VanishService;
-import com.fracturedsmp.modules.grace.GracePeriodService;
-import com.fracturedsmp.modules.zones.ZoneService;
 import com.fracturedsmp.core.perf.PerformanceGuardrail;
+import com.fracturedsmp.core.security.VanishService;
 import com.fracturedsmp.core.ui.GuiTheme;
 import com.fracturedsmp.economy.EconomyService;
 import com.fracturedsmp.economy.MoneyUtil;
+import com.fracturedsmp.modules.grace.GracePeriodService;
 import com.fracturedsmp.modules.mailbox.MailboxService;
+import com.fracturedsmp.modules.shards.ShardsService;
 import com.fracturedsmp.modules.teams.TeamService;
+import com.fracturedsmp.modules.zones.ZoneService;
 import com.fracturedsmp.storage.DatabaseManager;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -32,9 +34,14 @@ import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.EnderPearl;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Wither;
+import org.bukkit.entity.WitherSkull;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
@@ -48,11 +55,15 @@ import org.bukkit.event.player.PlayerAdvancementDoneEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.EnchantmentStorageMeta;
+import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
 
 import java.io.File;
 import java.sql.Connection;
@@ -69,7 +80,19 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class UnstableModule implements Listener {
-    public record BlackMarketOffer(String id, String name, Material icon, long priceCents, long cooldownSec, boolean msptGated, String command, List<String> lore) {}
+    public record BlackMarketOffer(
+            String id,
+            String name,
+            Material icon,
+            long priceCents,
+            long shardsCost,
+            int maxStock,
+            long cooldownSec,
+            boolean msptGated,
+            String command,
+            String customItemId,
+            List<String> lore
+    ) {}
 
     private final Plugin plugin;
     private final DatabaseManager db;
@@ -80,6 +103,8 @@ public final class UnstableModule implements Listener {
     private final TeamService teams;
     private WorldGuardBridge worldGuard;
     private CoreProtectBridge coreProtect;
+    private CustomItemBridge customItems;
+    private ShardsService shards;
     private VanishService vanish;
     private GracePeriodService grace;
     private ZoneService zones;
@@ -87,9 +112,12 @@ public final class UnstableModule implements Listener {
 
     private YamlConfiguration cfg;
     private final Map<String, BlackMarketOffer> offers = new LinkedHashMap<>();
+    private final Map<String, Integer> remainingStock = new ConcurrentHashMap<>();
     private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
     private final Set<UUID> immortalPlayers = ConcurrentHashMap.newKeySet();
     private final Set<UUID> soulLinkArmed = ConcurrentHashMap.newKeySet();
+    private volatile long nextRestockAt = 0L;
+    private BukkitTask restockTask;
 
     public UnstableModule(Plugin plugin, DatabaseManager db, EconomyService economy, MailboxService mailbox, PerformanceGuardrail guardrail, OptionalPluginBridge bridge, TeamService teams) {
         this.plugin = plugin;
@@ -107,10 +135,54 @@ public final class UnstableModule implements Listener {
         this.coreProtect = coreProtect;
     }
 
+    public void setBlackMarketExtras(CustomItemBridge customItems, ShardsService shards) {
+        this.customItems = customItems;
+        this.shards = shards;
+    }
+
     public void setTrackerServices(VanishService vanish, GracePeriodService grace, ZoneService zones) {
         this.vanish = vanish;
         this.grace = grace;
         this.zones = zones;
+    }
+
+    public void start() {
+        if (restockTask != null) restockTask.cancel();
+        restockTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (nextRestockAt > 0L && System.currentTimeMillis() >= nextRestockAt) {
+                restockBlackMarket(true);
+            }
+        }, 200L, 200L);
+    }
+
+    public void shutdown() {
+        if (restockTask != null) { restockTask.cancel(); restockTask = null; }
+    }
+
+    public ItemStack createContrabandItemById(String id) {
+        if (id == null || id.isBlank()) return null;
+        BlackMarketOffer offer = offers.get(id.toLowerCase(java.util.Locale.ROOT));
+        if (offer != null) {
+            ItemStack custom = (customItems != null && offer.customItemId() != null && !offer.customItemId().isBlank())
+                    ? customItems.resolve(offer.customItemId()) : null;
+            return custom != null ? custom : buildNativeContrabandItem(offer);
+        }
+        // Fallback built-in Orbital weapons even if removed from BM config
+        return switch (id.toLowerCase(java.util.Locale.ROOT)) {
+            case "orbital_stab" -> tagContraband(GuiTheme.button(Material.LIGHTNING_ROD, "<gradient:#38bdf8:#ef4444><bold>⚡ Orbital Stab Shot</bold></gradient>", true,
+                    "<#94a3b8>Right-click to fire a deep vertical piercing", "<#f87171>orbital stab beam straight through bases!"), "orbital_stab");
+            case "orbital_wither" -> tagContraband(GuiTheme.button(Material.WITHER_SKELETON_SKULL, "<gradient:#a855f7:#1e1b4b><bold>☠ Orbital Wither Shot</bold></gradient>", true,
+                    "<#94a3b8>Right-click to summon an orbital Wither barrage", "<#c084fc>+ enraged Orbital Wither (45s, MSPT Guarded)!"), "orbital_wither");
+            case "orbital_nuke" -> tagContraband(GuiTheme.button(Material.TNT, "<gradient:#ff2222:#fbbf24><bold>☢ ORBITAL NUKE SHOT ☢</bold></gradient>", true,
+                    "<#94a3b8>Right-click to arm a multi-stage high-yield", "<#ff3b3b>Orbital Nuke Strike (6s siren, MSPT Guarded)!"), "orbital_nuke");
+            case "tracker_compass" -> createTrackerCompassItem();
+            default -> null;
+        };
+    }
+
+    private ItemStack tagContraband(ItemStack item, String id) {
+        item.editMeta(meta -> meta.getPersistentDataContainer().set(weaponKey, PersistentDataType.STRING, id));
+        return item;
     }
 
     public ItemStack createTrackerCompassItem() {
@@ -135,32 +207,68 @@ public final class UnstableModule implements Listener {
                 Material icon = Material.matchMaterial(s.getString("icon", "NETHER_STAR"));
                 if (icon == null) icon = Material.NETHER_STAR;
                 long price = Math.max(0L, MoneyUtil.parseCents(s.getString("price", "100000")));
+                long shardsCost = Math.max(0L, s.getLong("shards-price", 0L));
+                int maxStock = Math.max(0, s.getInt("stock", 3)); // 0 = unlimited
                 offers.put(id, new BlackMarketOffer(
                         id,
                         s.getString("name", id),
                         icon,
                         price,
+                        shardsCost,
+                        maxStock,
                         s.getLong("cooldown-seconds", 600),
                         s.getBoolean("mspt-gated", false),
                         s.getString("unstablecore-command", ""),
+                        s.getString("custom-item-id", ""),
                         s.getStringList("lore")
                 ));
             }
         }
+        restockBlackMarket(false);
     }
 
-    public boolean isUnstableCoreDetected() {
-        return bridge.isHooked("UnstableCore");
+    public void restockBlackMarket(boolean announce) {
+        long hours = cfg == null ? 6L : Math.max(1L, cfg.getLong("blackmarket-settings.restock-hours", 6L));
+        this.nextRestockAt = System.currentTimeMillis() + (hours * 3_600_000L);
+        remainingStock.clear();
+        for (BlackMarketOffer o : offers.values()) {
+            if (o.maxStock() > 0) {
+                remainingStock.put(o.id(), o.maxStock());
+            }
+        }
+        if (announce) {
+            Bukkit.broadcast(GuiTheme.mm(
+                    GuiTheme.UNSTABLE + "<bold>☠ BLACK MARKET RESTOCKED!</bold> "
+                    + GuiTheme.MUTED + "Fresh contraband stock is live in <white>/bm</white> — limited supply for the next <white>" + hours + "h</white>!"
+            ));
+        }
     }
+
+    public int getRemainingStock(BlackMarketOffer offer) {
+        if (offer.maxStock() <= 0) return Integer.MAX_VALUE;
+        return remainingStock.getOrDefault(offer.id(), offer.maxStock());
+    }
+
+    public String formattedRestockCountdown() {
+        long remSec = Math.max(0L, (nextRestockAt - System.currentTimeMillis()) / 1000L);
+        long h = remSec / 3600L;
+        long m = (remSec % 3600L) / 60L;
+        long s = remSec % 60L;
+        return h > 0 ? String.format("%dh %02dm", h, m) : String.format("%02dm %02ds", m, s);
+    }
+
+    public String customItemProviderLabel() {
+        return customItems != null ? customItems.activeProviderLabel() : "Native Paper PDC";
+    }
+
+    public boolean isUnstableCoreDetected() { return bridge.isHooked("UnstableCore"); }
 
     public double getWorldEconomyMultiplier(String worldName) {
         if (cfg == null) return 1.0;
         return cfg.getDouble("unstable.dimension-economy-multipliers." + worldName, 1.0);
     }
 
-    public List<BlackMarketOffer> getOffers() {
-        return new ArrayList<>(offers.values());
-    }
+    public List<BlackMarketOffer> getOffers() { return new ArrayList<>(offers.values()); }
 
     public long getCooldownRemainingSeconds(UUID buyer, String offerId) {
         long nextAllowed = cooldowns.getOrDefault(buyer + ":" + offerId, 0L);
@@ -169,17 +277,12 @@ public final class UnstableModule implements Listener {
     }
 
     public boolean toggleImmortal(UUID uuid) {
-        if (immortalPlayers.contains(uuid)) {
-            immortalPlayers.remove(uuid);
-            return false;
-        }
+        if (immortalPlayers.contains(uuid)) { immortalPlayers.remove(uuid); return false; }
         immortalPlayers.add(uuid);
         return true;
     }
 
-    public boolean hasSoulLinkArmed(UUID uuid) {
-        return soulLinkArmed.contains(uuid);
-    }
+    public boolean hasSoulLinkArmed(UUID uuid) { return soulLinkArmed.contains(uuid); }
 
     public String purchaseOffer(Player buyer, BlackMarketOffer offer) {
         if (offer.msptGated() && guardrail.isThrottled()) {
@@ -188,12 +291,29 @@ public final class UnstableModule implements Listener {
         if (offer.id().equals("soul_link_charge") && soulLinkArmed.contains(buyer.getUniqueId())) {
             return "Your Soul Link Stasis is ALREADY armed! Use it before buying another.";
         }
+        int stock = getRemainingStock(offer);
+        if (offer.maxStock() > 0 && stock <= 0) {
+            return "SOLD OUT for this cycle! Next Black Market restock in " + formattedRestockCountdown() + ".";
+        }
         long cdRem = getCooldownRemainingSeconds(buyer.getUniqueId(), offer.id());
         if (cdRem > 0) {
             return "Black Market cooldown: " + cdRem + "s remaining.";
         }
-        if (!economy.withdraw(buyer.getUniqueId(), offer.priceCents(), "blackmarket:" + offer.id())) {
+        if (offer.shardsCost() > 0 && (shards == null || shards.getShards(buyer.getUniqueId()) < offer.shardsCost())) {
+            return "Insufficient Shards (Need " + offer.shardsCost() + " Shards).";
+        }
+        if (offer.priceCents() > 0 && !economy.withdraw(buyer.getUniqueId(), offer.priceCents(), "blackmarket:" + offer.id())) {
             return "Insufficient funds (Need " + MoneyUtil.format(economy.symbol(), offer.priceCents()) + ").";
+        }
+        if (offer.shardsCost() > 0 && shards != null) {
+            if (!shards.takeShards(buyer.getUniqueId(), buyer.getName(), offer.shardsCost(), "blackmarket:" + offer.id())) {
+                if (offer.priceCents() > 0) economy.deposit(buyer.getUniqueId(), offer.priceCents(), "blackmarket:refund");
+                return "Insufficient Shards (Need " + offer.shardsCost() + " Shards).";
+            }
+        }
+
+        if (offer.maxStock() > 0) {
+            remainingStock.put(offer.id(), Math.max(0, stock - 1));
         }
         cooldowns.put(buyer.getUniqueId() + ":" + offer.id(), System.currentTimeMillis() + (offer.cooldownSec() * 1000L));
 
@@ -203,21 +323,61 @@ public final class UnstableModule implements Listener {
             return null;
         }
 
-        // Try UnstableCore dispatch safely; if command returns false or throws, fall back to native playable PDC item!
+        // 1. Try UnstableCore dispatch if configured & hooked
         if (isUnstableCoreDetected() && offer.command() != null && !offer.command().isBlank()) {
             try {
                 boolean dispatched = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), offer.command().replace("{player}", buyer.getName()));
                 if (dispatched) return null;
             } catch (Exception ex) {
-                plugin.getLogger().warning("UnstableCore command failed for " + offer.id() + ", falling back to native item: " + ex.getMessage());
+                plugin.getLogger().warning("UnstableCore command failed for " + offer.id() + ", falling back: " + ex.getMessage());
             }
         }
 
-        ItemStack custom = GuiTheme.button(offer.icon(), offer.name(), true, offer.lore());
-        custom.editMeta(meta -> meta.getPersistentDataContainer().set(weaponKey, PersistentDataType.STRING, offer.id()));
-        // Deliver safely via MailboxService so a full inventory NEVER deletes a $500k contraband item!
+        // 2. Try ItemsAdder / Oraxen / Nexo custom item if configured
+        ItemStack custom = (customItems != null && offer.customItemId() != null && !offer.customItemId().isBlank())
+                ? customItems.resolve(offer.customItemId())
+                : null;
+
+        // 3. Otherwise build our rich native playable contraband item!
+        if (custom == null) {
+            custom = buildNativeContrabandItem(offer);
+        }
         mailbox.deliverOrMail(buyer, custom, "Black Market: " + offer.id());
         return null;
+    }
+
+    private ItemStack buildNativeContrabandItem(BlackMarketOffer offer) {
+        if (offer.id().equals("sharp6_tome")) {
+            ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
+            book.editMeta(EnchantmentStorageMeta.class, m -> {
+                m.addStoredEnchant(Enchantment.SHARPNESS, 6, true);
+                m.displayName(GuiTheme.mm(offer.name()));
+                m.lore(offer.lore().stream().map(GuiTheme::mm).toList());
+            });
+            return book;
+        }
+        if (offer.id().equals("eff6_tome")) {
+            ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
+            book.editMeta(EnchantmentStorageMeta.class, m -> {
+                m.addStoredEnchant(Enchantment.EFFICIENCY, 6, true);
+                m.displayName(GuiTheme.mm(offer.name()));
+                m.lore(offer.lore().stream().map(GuiTheme::mm).toList());
+            });
+            return book;
+        }
+        if (offer.id().equals("phantom_elixir")) {
+            ItemStack pot = new ItemStack(Material.POTION);
+            pot.editMeta(PotionMeta.class, m -> {
+                m.displayName(GuiTheme.mm(offer.name()));
+                m.lore(offer.lore().stream().map(GuiTheme::mm).toList());
+                m.addCustomEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 6000, 0), true);
+                m.addCustomEffect(new PotionEffect(PotionEffectType.SPEED, 6000, 1), true);
+            });
+            return pot;
+        }
+        ItemStack item = GuiTheme.button(offer.icon(), offer.name(), true, offer.lore());
+        item.editMeta(meta -> meta.getPersistentDataContainer().set(weaponKey, PersistentDataType.STRING, offer.id()));
+        return item;
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -229,7 +389,6 @@ public final class UnstableModule implements Listener {
         String id = item.getItemMeta().getPersistentDataContainer().get(weaponKey, PersistentDataType.STRING);
         if (id == null) return;
 
-        // Completely block vanilla placement/throwing (Beacon, Shulker, Ender Eye, Totem)
         event.setCancelled(true);
         event.setUseInteractedBlock(Event.Result.DENY);
         event.setUseItemInHand(Event.Result.DENY);
@@ -244,12 +403,54 @@ public final class UnstableModule implements Listener {
                 }
                 Block targetBlock = p.getTargetBlockExact(80);
                 Location strikeLoc = targetBlock != null ? targetBlock.getLocation().add(0.5, 1.0, 0.5) : p.getLocation();
-                if (worldGuard != null && (!worldGuard.isPvpAllowed(strikeLoc) || !worldGuard.isBuildAllowed(strikeLoc))) {
-                    p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Orbital Strike blocked by WorldGuard protected region!"));
+                if (isOrbitalProtected(strikeLoc)) {
+                    p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Orbital Strike blocked inside SafeZone / WorldGuard protected area!"));
                     return;
                 }
                 consumeOne(p, item);
                 triggerNativeOrbitalStrike(p, strikeLoc);
+            }
+            case "orbital_stab" -> {
+                if (guardrail.isThrottled()) {
+                    p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Orbital Stab Shot blocked by MSPT Guardrail!"));
+                    return;
+                }
+                Block targetBlock = p.getTargetBlockExact(90);
+                Location strikeLoc = targetBlock != null ? targetBlock.getLocation().add(0.5, 1.0, 0.5) : p.getLocation();
+                if (isOrbitalProtected(strikeLoc)) {
+                    p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Orbital Stab Shot blocked inside SafeZone / WorldGuard protected area!"));
+                    return;
+                }
+                consumeOne(p, item);
+                triggerOrbitalStabShot(p, strikeLoc);
+            }
+            case "orbital_wither" -> {
+                if (guardrail.isThrottled()) {
+                    p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Orbital Wither Shot blocked by MSPT Guardrail!"));
+                    return;
+                }
+                Block targetBlock = p.getTargetBlockExact(90);
+                Location strikeLoc = targetBlock != null ? targetBlock.getLocation().add(0.5, 1.0, 0.5) : p.getLocation();
+                if (isOrbitalProtected(strikeLoc)) {
+                    p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Orbital Wither Shot blocked inside SafeZone / WorldGuard protected area!"));
+                    return;
+                }
+                consumeOne(p, item);
+                triggerOrbitalWitherShot(p, strikeLoc);
+            }
+            case "orbital_nuke" -> {
+                if (guardrail.isThrottled()) {
+                    p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Orbital Nuke Shot blocked by MSPT Guardrail!"));
+                    return;
+                }
+                Block targetBlock = p.getTargetBlockExact(90);
+                Location strikeLoc = targetBlock != null ? targetBlock.getLocation().add(0.5, 1.0, 0.5) : p.getLocation();
+                if (isOrbitalProtected(strikeLoc)) {
+                    p.sendMessage(GuiTheme.mm(GuiTheme.DANGER + "Orbital Nuke Shot blocked inside SafeZone / WorldGuard protected area!"));
+                    return;
+                }
+                consumeOne(p, item);
+                triggerOrbitalNukeShot(p, strikeLoc);
             }
             case "pearl_cannon" -> {
                 consumeOne(p, item);
@@ -257,6 +458,15 @@ public final class UnstableModule implements Listener {
                 pearl.setVelocity(p.getLocation().getDirection().multiply(2.8));
                 p.playSound(p.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 1.0f, 0.8f);
                 p.sendMessage(GuiTheme.mm(GuiTheme.ACCENT + "Pearl Cannon fired!"));
+            }
+            case "void_totem" -> {
+                consumeOne(p, item);
+                p.setVelocity(new Vector(0, 1.45, 0));
+                p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 120, 1));
+                p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 120, 0));
+                p.getWorld().spawnParticle(Particle.PORTAL, p.getLocation().add(0, 1, 0), 40, 0.6, 0.8, 0.6, 0.15);
+                p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.85f, 1.35f);
+                p.sendActionBar(GuiTheme.mm(GuiTheme.UNSTABLE + "✦ VOID ESCAPE TOTEM ACTIVATED!"));
             }
             case "wolf_pack" -> {
                 consumeOne(p, item);
@@ -366,10 +576,7 @@ public final class UnstableModule implements Listener {
             int ticks = 0;
             @Override
             public void run() {
-                if (center.getWorld() == null) {
-                    cancel();
-                    return;
-                }
+                if (center.getWorld() == null) { cancel(); return; }
                 if (ticks >= 100) {
                     if (!guardrail.isThrottled()) {
                         center.getWorld().strikeLightningEffect(center);
@@ -382,6 +589,179 @@ public final class UnstableModule implements Listener {
                 }
                 for (double y = 0; y < 40; y += 2.0) {
                     center.getWorld().spawnParticle(Particle.END_ROD, center.clone().add(0, y, 0), 2, 0.1, 0.1, 0.1, 0.01);
+                }
+                ticks += 10;
+            }
+        }.runTaskTimer(plugin, 0L, 10L);
+    }
+
+    private boolean isOrbitalProtected(Location loc) {
+        if (zones != null && zones.getZoneTypeAt(loc) == ZoneService.ZoneType.SAFEZONE) return true;
+        return worldGuard != null && (!worldGuard.isPvpAllowed(loc) || !worldGuard.isBuildAllowed(loc));
+    }
+
+    /** Orbital Stab Shot: Pinpoint piercing vertical blast column drilling 18 blocks straight down! */
+    private void triggerOrbitalStabShot(Player caller, Location center) {
+        caller.sendMessage(GuiTheme.mm("<gradient:#38bdf8:#ef4444><bold>⚡ ORBITAL STAB LOCKED!</bold></gradient> " + GuiTheme.MUTED + "Piercing beam fires in 3.5 seconds..."));
+        center.getWorld().playSound(center, Sound.BLOCK_BEACON_ACTIVATE, 2.0f, 1.4f);
+
+        new BukkitRunnable() {
+            int ticks = 0;
+            @Override
+            public void run() {
+                if (center.getWorld() == null) { cancel(); return; }
+                if (ticks >= 70) {
+                    if (!guardrail.isThrottled() && !isOrbitalProtected(center)) {
+                        center.getWorld().strikeLightningEffect(center);
+                        boolean allowBreak = worldGuard == null || worldGuard.isBuildAllowed(center);
+                        // 6 focused descending vertical blasts every 3 blocks straight down (pierces vaults!)
+                        for (int depth = 0; depth < 6; depth++) {
+                            final int d = depth;
+                            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                                Location drill = center.clone().subtract(0, d * 3.0, 0);
+                                if (drill.getY() <= center.getWorld().getMinHeight() + 5) return;
+                                if (coreProtect != null && allowBreak) {
+                                    coreProtect.logRemoval("#orbital_stab:" + caller.getName(), drill, drill.getBlock().getType(), drill.getBlock().getBlockData());
+                                }
+                                drill.getWorld().spawnParticle(Particle.SONIC_BOOM, drill, 2, 0.2, 0.2, 0.2, 0.01);
+                                drill.getWorld().createExplosion(drill, 3.6f, false, allowBreak, caller.isOnline() ? caller : null);
+                            }, d * 3L);
+                        }
+                    }
+                    cancel();
+                    return;
+                }
+                for (double y = 0; y < 50; y += 1.8) {
+                    center.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, center.clone().add(0, y, 0), 3, 0.08, 0.08, 0.08, 0.01);
+                }
+                ticks += 10;
+            }
+        }.runTaskTimer(plugin, 0L, 10L);
+    }
+
+    /** Orbital Wither Shot: Dark orbital beam + 6-Wither-Skull barrage + temporary 45s enraged Orbital Wither! */
+    private void triggerOrbitalWitherShot(Player caller, Location center) {
+        caller.sendMessage(GuiTheme.mm("<gradient:#a855f7:#1e1b4b><bold>☠ ORBITAL WITHER LOCKED!</bold></gradient> " + GuiTheme.MUTED + "Dark bombardment in 4 seconds..."));
+        center.getWorld().playSound(center, Sound.ENTITY_WITHER_SPAWN, 1.8f, 0.75f);
+
+        new BukkitRunnable() {
+            int ticks = 0;
+            @Override
+            public void run() {
+                if (center.getWorld() == null) { cancel(); return; }
+                if (ticks >= 80) {
+                    if (!guardrail.isThrottled() && !isOrbitalProtected(center)) {
+                        center.getWorld().strikeLightningEffect(center);
+                        // Drop 6 Wither Skulls in a tight ring from orbit
+                        for (int i = 0; i < 6; i++) {
+                            double angle = (Math.PI * 2.0 * i) / 6.0;
+                            Location sky = center.clone().add(Math.cos(angle) * 3.5, 22.0, Math.sin(angle) * 3.5);
+                            center.getWorld().spawn(sky, WitherSkull.class, sk -> {
+                                sk.setCharged(i % 2 == 0);
+                                sk.setDirection(new Vector(0, -1, 0));
+                                sk.setVelocity(new Vector(0, -1.6, 0));
+                                if (caller.isOnline()) sk.setShooter(caller);
+                            });
+                        }
+                        // Inflict Wither II shockwave on nearby entities
+                        for (Entity near : center.getWorld().getNearbyEntities(center, 10.0, 8.0, 10.0)) {
+                            if (near instanceof LivingEntity le && !near.equals(caller)) {
+                                le.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, 140, 1));
+                                le.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 100, 0));
+                            }
+                        }
+                        // Spawn a temporary 45s Orbital Wither boss minion (auto-despawns cleanly so zero lag!)
+                        Wither orbWither = center.getWorld().spawn(center.clone().add(0, 3.0, 0), Wither.class, w -> {
+                            w.customName(GuiTheme.mm("<gradient:#a855f7:#ef4444><bold>☠ ORBITAL WITHER</bold></gradient> " + GuiTheme.MUTED + "(" + caller.getName() + ")"));
+                            w.setCustomNameVisible(true);
+                            w.setRemoveWhenFarAway(true);
+                        });
+                        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                            if (orbWither.isValid() && !orbWither.isDead()) {
+                                orbWither.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, orbWither.getLocation(), 35, 1.0, 1.0, 1.0, 0.08);
+                                orbWither.remove();
+                            }
+                        }, 900L);
+                    }
+                    cancel();
+                    return;
+                }
+                for (double y = 0; y < 45; y += 2.0) {
+                    center.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, center.clone().add(0, y, 0), 3, 0.25, 0.1, 0.25, 0.01);
+                }
+                ticks += 10;
+            }
+        }.runTaskTimer(plugin, 0L, 10L);
+    }
+
+    /** Orbital Nuke Shot: Dramatic 6s siren + concentric high-yield multi-blast Orbital Nuke! */
+    private void triggerOrbitalNukeShot(Player caller, Location center) {
+        String coords = center.getBlockX() + ", " + center.getBlockY() + ", " + center.getBlockZ();
+        for (Player near : center.getWorld().getPlayers()) {
+            if (near.getLocation().distanceSquared(center) <= 6400.0) {
+                near.sendMessage(GuiTheme.mm("<gradient:#ff2222:#fbbf24><bold>☢ WARNING: ORBITAL NUKE INCOMING!</bold></gradient> "
+                        + GuiTheme.MUTED + "Impact at <white>" + coords + GuiTheme.MUTED + " in <red>6 seconds</red>! EVACUATE!"));
+                near.playSound(near.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 1.0f, 0.6f);
+            }
+        }
+
+        new BukkitRunnable() {
+            int ticks = 0;
+            @Override
+            public void run() {
+                if (center.getWorld() == null) { cancel(); return; }
+                if (ticks >= 120) {
+                    if (!guardrail.isThrottled() && !isOrbitalProtected(center)) {
+                        boolean allowBreak = worldGuard == null || worldGuard.isBuildAllowed(center);
+                        if (coreProtect != null && allowBreak) {
+                            coreProtect.logRemoval("#orbital_nuke:" + caller.getName(), center, center.getBlock().getType(), center.getBlock().getBlockData());
+                        }
+                        center.getWorld().strikeLightningEffect(center);
+                        center.getWorld().playSound(center, Sound.ENTITY_GENERIC_EXPLODE, 2.5f, 0.45f);
+                        center.getWorld().createExplosion(center, 7.5f, true, allowBreak, caller.isOnline() ? caller : null);
+
+                        // 4 concentric secondary shockwave blasts staggered by 4 ticks for MSPT safety
+                        double[][] offsets = {{5.0, 0.0}, {-5.0, 0.0}, {0.0, 5.0}, {0.0, -5.0}};
+                        for (int i = 0; i < offsets.length; i++) {
+                            final double ox = offsets[i][0];
+                            final double oz = offsets[i][1];
+                            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                                Location ring = center.clone().add(ox, 0.0, oz);
+                                if (!isOrbitalProtected(ring) && !guardrail.isThrottled()) {
+                                    ring.getWorld().createExplosion(ring, 4.8f, false, allowBreak, caller.isOnline() ? caller : null);
+                                }
+                            }, (i + 1) * 4L);
+                        }
+
+                        // Mushroom cloud particles + radiation shockwave
+                        for (double y = 0; y <= 24; y += 2.0) {
+                            double r = y > 16 ? 4.5 : 1.2;
+                            center.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, center.clone().add(0, y, 0), 14, r, 0.6, r, 0.02);
+                            center.getWorld().spawnParticle(Particle.FLAME, center.clone().add(0, y * 0.6, 0), 8, r * 0.7, 0.5, r * 0.7, 0.05);
+                        }
+                        for (Entity near : center.getWorld().getNearbyEntities(center, 18.0, 14.0, 18.0)) {
+                            if (near instanceof LivingEntity le && !near.equals(caller)) {
+                                le.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 80, 0));
+                                le.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 120, 1));
+                            }
+                        }
+                        Bukkit.broadcast(GuiTheme.mm("<gradient:#ff2222:#fbbf24><bold>☢ ORBITAL NUKE DETONATED!</bold></gradient> "
+                                + GuiTheme.MUTED + "<white>" + caller.getName() + GuiTheme.MUTED + " nuked coordinates <white>" + coords + GuiTheme.MUTED + "!"));
+                    }
+                    cancel();
+                    return;
+                }
+                // Expanding red/gold orbital targeting rings during 6s countdown
+                double radius = Math.max(1.5, 8.0 - (ticks / 18.0));
+                for (int i = 0; i < 16; i++) {
+                    double a = (Math.PI * 2.0 * i) / 16.0;
+                    center.getWorld().spawnParticle(Particle.FLAME, center.clone().add(Math.cos(a) * radius, 0.5, Math.sin(a) * radius), 1, 0, 0, 0, 0);
+                }
+                for (double y = 0; y < 55; y += 2.5) {
+                    center.getWorld().spawnParticle(Particle.END_ROD, center.clone().add(0, y, 0), 2, 0.15, 0.15, 0.15, 0.01);
+                }
+                if (ticks % 20 == 0) {
+                    center.getWorld().playSound(center, Sound.BLOCK_NOTE_BLOCK_PLING, 2.0f, 0.6f + (ticks / 120.0f));
                 }
                 ticks += 10;
             }
@@ -416,7 +796,6 @@ public final class UnstableModule implements Listener {
         if (!(event.getEntity() instanceof Player player)) return;
         double finalHealth = player.getHealth() - event.getFinalDamage();
 
-        // Soul Link Emergency Stasis Recall at <= 1 Heart (2.0 HP) — scheduled safely next tick with brief immunity!
         if (finalHealth <= 2.0 && soulLinkArmed.remove(player.getUniqueId())) {
             event.setCancelled(true);
             player.setHealth(Math.max(2.0, player.getHealth()));
@@ -431,7 +810,6 @@ public final class UnstableModule implements Listener {
             return;
         }
 
-        // Smart Totem Immortality
         if (cfg != null && cfg.getBoolean("unstable.smart-totem-immortality.enabled", true) && immortalPlayers.contains(player.getUniqueId())) {
             boolean holdingTotem = player.getInventory().getItemInMainHand().getType() == Material.TOTEM_OF_UNDYING
                     || player.getInventory().getItemInOffHand().getType() == Material.TOTEM_OF_UNDYING;

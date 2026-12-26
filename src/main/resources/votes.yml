@@ -1,25 +1,32 @@
-# FracturedSMP v5.0.0 — Vote Links & VoteParty Configuration
+# FracturedSMP v4.2.0 — Voting System & VoteParty Configuration
+# You can edit URLs here OR add/update vote links LIVE IN-GAME after server start using:
+#   /vote addlink <id> <url> [Display Name]
+#   /vote removelink <id>
+
 voteparty:
   enabled: true
   votes-required: 50
   current-votes: 0
   per-vote-cash: "2500.00"
+  per-vote-shards: 3
+  per-vote-crate-id: "vote"
   party-cash-reward: "15000.00"
   party-give-crate-key: true
+  party-crate-id: "unstable"
 
 sites:
-  planetminecraft:
-    name: "PlanetMinecraft"
+  site1:
+    name: "Vote Site #1 (PlanetMinecraft)"
     url: "https://www.planetminecraft.com/servers/"
-  minecraftmp:
-    name: "Minecraft-MP"
+  site2:
+    name: "Vote Site #2 (Minecraft-MP)"
     url: "https://minecraft-mp.com/"
-  topg:
-    name: "TopG"
+  site3:
+    name: "Vote Site #3 (TopG)"
     url: "https://topg.org/minecraft-servers/"
-  minecraftservers:
-    name: "MinecraftServers.org"
+  site4:
+    name: "Vote Site #4 (MinecraftServers.org)"
     url: "https://minecraftservers.org/"
-  namemc:
-    name: "NameMC"
+  site5:
+    name: "Vote Site #5 (NameMC)"
     url: "https://namemc.com/server/fracturedsmp.mcsh.gg"

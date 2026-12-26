@@ -32,6 +32,8 @@ public final class PerformanceGuardrail {
     private long lastDiscordAlertAt = 0L;
     private int healthEmbedCounter = 0;
     private DiscordBridge discord;
+    private TimingRegistry timings;
+    private com.fracturedsmp.core.security.SecurityMonitor securityMonitor;
     private BukkitTask monitorTask;
 
     public PerformanceGuardrail(Plugin plugin) {
@@ -39,6 +41,7 @@ public final class PerformanceGuardrail {
     }
 
     public void setDiscord(DiscordBridge discord) { this.discord = discord; }
+    public void setDiagnostics(TimingRegistry timings, com.fracturedsmp.core.security.SecurityMonitor securityMonitor) { this.timings = timings; this.securityMonitor = securityMonitor; }
 
     public void start() {
         monitorTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickGuardrail, 100L, 100L);
@@ -202,7 +205,7 @@ public final class PerformanceGuardrail {
         File out = new File(dir, "lagreport-" + FMT.format(Instant.now()) + ".txt");
 
         StringBuilder sb = new StringBuilder();
-        sb.append("=== FracturedSMP v5.0.0 Lag Report ===\n");
+        sb.append("=== FracturedSMP v6.0.0 Unified Lag & Profiler Report ===\n");
         sb.append("Timestamp: ").append(Instant.now()).append("\n");
         sb.append("TPS (1m/5m/15m): ");
         double[] tps = getAllTps();
@@ -215,7 +218,16 @@ public final class PerformanceGuardrail {
         sb.append("Loaded Chunks: ").append(totalLoadedChunks()).append(" | Entities: ").append(totalEntities()).append("\n");
         sb.append("Storage: ").append(db.storageLabel()).append(" | Healthy: ").append(db.isHealthy()).append("\n");
         sb.append("Modules Enabled: ").append(enabledModules).append(" / ").append(totalModules).append("\n\n");
-        sb.append("--- Per-World Breakdown ---\n");
+        if (securityMonitor != null) {
+            sb.append("SecurityMonitor Flags: ").append(securityMonitor.getFlaggedStacks()).append(" stacks | ").append(securityMonitor.getFlaggedSpikes()).append(" velocity spikes\n");
+        }
+        if (timings != null) {
+            sb.append("\n--- Plugin Hot-Path Timings ---\n");
+            for (TimingRegistry.Snapshot s : timings.snapshots().stream().limit(10).toList()) {
+                sb.append(String.format(" - %s: %d calls, avg=%.2fms, max=%.2fms, total=%.1fms\n", s.name(), s.count(), s.averageMillis(), s.maxMillis(), s.totalMillis()));
+            }
+        }
+        sb.append("\n--- Per-World Breakdown ---\n");
         for (World w : Bukkit.getWorlds()) {
             sb.append(String.format(" - %s: %d chunks, %d entities, %d players, simDist=%d\n",
                     w.getName(), w.getLoadedChunks().length, w.getEntityCount(), w.getPlayers().size(), w.getSimulationDistance()));

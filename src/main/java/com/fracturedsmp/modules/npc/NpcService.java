@@ -104,10 +104,10 @@ public final class NpcService implements Listener {
     public int spawnTutorialLineup(Player admin, HologramService holograms) {
         String[][] specs = {
                 {"Wilderness RTP", "player:rtp", "<#38bdf8><bold>🧭 WILDERNESS RTP</bold>\n<#94a3b8>Right-Click to explore safely!"},
-                {"Server Market", "player:market", "<#fbbf24><bold>💰 MARKET & AUCTIONS</bold>\n<#94a3b8>Dynamic Shop & Drag-Drop SellBox"},
-                {"Player Buy Orders", "player:orders", "<#4ade80><bold>📜 BUY ORDERS (FAST CASH!)</bold>\n<#94a3b8>Grind & sell items to rich players!"},
-                {"Dimension Armies", "player:faction", "<gradient:#ef4444:#a855f7><bold>⚔ DIMENSION ARMIES</bold></gradient>\n<#94a3b8>Join Vsaders, Executors or Arcs"},
-                {"Daily Rewards", "player:daily", "<#fbbf24><bold>🎁 DAILY REWARDS</bold>\n<#94a3b8>7-Day Cash & Crate Streaks"}
+                {"Player Buy Orders", "player:orders", "<#4ade80><bold>📜 BUY ORDERS (FAST CASH!)</bold>\n<#94a3b8>100% Player Economy — No Admin Shop!"},
+                {"Auction House", "player:ah", "<#fbbf24><bold>⚖ AUCTION HOUSE</bold>\n<#94a3b8>Buy-Now & Live Bidding on Player Gear"},
+                {"Black Market", "player:bm", "<gradient:#ef4444:#a855f7><bold>☠ ROTATING BLACK MARKET</bold></gradient>\n<#94a3b8>Limited Stock · Cash & Shards"},
+                {"Clans Hub", "player:clan", "<#3fe0d0><bold>⚑ CLANS & VAULTS</bold>\n<#94a3b8>Create a Clan, Level Up & Dominate!"}
         };
 
         Location base = admin.getLocation().clone();

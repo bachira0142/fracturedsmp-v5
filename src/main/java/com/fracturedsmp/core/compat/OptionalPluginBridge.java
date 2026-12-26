@@ -19,9 +19,19 @@ public final class OptionalPluginBridge {
         hooked.clear();
         check("LuckPerms", "optionalPlugins.luckPerms");
         check("PlaceholderAPI", "optionalPlugins.placeholderAPI");
+        check("MiniPlaceholders", "optionalPlugins.miniPlaceholders");
         checkAny("Vault", "optionalPlugins.vault", "Vault", "VaultUnlocked");
         check("Citizens", "optionalPlugins.citizens");
+        check("FancyNpcs", "optionalPlugins.fancyNpcs");
         check("UnstableCore", "optionalPlugins.unstableCore");
+        check("ItemsAdder", "optionalPlugins.itemsAdder");
+        check("Oraxen", "optionalPlugins.oraxen");
+        check("Nexo", "optionalPlugins.nexo");
+        check("DeluxeMenus", "optionalPlugins.deluxeMenus");
+        check("FancyHolograms", "optionalPlugins.fancyHolograms");
+        check("DecentHolograms", "optionalPlugins.decentHolograms");
+        check("SimpleClans", "optionalPlugins.simpleClans");
+        check("UltimateClans", "optionalPlugins.ultimateClans");
         check("ProtocolLib", "optionalPlugins.protocolLib");
         checkAny("Floodgate", "optionalPlugins.floodgate", "floodgate", "Geyser-Spigot");
         check("WorldGuard", "optionalPlugins.worldGuard");
@@ -29,11 +39,17 @@ public final class OptionalPluginBridge {
         check("DiscordSRV", "optionalPlugins.discordSRV");
         check("TAB", "optionalPlugins.tab");
         check("voicechat", "optionalPlugins.simpleVoiceChat");
-        check("Votifier", "optionalPlugins.votifier");
+        checkAny("Votifier", "optionalPlugins.votifier", "Votifier", "NuVotifier", "VotifierPlus");
+        check("VotingPlugin", "optionalPlugins.votingPlugin");
+        check("ExcellentCrates", "optionalPlugins.excellentCrates");
+        check("CrazyCrates", "optionalPlugins.crazyCrates");
+        check("ModelEngine", "optionalPlugins.modelEngine");
+        check("MythicMobs", "optionalPlugins.mythicMobs");
         check("ViaVersion", "optionalPlugins.viaVersion");
         check("ViaBackwards", "optionalPlugins.viaVersion");
         checkAny("PacketEvents", "optionalPlugins.packetEvents", "packetevents", "PacketEvents");
         check("GrimAC", "optionalPlugins.grimAC");
+        check("Multiverse-Core", "optionalPlugins.multiverseCore");
         check("Chunky", "optionalPlugins.chunky");
         check("spark", "optionalPlugins.spark");
     }

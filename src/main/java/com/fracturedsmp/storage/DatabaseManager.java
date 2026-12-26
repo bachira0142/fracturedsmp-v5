@@ -98,6 +98,7 @@ public final class DatabaseManager {
                 "CREATE TABLE IF NOT EXISTS faction_stats (faction_id VARCHAR(32) PRIMARY KEY, war_wins INT NOT NULL DEFAULT 0, war_kills INT NOT NULL DEFAULT 0)",
                 "CREATE TABLE IF NOT EXISTS faction_allies (faction_a VARCHAR(32) NOT NULL, faction_b VARCHAR(32) NOT NULL, PRIMARY KEY (faction_a, faction_b))",
                 "CREATE TABLE IF NOT EXISTS faction_rallies (faction_id VARCHAR(32) PRIMARY KEY, world VARCHAR(64) NOT NULL, x DOUBLE NOT NULL, y DOUBLE NOT NULL, z DOUBLE NOT NULL, yaw FLOAT NOT NULL, pitch FLOAT NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS faction_spawns (faction_id VARCHAR(32) PRIMARY KEY, world VARCHAR(64) NOT NULL, x DOUBLE NOT NULL, y DOUBLE NOT NULL, z DOUBLE NOT NULL, yaw FLOAT NOT NULL, pitch FLOAT NOT NULL)",
                 "CREATE TABLE IF NOT EXISTS donation_logs (id " + autoInc + ", player_name VARCHAR(32) NOT NULL, amount DOUBLE NOT NULL, created_at BIGINT NOT NULL)",
                 "CREATE TABLE IF NOT EXISTS server_artifacts (artifact_id VARCHAR(32) PRIMARY KEY, holder_uuid VARCHAR(36), holder_name VARCHAR(32), active BOOLEAN NOT NULL, updated_at BIGINT NOT NULL)",
                 "CREATE TABLE IF NOT EXISTS player_grace (uuid VARCHAR(36) PRIMARY KEY, expires_at BIGINT NOT NULL)",
@@ -124,10 +125,29 @@ public final class DatabaseManager {
                 "CREATE TABLE IF NOT EXISTS loot_shrines (name VARCHAR(32) PRIMARY KEY, world VARCHAR(64) NOT NULL, x INT NOT NULL, y INT NOT NULL, z INT NOT NULL, next_refill BIGINT NOT NULL)",
                 "CREATE TABLE IF NOT EXISTS offline_notifications (id " + autoInc + ", uuid VARCHAR(36) NOT NULL, message VARCHAR(255) NOT NULL, created_at BIGINT NOT NULL)",
                 "CREATE TABLE IF NOT EXISTS fracture_pit_pads (loc_key VARCHAR(96) PRIMARY KEY, world VARCHAR(64) NOT NULL, x INT NOT NULL, y INT NOT NULL, z INT NOT NULL)",
-                "CREATE TABLE IF NOT EXISTS player_warps (name VARCHAR(24) PRIMARY KEY, owner_uuid VARCHAR(36) NOT NULL, owner_name VARCHAR(32) NOT NULL, description VARCHAR(80) NOT NULL, world VARCHAR(64) NOT NULL, x DOUBLE NOT NULL, y DOUBLE NOT NULL, z DOUBLE NOT NULL, yaw FLOAT NOT NULL, pitch FLOAT NOT NULL, visits INT NOT NULL DEFAULT 0, created_at BIGINT NOT NULL)"
+                "CREATE TABLE IF NOT EXISTS player_warps (name VARCHAR(24) PRIMARY KEY, owner_uuid VARCHAR(36) NOT NULL, owner_name VARCHAR(32) NOT NULL, description VARCHAR(80) NOT NULL, world VARCHAR(64) NOT NULL, x DOUBLE NOT NULL, y DOUBLE NOT NULL, z DOUBLE NOT NULL, yaw FLOAT NOT NULL, pitch FLOAT NOT NULL, visits INT NOT NULL DEFAULT 0, created_at BIGINT NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS player_auth (uuid VARCHAR(36) PRIMARY KEY, password_hash VARCHAR(128) NOT NULL, salt VARCHAR(64) NOT NULL, registered_at BIGINT NOT NULL, last_ip VARCHAR(64), last_login_at BIGINT NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS areas (name VARCHAR(32) PRIMARY KEY, area_type VARCHAR(16) NOT NULL, world VARCHAR(64) NOT NULL, min_x INT NOT NULL, min_y INT NOT NULL, min_z INT NOT NULL, max_x INT NOT NULL, max_y INT NOT NULL, max_z INT NOT NULL, created_at BIGINT NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS player_shards (uuid VARCHAR(36) PRIMARY KEY, name VARCHAR(32), shards BIGINT NOT NULL DEFAULT 0, updated_at BIGINT NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS shards_ledger (id " + autoInc + ", uuid VARCHAR(36) NOT NULL, actor_name VARCHAR(32) NOT NULL, delta BIGINT NOT NULL, reason VARCHAR(128) NOT NULL, created_at BIGINT NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS crate_locations (loc_key VARCHAR(128) PRIMARY KEY, crate_id VARCHAR(32) NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS player_crate_stats (uuid VARCHAR(36) PRIMARY KEY, opened_count INT NOT NULL DEFAULT 0)",
+                "CREATE TABLE IF NOT EXISTS player_votes (uuid VARCHAR(36) PRIMARY KEY, player_name VARCHAR(32) NOT NULL, total_votes INT NOT NULL DEFAULT 0, streak INT NOT NULL DEFAULT 0, last_voted BIGINT NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS world_spawns (world_name VARCHAR(64) PRIMARY KEY, x DOUBLE NOT NULL, y DOUBLE NOT NULL, z DOUBLE NOT NULL, yaw FLOAT NOT NULL, pitch FLOAT NOT NULL)"
         };
 
         try (Connection c = getConnection(); Statement st = c.createStatement()) {
+            // Auto-migrate legacy v3 'orders' table if buyer_uuid column is missing
+            try {
+                st.executeQuery("SELECT buyer_uuid FROM orders LIMIT 1").close();
+            } catch (SQLException missingCol) {
+                try {
+                    st.executeUpdate("ALTER TABLE orders RENAME TO orders_v3_legacy");
+                    plugin.getLogger().warning("Migrated legacy v3 'orders' table to 'orders_v3_legacy' for FracturedSMP v4 compatibility.");
+                } catch (SQLException ignored) {
+                    // Table did not exist yet; CREATE TABLE below will create it cleanly.
+                }
+            }
             for (String sql : statements) {
                 st.executeUpdate(sql);
             }
@@ -138,6 +158,11 @@ public final class DatabaseManager {
             try { st.executeUpdate("ALTER TABLE player_settings ADD COLUMN death_messages BOOLEAN NOT NULL DEFAULT 1"); } catch (SQLException ignored) {}
             try { st.executeUpdate("ALTER TABLE player_settings ADD COLUMN trade_requests BOOLEAN NOT NULL DEFAULT 1"); } catch (SQLException ignored) {}
             try { st.executeUpdate("ALTER TABLE player_settings ADD COLUMN particles BOOLEAN NOT NULL DEFAULT 1"); } catch (SQLException ignored) {}
+            try { st.executeUpdate("ALTER TABLE teams ADD COLUMN clan_tag VARCHAR(8) NOT NULL DEFAULT ''"); } catch (SQLException ignored) {}
+            try { st.executeUpdate("ALTER TABLE teams ADD COLUMN clan_desc VARCHAR(80) NOT NULL DEFAULT ''"); } catch (SQLException ignored) {}
+            try { st.executeUpdate("ALTER TABLE teams ADD COLUMN clan_xp BIGINT NOT NULL DEFAULT 0"); } catch (SQLException ignored) {}
+            try { st.executeUpdate("ALTER TABLE teams ADD COLUMN clan_level INT NOT NULL DEFAULT 1"); } catch (SQLException ignored) {}
+            try { st.executeUpdate("ALTER TABLE teams ADD COLUMN clan_color VARCHAR(24) NOT NULL DEFAULT 'AQUA'"); } catch (SQLException ignored) {}
         } catch (SQLException e) {
             plugin.getLogger().severe("Failed to initialize database schema: " + e.getMessage());
         }

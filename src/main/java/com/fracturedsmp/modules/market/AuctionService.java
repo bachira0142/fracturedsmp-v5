@@ -1,6 +1,7 @@
 package com.fracturedsmp.modules.market;
 
 import com.fracturedsmp.core.ui.GuiTheme;
+import com.fracturedsmp.economy.DynamicMarketEngine;
 import com.fracturedsmp.economy.EconomyService;
 import com.fracturedsmp.economy.MoneyUtil;
 import com.fracturedsmp.modules.mailbox.MailboxService;
@@ -37,6 +38,7 @@ public final class AuctionService {
     private final EconomyService economy;
     private final MailboxService mailbox;
     private OfflineNotificationService offlineNotify;
+    private DynamicMarketEngine ecoBoosts;
     private final Object lock = new Object();
 
     public AuctionService(Plugin plugin, DatabaseManager db, EconomyService economy, MailboxService mailbox) {
@@ -47,6 +49,7 @@ public final class AuctionService {
     }
 
     public void setOfflineNotify(OfflineNotificationService offlineNotify) { this.offlineNotify = offlineNotify; }
+    public void setEcoBoosts(DynamicMarketEngine ecoBoosts) { this.ecoBoosts = ecoBoosts; }
 
     public String createListing(Player seller, ItemStack item, long buyoutCents, long startBidCents) {
         if (item == null || item.getType().isAir()) return "Hold an item in your main hand to list it.";
@@ -54,7 +57,8 @@ public final class AuctionService {
         long effectiveStartBid = (startBidCents > 0 && startBidCents < buyoutCents) ? startBidCents : 0L;
 
         int maxListings = plugin.getConfig().getInt("economy.max-auctions-per-player", 15);
-        double taxPct = plugin.getConfig().getDouble("economy.auction-tax-percent", 3.0);
+        boolean zeroTax = ecoBoosts != null && ecoBoosts.isZeroTaxActive();
+        double taxPct = zeroTax ? 0.0 : plugin.getConfig().getDouble("economy.auction-tax-percent", 3.0);
         long taxCents = Math.round(buyoutCents * (taxPct / 100.0));
 
         synchronized (lock) {
