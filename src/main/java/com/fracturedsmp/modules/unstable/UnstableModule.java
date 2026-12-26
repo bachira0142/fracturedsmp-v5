@@ -654,10 +654,11 @@ public final class UnstableModule implements Listener {
                         center.getWorld().strikeLightningEffect(center);
                         // Drop 6 Wither Skulls in a tight ring from orbit
                         for (int i = 0; i < 6; i++) {
+                            final boolean charged = (i % 2 == 0);
                             double angle = (Math.PI * 2.0 * i) / 6.0;
                             Location sky = center.clone().add(Math.cos(angle) * 3.5, 22.0, Math.sin(angle) * 3.5);
                             center.getWorld().spawn(sky, WitherSkull.class, sk -> {
-                                sk.setCharged(i % 2 == 0);
+                                sk.setCharged(charged);
                                 sk.setDirection(new Vector(0, -1, 0));
                                 sk.setVelocity(new Vector(0, -1.6, 0));
                                 if (caller.isOnline()) sk.setShooter(caller);

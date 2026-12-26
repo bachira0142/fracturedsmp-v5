@@ -24,6 +24,10 @@ jobs:
         with:
           gradle-version: '8.12'
 
+      - name: Clean Legacy Removed v5 Files (If Overwriting Older Repo)
+        run: |
+          rm -f src/main/java/com/fracturedsmp/core/ui/SellBoxMenu.java                 src/main/java/com/fracturedsmp/modules/market/ShopCatalog.java                 src/main/java/com/fracturedsmp/modules/events/CratePreviewMenu.java                 src/main/resources/shop.yml
+
       - name: Run Unit Tests & Build Shaded Release JAR
         run: gradle test shadowJar --no-daemon --stacktrace
 

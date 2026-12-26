@@ -58,7 +58,7 @@ public final class ClanSelectMenu extends ReactiveMenu {
                 if (Bukkit.getPluginManager().getPlugin("FracturedSMP") instanceof FracturedSMPPlugin fs) {
                     fs.getRoles().applyPlayer(viewer);
                 }
-                Bukkit.getScheduler().runTask(Bukkit.getPluginManager().getPlugin("FracturedSMP"), viewer::closeInventory);
+                Bukkit.getScheduler().runTask(Bukkit.getPluginManager().getPlugin("FracturedSMP"), () -> viewer.closeInventory());
             } else {
                 playError(viewer);
                 viewer.sendMessage(GuiTheme.mm(GuiTheme.DANGER + err));
