@@ -1,133 +1,105 @@
 package com.fracturedsmp.modules.kits;
 
-import com.fracturedsmp.core.ui.GuiTheme;
-import com.fracturedsmp.economy.EconomyService;
-import com.fracturedsmp.economy.MoneyUtil;
-import com.fracturedsmp.modules.mailbox.MailboxService;
-import com.fracturedsmp.storage.DatabaseManager;
-import io.papermc.paper.registry.RegistryAccess;
-import io.papermc.paper.registry.RegistryKey;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.enchantments.Enchantment;
-import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.plugin.Plugin;
+import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.command.CommandContext;
+import com.fracturedsmp.core.command.CommandSpec;
+import com.fracturedsmp.core.module.AbstractModule;
+import com.fracturedsmp.core.module.ModuleInfo;
+import com.fracturedsmp.core.permission.PermissionNodes;
+import com.fracturedsmp.util.TimeUtil;
 
-import java.io.File;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+/** /kit and the kit browser. */
+public final class KitsModule extends AbstractModule {
+  private final KitCatalog catalog;
+  private final KitService kits;
 
-public final class KitsModule {
-    public record KitDef(String id, String display, Material icon, long cooldownSec, long costCents, boolean oneTime, List<ItemStack> items) {}
+  public KitsModule(FracturedSMPPlugin plugin) {
+    super(plugin, new ModuleInfo("kits", "Kits", "Cooldown and cost gated kits", true));
+    this.catalog = new KitCatalog(plugin);
+    this.kits = new KitService(plugin, plugin.storage(), catalog);
+  }
 
-    private final Plugin plugin;
-    private final DatabaseManager db;
-    private final EconomyService economy;
-    private final MailboxService mailbox;
-    private final Map<String, KitDef> kits = new LinkedHashMap<>();
+  @Override
+  protected void onEnable() {
+    command(
+        CommandSpec.builder("kit")
+            .permission(PermissionNodes.KITS_USE)
+            .usage("kit [name]")
+            .fallbackToRoot()
+            .root(this::root)
+            .completer(
+                (sender, args) -> {
+                  String prefix =
+                      args.isEmpty() ? "" : args.getFirst().toLowerCase(java.util.Locale.ROOT);
+                  return catalog.kits().values().stream()
+                      .filter(kit -> plugin.permissions().has(sender, kit.permission()))
+                      .map(Kit::id)
+                      .filter(id -> id.startsWith(prefix))
+                      .toList();
+                })
+            .build());
+  }
 
-    public KitsModule(Plugin plugin, DatabaseManager db, EconomyService economy, MailboxService mailbox) {
-        this.plugin = plugin;
-        this.db = db;
-        this.economy = economy;
-        this.mailbox = mailbox;
+  @Override
+  protected void onReload() {
+    catalog.reload();
+  }
+
+  private void root(CommandContext context) {
+    if (context.argCount() == 0) {
+      new KitsMenu(plugin, kits).open(context.player());
+      return;
     }
-
-    public void reload() {
-        kits.clear();
-        File f = new File(plugin.getDataFolder(), "kits.yml");
-        if (!f.exists()) plugin.saveResource("kits.yml", false);
-        YamlConfiguration yml = YamlConfiguration.loadConfiguration(f);
-        ConfigurationSection root = yml.getConfigurationSection("kits");
-        if (root == null) return;
-
-        var enchRegistry = RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT);
-
-        for (String id : root.getKeys(false)) {
-            ConfigurationSection s = root.getConfigurationSection(id);
-            if (s == null) continue;
-            Material icon = Material.matchMaterial(s.getString("icon", "CHEST"));
-            if (icon == null) icon = Material.CHEST;
-            long cd = s.getLong("cooldown-seconds", 3600);
-            long cost = Math.max(0L, MoneyUtil.parseCents(s.getString("cost", "0")));
-            boolean oneTime = s.getBoolean("one-time", false);
-
-            List<ItemStack> items = new ArrayList<>();
-            for (Map<?, ?> map : s.getMapList("items")) {
-                String matName = String.valueOf(map.get("material"));
-                Material m = Material.matchMaterial(matName);
-                if (m == null) continue;
-                int amt = map.containsKey("amount") ? ((Number) map.get("amount")).intValue() : 1;
-                ItemStack stack = new ItemStack(m, amt);
-                if (map.containsKey("name")) {
-                    String customName = String.valueOf(map.get("name"));
-                    stack.editMeta(meta -> meta.displayName(GuiTheme.mm(customName)));
-                }
-                if (map.get("enchantments") instanceof Map<?, ?> enchMap) {
-                    for (Map.Entry<?, ?> e : enchMap.entrySet()) {
-                        Enchantment ench = enchRegistry.get(NamespacedKey.minecraft(String.valueOf(e.getKey()).toLowerCase()));
-                        if (ench != null && e.getValue() instanceof Number lvl) {
-                            stack.addUnsafeEnchantment(ench, lvl.intValue());
-                        }
-                    }
-                }
-                items.add(stack);
-            }
-            kits.put(id, new KitDef(id, s.getString("display", id), icon, cd, cost, oneTime, items));
-        }
+    String id = context.arg(0).toLowerCase(java.util.Locale.ROOT);
+    Kit kit = catalog.find(id);
+    if (kit == null) {
+      context.send("kits.not-found", "kit", id);
+      return;
     }
-
-    public List<KitDef> getKits() {
-        return new ArrayList<>(kits.values());
-    }
-
-    public long remainingCooldownSec(UUID uuid, KitDef kit) {
-        try (Connection c = db.getConnection();
-             PreparedStatement ps = c.prepareStatement("SELECT last_claimed FROM kit_claims WHERE uuid = ? AND kit_id = ?")) {
-            ps.setString(1, uuid.toString());
-            ps.setString(2, kit.id());
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    if (kit.oneTime()) return Long.MAX_VALUE;
-                    long elapsed = (System.currentTimeMillis() - rs.getLong(1)) / 1000L;
-                    return Math.max(0L, kit.cooldownSec() - elapsed);
-                }
-            }
-        } catch (SQLException ignored) {}
-        return 0L;
-    }
-
-    public String claim(Player player, KitDef kit) {
-        long rem = remainingCooldownSec(player.getUniqueId(), kit);
-        if (rem == Long.MAX_VALUE) return "You already claimed this one-time kit.";
-        if (rem > 0) return "Kit on cooldown (" + (rem / 60) + "m " + (rem % 60) + "s left).";
-        if (kit.costCents() > 0 && !economy.withdraw(player.getUniqueId(), kit.costCents(), "kit:" + kit.id())) {
-            return "Insufficient funds (Need " + MoneyUtil.format(economy.symbol(), kit.costCents()) + ").";
-        }
-        String sql = db.isMysql()
-                ? "INSERT INTO kit_claims (uuid, kit_id, last_claimed) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE last_claimed = VALUES(last_claimed)"
-                : "INSERT INTO kit_claims (uuid, kit_id, last_claimed) VALUES (?, ?, ?) ON CONFLICT(uuid, kit_id) DO UPDATE SET last_claimed = excluded.last_claimed";
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, player.getUniqueId().toString());
-            ps.setString(2, kit.id());
-            ps.setLong(3, System.currentTimeMillis());
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            return "Database error: " + e.getMessage();
-        }
-        for (ItemStack item : kit.items()) {
-            mailbox.deliverOrMail(player, item, "Kit: " + kit.id());
-        }
-        return null;
-    }
+    kits.claim(context.player(), id)
+        .whenComplete(
+            (result, error) ->
+                plugin
+                    .scheduler()
+                    .sync(
+                        () -> {
+                          if (error != null) {
+                            plugin.messages().send(context.player(), "general.error");
+                            return;
+                          }
+                          switch (result.status()) {
+                            case SUCCESS -> {
+                              context.send("kits.claimed", "kit", id);
+                              plugin
+                                  .feedback()
+                                  .sound(
+                                      context.player(),
+                                      com.fracturedsmp.core.config.SoundProfile.Event.SUCCESS);
+                              kits.deliver(context.player(), result);
+                            }
+                            case NO_PERMISSION -> context.send("kits.no-permission");
+                            case ONE_TIME -> context.send("kits.one-time", "kit", id);
+                            case COOLDOWN ->
+                                context.send(
+                                    "kits.cooldown",
+                                    "kit",
+                                    id,
+                                    "time",
+                                    TimeUtil.formatDuration(result.remainingMillis()));
+                            case INSUFFICIENT_FUNDS ->
+                                context.send(
+                                    "general.not-enough-money",
+                                    "amount",
+                                    plugin.config().formatMoney(kit.costCents()),
+                                    "balance",
+                                    plugin
+                                        .config()
+                                        .formatMoney(
+                                            plugin
+                                                .economy()
+                                                .cachedBalance(context.player().getUniqueId())));
+                            default -> context.send("general.error");
+                          }
+                        }));
+  }
 }

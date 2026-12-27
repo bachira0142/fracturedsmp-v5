@@ -1,255 +1,333 @@
 package com.fracturedsmp.modules.scoreboard;
 
-import com.fracturedsmp.core.combat.CombatTagService;
-import com.fracturedsmp.core.security.VanishService;
-import com.fracturedsmp.core.ui.GuiTheme;
-import com.fracturedsmp.economy.EconomyService;
-import com.fracturedsmp.economy.MoneyUtil;
-import com.fracturedsmp.modules.settings.SettingsService;
-import com.fracturedsmp.modules.factions.FactionService;
-import com.fracturedsmp.modules.bounty.BountyService;
-import com.fracturedsmp.core.integrations.TabIntegration;
-import com.fracturedsmp.modules.teams.TeamService;
-import net.kyori.adventure.text.format.NamedTextColor;
-import com.fracturedsmp.modules.grace.GracePeriodService;
-import com.fracturedsmp.modules.zones.ZoneService;
-import com.fracturedsmp.storage.DatabaseManager;
-import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.scoreboard.Criteria;
-import org.bukkit.scoreboard.DisplaySlot;
-import org.bukkit.scoreboard.Objective;
-import org.bukkit.scoreboard.Scoreboard;
-import org.bukkit.scoreboard.Team;
-
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.module.AbstractModule;
+import com.fracturedsmp.core.module.ModuleInfo;
+import com.fracturedsmp.core.player.PlayerData;
+import com.fracturedsmp.modules.clans.ClanModule;
+import com.fracturedsmp.util.Text;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.scoreboard.Criteria;
+import org.bukkit.scoreboard.DisplaySlot;
+import org.bukkit.scoreboard.Objective;
+import org.bukkit.scoreboard.Score;
+import org.bukkit.scoreboard.Scoreboard;
 
-public final class ScoreboardModule implements Listener {
-    private static final String[] ENTRIES = {
-            "§0", "§1", "§2", "§3", "§4", "§5", "§6", "§7", "§8", "§9"
-    };
+/**
+ * Per-player sidebar driven by the scoreboard section of config.yml. Updates at the configured
+ * interval (default once per second), and only pushes lines whose rendered component actually
+ * changed. Score entries are stable technical keys; visible text is Adventure.
+ */
+public final class ScoreboardModule extends AbstractModule implements Listener {
+  private static final String OBJECTIVE = "fractured";
+  private static final String DEFAULT_TITLE = "<bold>FRACTURED SMP</bold>";
 
-    private final Plugin plugin;
-    private final DatabaseManager db;
-    private final EconomyService economy;
-    private final TeamService teams;
-    private final FactionService factions;
-    private final SettingsService settings;
-    private final CombatTagService combat;
-    private final VanishService vanish;
-    private final ZoneService zones;
-    private GracePeriodService grace;
-    private BountyService bounties;
-    private TabIntegration tabIntegration;
-    private int nametagTickCounter = 0;
+  private final Map<UUID, List<Component>> lastLines = new ConcurrentHashMap<>();
+  private final Map<UUID, List<Object>> lastInputs = new ConcurrentHashMap<>();
+  private final Map<UUID, Component> lastTitle = new ConcurrentHashMap<>();
+  private volatile boolean active;
+  private boolean enabled;
+  private long intervalMillis = 1000L;
+  private long lastTickMillis;
 
-    private final Map<UUID, Scoreboard> boards = new ConcurrentHashMap<>();
-    private final Map<UUID, String[]> lastLines = new ConcurrentHashMap<>();
-    private final Map<UUID, int[]> stats = new ConcurrentHashMap<>();
-    private final Map<UUID, Long> playtimeSec = new ConcurrentHashMap<>();
-    private BukkitTask task;
+  public ScoreboardModule(FracturedSMPPlugin plugin) {
+    super(plugin, new ModuleInfo("scoreboard", "Scoreboard", "Per-player sidebar", true));
+    load();
+  }
 
-    public ScoreboardModule(Plugin plugin, DatabaseManager db, EconomyService economy, TeamService teams, FactionService factions, SettingsService settings, CombatTagService combat, VanishService vanish, ZoneService zones) {
-        this.plugin = plugin;
-        this.db = db;
-        this.economy = economy;
-        this.teams = teams;
-        this.factions = factions;
-        this.settings = settings;
-        this.combat = combat;
-        this.vanish = vanish;
-        this.zones = zones;
+  private ClanModule clans() {
+    if (plugin.moduleManager() == null) {
+      return null;
     }
+    return plugin
+        .moduleManager()
+        .module("clans")
+        .filter(ClanModule.class::isInstance)
+        .map(ClanModule.class::cast)
+        .orElse(null);
+  }
 
-    public void setGrace(GracePeriodService grace) { this.grace = grace; }
-    public void setBounties(BountyService bounties) { this.bounties = bounties; }
-    public void setTabIntegration(TabIntegration tabIntegration) { this.tabIntegration = tabIntegration; }
+  private void load() {
+    enabled = plugin.config().getBoolean("scoreboard.enabled", true);
+    intervalMillis =
+        Math.max(1, plugin.config().getInt("scoreboard.update-interval-seconds", 1)) * 1000L;
+  }
 
-    public long getPlaytimeSeconds(UUID uuid) { return playtimeSec.getOrDefault(uuid, 0L); }
-    public int getKills(UUID uuid) { int[] s = stats.get(uuid); return s == null ? 0 : s[0]; }
-    public int getDeaths(UUID uuid) { int[] s = stats.get(uuid); return s == null ? 0 : s[1]; }
-
-    public void start() {
-        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
+  @Override
+  protected void onEnable() {
+    active = true;
+    listen(this);
+    schedule(this::tick, 20L, 20L);
+    for (Player player : Bukkit.getOnlinePlayers()) {
+      apply(player);
     }
+  }
 
-    public void shutdown() {
-        if (task != null) { task.cancel(); task = null; }
-        for (Player p : Bukkit.getOnlinePlayers()) saveStats(p.getUniqueId());
-        boards.clear();
-        lastLines.clear();
+  @Override
+  protected void onDisable() {
+    active = false;
+    for (Player player : Bukkit.getOnlinePlayers()) {
+      player.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
     }
+    lastLines.clear();
+    lastInputs.clear();
+    lastTitle.clear();
+  }
 
-    private void tick() {
-        if (!plugin.getConfig().getBoolean("scoreboard.enabled", true)) return;
-        String ip = plugin.getConfig().getString("scoreboard.server-ip", "fracturedsmp.mcsh.gg");
-        Scoreboard mainBoard = Bukkit.getScoreboardManager().getMainScoreboard();
+  @Override
+  protected void onReload() {
+    active = true;
+    load();
+    lastLines.clear();
+    lastInputs.clear();
+    lastTitle.clear();
+    if (!enabled) {
+      for (Player player : Bukkit.getOnlinePlayers()) {
+        player.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
+      }
+      plugin.applyNametagsTo(Bukkit.getScoreboardManager().getMainScoreboard());
+      return;
+    }
+    for (Player player : Bukkit.getOnlinePlayers()) {
+      apply(player);
+    }
+  }
 
-        boolean refreshTags = (++nametagTickCounter % 3 == 0);
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            UUID id = p.getUniqueId();
-            playtimeSec.merge(id, 1L, Long::sum);
+  @EventHandler
+  public void onJoin(PlayerJoinEvent event) {
+    plugin.scheduler().syncLater(() -> apply(event.getPlayer()), 40L);
+  }
 
-            if (!settings.isEnabled(id, SettingsService.Toggle.SCOREBOARD)) {
-                if (p.getScoreboard() != mainBoard) p.setScoreboard(mainBoard);
-                continue;
-            }
+  @EventHandler
+  public void onQuit(PlayerQuitEvent event) {
+    lastLines.remove(event.getPlayer().getUniqueId());
+    lastInputs.remove(event.getPlayer().getUniqueId());
+    lastTitle.remove(event.getPlayer().getUniqueId());
+  }
 
-            Scoreboard sb = boards.computeIfAbsent(id, k -> createBoard(p));
-            if (p.getScoreboard() != sb) p.setScoreboard(sb);
-
-            String teamName = teams.getPlayerTeam(id);
-            int[] kd = stats.getOrDefault(id, new int[]{0, 0});
-            long pt = playtimeSec.getOrDefault(id, 0L);
-            long combatRem = combat.remainingSeconds(id);
-            int visibleOnline = vanish.countVisibleOnline(p);
-            String zoneLabel = zones.getFormattedZoneLabel(p.getLocation());
-
-            List<String> lines = List.of(
-                    GuiTheme.DARK + "━━━━━━━━━━━━━━━━",
-                    GuiTheme.MUTED + "Balance: " + GuiTheme.GOLD + MoneyUtil.formatCompact(economy.symbol(), economy.getBalance(id)),
-                    GuiTheme.MUTED + "Zone: " + zoneLabel,
-                    GuiTheme.MUTED + "Clan: " + (factions.getPlayerFaction(id) != null ? factions.getPlayerFaction(id).tag() : GuiTheme.DARK + "None (/clan)"),
-                    GuiTheme.MUTED + "Team: " + (teams.getFormattedClanTag(id) != null ? GuiTheme.ACCENT + "[" + teams.getFormattedClanTag(id) + "]" : GuiTheme.DARK + "Solo"),
-                    combatRem > 0 ? GuiTheme.DANGER + "⚔ Combat: <white>" + combatRem + "s"
-                            : ((grace != null && grace.isProtected(id)) ? GuiTheme.SUCCESS + "🛡 Grace: <white>" + grace.formattedRemaining(id)
-                            : GuiTheme.MUTED + "Online: <white>" + visibleOnline),
-                    GuiTheme.MUTED + "K/D: <#4ade80>" + kd[0] + GuiTheme.DARK + " / " + "<#f87171>" + kd[1],
-                    GuiTheme.MUTED + "Time: <white>" + (pt / 3600) + "h " + ((pt % 3600) / 60) + "m " + GuiTheme.DARK + "| <#38bdf8>" + p.getPing() + "ms",
-                    GuiTheme.DARK + "━━━━━━━━━━━━━━━━ ",
-                    GuiTheme.PRIMARY + ip
-            );
-
-            String[] prev = lastLines.computeIfAbsent(id, k -> new String[ENTRIES.length]);
-            for (int i = 0; i < Math.min(lines.size(), ENTRIES.length); i++) {
-                String line = lines.get(i);
-                if (!line.equals(prev[i])) {
-                    Team t = sb.getTeam("l" + i);
-                    if (t != null) t.prefix(GuiTheme.mm(line));
-                    prev[i] = line;
-                }
-            }
-            if (refreshTags && (tabIntegration == null || !tabIntegration.yieldNametagsToTab())) updateRelationNametags(p, sb, teamName);
+  private void tick() {
+    if (!active || !enabled) {
+      return;
+    }
+    long now = System.currentTimeMillis();
+    if (now - lastTickMillis < intervalMillis) {
+      return;
+    }
+    lastTickMillis = now;
+    for (Player player : Bukkit.getOnlinePlayers()) {
+      PlayerData data = plugin.playerService().get(player.getUniqueId()).orElse(null);
+      if (data == null) {
+        continue;
+      }
+      if (!data.settings().scoreboard()) {
+        if (player.getScoreboard() != Bukkit.getScoreboardManager().getMainScoreboard()) {
+          player.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
+          plugin.applyNametagsTo(Bukkit.getScoreboardManager().getMainScoreboard());
+          lastLines.remove(player.getUniqueId());
+          lastInputs.remove(player.getUniqueId());
+          lastTitle.remove(player.getUniqueId());
         }
+        continue;
+      }
+      apply(player);
     }
+  }
 
-
-    /** Per-viewer nametag coloring: Green [ALLY] for team/allies, Red [RIVAL] for enemies, Gold/Purple for 5+/10+/25+ kill streaks! */
-    private void updateRelationNametags(Player viewer, Scoreboard sb, String viewerTeam) {
-        Team ally = getOrCreateTagTeam(sb, "rel_ally", GuiTheme.SUCCESS + "[ALLY] ", NamedTextColor.GREEN);
-        Team rival = getOrCreateTagTeam(sb, "rel_rival", GuiTheme.DANGER + "[RIVAL] ", NamedTextColor.RED);
-        Team streak5 = getOrCreateTagTeam(sb, "rel_s5", GuiTheme.GOLD + "[5x🔥] ", NamedTextColor.GOLD);
-        Team streak10 = getOrCreateTagTeam(sb, "rel_s10", GuiTheme.UNSTABLE + "[10x⚡] ", NamedTextColor.LIGHT_PURPLE);
-        Team streak25 = getOrCreateTagTeam(sb, "rel_s25", "<#ff3b3b><bold>[25x☠]</bold> ", NamedTextColor.DARK_RED);
-        Team neutral = getOrCreateTagTeam(sb, "rel_neutral", "", NamedTextColor.WHITE);
-
-        for (Player other : Bukkit.getOnlinePlayers()) {
-            String entry = other.getName();
-            String otherTeam = teams.getPlayerTeam(other.getUniqueId());
-            int streak = bounties != null ? bounties.getKillStreak(other.getUniqueId()) : 0;
-
-            Team targetTeam = neutral;
-            if (viewerTeam != null && otherTeam != null) {
-                TeamService.Relation rel = teams.getRelation(viewerTeam, otherTeam);
-                if (rel == TeamService.Relation.ALLY) targetTeam = ally;
-                else if (rel == TeamService.Relation.ENEMY) targetTeam = rival;
-            }
-            if (targetTeam == neutral) {
-                if (streak >= 25) targetTeam = streak25;
-                else if (streak >= 10) targetTeam = streak10;
-                else if (streak >= 5) targetTeam = streak5;
-            }
-            if (!targetTeam.hasEntry(entry)) targetTeam.addEntry(entry);
+  private void apply(Player player) {
+    if (!active || !enabled || !player.isOnline()) {
+      return;
+    }
+    PlayerData data = plugin.playerService().get(player.getUniqueId()).orElse(null);
+    if (data == null || !data.settings().scoreboard()) {
+      return;
+    }
+    Scoreboard scoreboard = player.getScoreboard();
+    Objective objective = scoreboard.getObjective(OBJECTIVE);
+    if (objective == null || scoreboard == Bukkit.getScoreboardManager().getMainScoreboard()) {
+      scoreboard = Bukkit.getScoreboardManager().getNewScoreboard();
+      objective = scoreboard.registerNewObjective(OBJECTIVE, Criteria.DUMMY, title());
+      objective.setDisplaySlot(DisplaySlot.SIDEBAR);
+      player.setScoreboard(scoreboard);
+      plugin.applyNametagsTo(scoreboard);
+      lastLines.remove(player.getUniqueId());
+      lastInputs.remove(player.getUniqueId());
+    }
+    Component title = title();
+    Component previousTitle = lastTitle.put(player.getUniqueId(), title);
+    if (!title.equals(previousTitle)) {
+      objective.displayName(title);
+    }
+    String teamPrefix = "";
+    String clanName = "None";
+    String clanTag = "";
+    String rankName = "None";
+    String dimensionName = "-";
+    String warState = "Peace";
+    ClanModule clanModule = clans();
+    if (clanModule != null) {
+      var clan = clanModule.getPlayerClan(player.getUniqueId());
+      if (clan.isPresent()) {
+        teamPrefix = clan.get().prefix().trim();
+        clanName = clan.get().displayName;
+        clanTag = clan.get().colouredTag();
+        rankName = clan.get().rankOf(player.getUniqueId()).name();
+        String dimension = clanModule.dimensionOf(clan.get());
+        if (dimension != null) {
+          dimensionName = plugin.messages().raw("clan.dimension-" + dimension);
         }
+        warState = clanModule.warSummary(clan.get());
+      }
     }
-
-    private Team getOrCreateTagTeam(Scoreboard sb, String id, String prefixMm, NamedTextColor color) {
-        Team t = sb.getTeam(id);
-        if (t == null) {
-            t = sb.registerNewTeam(id);
-            if (!prefixMm.isEmpty()) t.prefix(GuiTheme.mm(prefixMm));
-            t.color(color);
+    long playtimeMinutes = data.playtimeSeconds() / 60L;
+    String balance = plugin.config().formatMoney(data.balanceCents());
+    String roleDisplay = plugin.roles().displayRoles(player.getUniqueId());
+    double kdrValue =
+        data.deaths() <= 0L ? (double) data.kills() : ((double) data.kills() / data.deaths());
+    String kdr = String.format(java.util.Locale.ROOT, "%.2f", kdrValue);
+    int online = plugin.vanish().visibleOnlineCount(player);
+    List<Object> inputs =
+        List.of(
+            player.getName(),
+            roleDisplay,
+            balance,
+            data.shards(),
+            online,
+            player.getPing(),
+            teamPrefix,
+            clanName,
+            clanTag,
+            rankName,
+            dimensionName,
+            warState,
+            data.kills(),
+            data.deaths(),
+            kdr,
+            playtimeMinutes);
+    if (inputs.equals(lastInputs.get(player.getUniqueId()))
+        && lastLines.containsKey(player.getUniqueId())) {
+      return;
+    }
+    List<Component> rendered =
+        renderLines(
+            "player",
+            player.getName(),
+            "role",
+            roleDisplay,
+            "balance",
+            balance,
+            "shards",
+            data.shards(),
+            "online",
+            online,
+            "max_players",
+            Bukkit.getMaxPlayers(),
+            "ping",
+            player.getPing(),
+            "team",
+            teamPrefix,
+            "clan",
+            clanName,
+            "clan_tag",
+            Text.parse(clanTag),
+            "rank",
+            rankName,
+            "dimension",
+            dimensionName,
+            "war",
+            warState,
+            "world",
+            player.getWorld().getName(),
+            "kills",
+            data.kills(),
+            "deaths",
+            data.deaths(),
+            "kdr",
+            kdr,
+            "playtime",
+            playtimeMinutes);
+    if (rendered.size() > 15) {
+      rendered = rendered.subList(0, 15);
+    }
+    List<Component> previous = lastLines.get(player.getUniqueId());
+    if (previous != null && previous.size() == rendered.size() && previous.equals(rendered)) {
+      return;
+    }
+    if (previous != null) {
+      for (int index = rendered.size(); index < previous.size(); index++) {
+        try {
+          scoreboard.resetScores(lineKey(index));
+        } catch (IllegalStateException e) {
+          plugin
+              .getLogger()
+              .warning(
+                  "Failed to reset scoreboard score at line "
+                      + index
+                      + " (entry may not be registered): "
+                      + e.getMessage());
         }
-        return t;
+      }
     }
+    List<Component> copy = new ArrayList<>(rendered);
+    for (int index = 0; index < copy.size(); index++) {
+      Score score = objective.getScore(lineKey(index));
+      Component text = copy.get(index);
+      if (previous == null || index >= previous.size() || !text.equals(previous.get(index))) {
+        score.customName(text);
+      }
+      score.setScore(copy.size() - index);
+    }
+    lastLines.put(player.getUniqueId(), copy);
+    lastInputs.put(player.getUniqueId(), inputs);
+    if (plugin.config().debug()) {
+      plugin
+          .getLogger()
+          .info("Scoreboard refreshed for " + player.getName() + " (" + Text.plain(title) + ")");
+    }
+  }
 
-    private Scoreboard createBoard(Player p) {
-        Scoreboard sb = Bukkit.getScoreboardManager().getNewScoreboard();
-        String title = plugin.getConfig().getString("scoreboard.title", GuiTheme.PRIMARY + "<bold>FRACTURED SMP</bold>");
-        Objective obj = sb.registerNewObjective("fs_omega", Criteria.DUMMY, GuiTheme.mm(title));
-        obj.setDisplaySlot(DisplaySlot.SIDEBAR);
-        for (int i = 0; i < ENTRIES.length; i++) {
-            Team t = sb.registerNewTeam("l" + i);
-            t.addEntry(ENTRIES[i]);
-            obj.getScore(ENTRIES[i]).setScore(ENTRIES.length - i);
-        }
-        return sb;
-    }
+  private Component title() {
+    String raw = plugin.config().getString("scoreboard.title", DEFAULT_TITLE);
+    return MiniMessage.miniMessage().deserialize(raw == null ? DEFAULT_TITLE : raw);
+  }
 
-    @EventHandler
-    public void onJoin(PlayerJoinEvent e) {
-        UUID id = e.getPlayer().getUniqueId();
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> loadStats(id));
+  private List<Component> renderLines(Object... placeholders) {
+    List<String> lines = plugin.config().getStringList("scoreboard.lines");
+    List<Component> components = new ArrayList<>(lines.size());
+    for (String line : lines) {
+      components.add(MiniMessage.miniMessage().deserialize(apply(line, placeholders)));
     }
+    return components;
+  }
 
-    @EventHandler
-    public void onQuit(PlayerQuitEvent e) {
-        UUID id = e.getPlayer().getUniqueId();
-        boards.remove(id);
-        lastLines.remove(id);
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> saveStats(id));
+  private String apply(String template, Object... placeholders) {
+    String result = template;
+    for (int index = 0; index + 1 < placeholders.length; index += 2) {
+      String placeholder = String.valueOf(placeholders[index]);
+      Object value = placeholders[index + 1];
+      String replacement;
+      if (value instanceof Component component) {
+        replacement = MiniMessage.miniMessage().serialize(component);
+      } else {
+        replacement = MiniMessage.miniMessage().escapeTags(String.valueOf(value));
+      }
+      result = result.replace("{" + placeholder + "}", replacement);
     }
+    return result;
+  }
 
-    @EventHandler
-    public void onDeath(PlayerDeathEvent e) {
-        UUID victim = e.getEntity().getUniqueId();
-        stats.computeIfAbsent(victim, k -> new int[]{0, 0})[1]++;
-        Player killer = e.getEntity().getKiller();
-        if (killer != null) stats.computeIfAbsent(killer.getUniqueId(), k -> new int[]{0, 0})[0]++;
-    }
-
-    private void loadStats(UUID id) {
-        try (Connection c = db.getConnection();
-             PreparedStatement ps = c.prepareStatement("SELECT kills, deaths, playtime_seconds FROM player_stats WHERE uuid = ?")) {
-            ps.setString(1, id.toString());
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    stats.put(id, new int[]{rs.getInt(1), rs.getInt(2)});
-                    playtimeSec.put(id, rs.getLong(3));
-                    return;
-                }
-            }
-        } catch (SQLException ignored) {}
-        stats.putIfAbsent(id, new int[]{0, 0});
-        playtimeSec.putIfAbsent(id, 0L);
-    }
-
-    private void saveStats(UUID id) {
-        int[] kd = stats.getOrDefault(id, new int[]{0, 0});
-        long pt = playtimeSec.getOrDefault(id, 0L);
-        String sql = db.isMysql()
-                ? "INSERT INTO player_stats (uuid, kills, deaths, playtime_seconds) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE kills=VALUES(kills), deaths=VALUES(deaths), playtime_seconds=VALUES(playtime_seconds)"
-                : "INSERT INTO player_stats (uuid, kills, deaths, playtime_seconds) VALUES (?, ?, ?, ?) ON CONFLICT(uuid) DO UPDATE SET kills=excluded.kills, deaths=excluded.deaths, playtime_seconds=excluded.playtime_seconds";
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, id.toString());
-            ps.setInt(2, kd[0]);
-            ps.setInt(3, kd[1]);
-            ps.setLong(4, pt);
-            ps.executeUpdate();
-        } catch (SQLException ignored) {}
-    }
+  private String lineKey(int index) {
+    return "line_" + index;
+  }
 }

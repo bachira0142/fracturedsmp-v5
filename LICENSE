@@ -1,0 +1,51 @@
+FRACTURED SMP PROPRIETARY LICENSE
+
+Copyright (c) 2026 Vsad Laboratories. All rights reserved.
+
+This software, including its source code, compiled binaries, configuration files, documentation
+and any accompanying material (together, the "Software"), is proprietary and confidential.
+
+1. NO LICENSE GRANTED
+
+No license or right is granted to you except the limited right described in Section 2. You may
+not copy, reproduce, modify, translate, merge, publish, distribute, sublicense, sell, rent, lease,
+lend, host as a service, or otherwise make the Software available to any third party, in whole or
+in part, without the prior written permission of the copyright holder.
+
+2. LIMITED USE RIGHT
+
+You may install and run an unmodified compiled copy of the Software on Minecraft servers that you
+own or operate, solely for your own use. You may make a reasonable number of backup copies solely
+for disaster recovery, provided that every copy contains this license and is not distributed.
+
+3. PROHIBITED USES
+
+You may not:
+  a. reverse engineer, decompile, disassemble, or attempt to derive the source code of any
+     compiled portion of the Software, except to the extent such restriction is prohibited by
+     applicable law;
+  b. remove, alter or obscure any copyright, license or attribution notice;
+  c. use the Software, or any part of it, to create a competing product or service;
+  d. distribute the Software as part of a server pack, mod pack, hosting template, or paid
+     service without written permission.
+
+4. THIRD-PARTY COMPONENTS
+
+The Software includes or depends on third-party components, including the Paper API, the SQLite
+JDBC driver, Adventure and LuckPerms API. Those components are governed by their own licenses and
+are not relicensed by this document. The SQLite JDBC driver is distributed under its own license.
+
+5. NO WARRANTY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+6. TERMINATION
+
+Any breach of this license terminates the limited use right in Section 2 immediately. On
+termination you must stop using the Software and destroy all copies in your possession.
+
+For licensing requests, contact Vsad Laboratories.

@@ -1,6 +1,746 @@
-# FracturedSMP v5.0 MiniMessage Language File
-prefix: "<gradient:#3fe0d0:#7c5cff><bold>Fractured</bold></gradient> <#475569>»</#475569> "
-maintenance-kick: "<#ff3b3b><bold>FracturedSMP Maintenance</bold>\n<#94a3b8>The server is being updated. Check Discord for status."
-rate-limited: "<#f87171>Slow down! You are running commands too fast."
-no-permission: "<#f87171>You do not have permission to do that."
-in-combat: "<#f87171>You cannot teleport while in PvP combat (<white>{seconds}s</white> left)!"
+# All visible plugin text. MiniMessage formatting only; no legacy section signs.
+# Placeholders use {name}. User-supplied values are escaped before insertion.
+# The prefix is added by Messages.send and must not end with a space.
+
+prefix: "<gradient:#3fe0d0:#7c5cff><bold>Fractured</bold></gradient> <dark_gray>»</dark_gray>"
+
+general:
+  data-loading: "<gray>Your data is still loading. Try again in a moment.</gray>"
+  data-error: "<red>Your data could not be loaded. Please reconnect or contact staff.</red>"
+  error: "<red>Something went wrong. Staff have been notified.</red>"
+  unknown-player: "<red>No player named <white>{player}</white> was found.</red>"
+  not-found: "<red>No <white>{name}</white> was found.</red>"
+  offline-player: "<red><white>{player}</white> is not online.</red>"
+  self-target: "<red>You cannot target yourself.</red>"
+  invalid-amount: "<red><white>{amount}</white> is not a valid amount.</red>"
+  not-enough-money: "<red>You need <white>{amount}</white> but only have <white>{balance}</white>.</red>"
+  inventory-full: "<red>Your inventory is full.</red>"
+  inventory-empty: "<red>You are not holding anything.</red>"
+  cancelled: "<gray>Cancelled.</gray>"
+  done: "<green>Done.</green>"
+  no-permission: "<red>You do not have permission to do that.</red>"
+
+command:
+  usage: "<red>Usage: <white>{usage}</white></red>"
+  player-only: "<red>That command can only be run by a player.</red>"
+  no-permission: "<red>You do not have permission to do that.</red>"
+  module-disabled: "<red>The <white>{module}</white> module is disabled on this server.</red>"
+  rate-limited: "<red>Slow down! Try again in a moment.</red>"
+  unavailable: "<red>That command is not available.</red>"
+  error: "<red>That command failed. Check the console for details.</red>"
+  help:
+    header: "<dark_gray>» <gradient:#3fe0d0:#7c5cff><bold>{command}</bold></gradient> <dark_gray>·</dark_gray> <gray>{usage}</gray>"
+    entry: "<dark_gray>-</dark_gray> <white>{usage}</white> <dark_gray>·</dark_gray> <gray>{description}</gray>"
+  role:
+    add: "Grant a role to a player"
+    remove: "Remove a role from a player"
+    list: "List roles for a player or everyone"
+
+reload:
+  starting: "<gray>Reloading configuration and modules…</gray>"
+  complete: "<green>Reload complete.</green>"
+  failed: "<red>Reload failed. Check the console.</red>"
+
+module:
+  list-header: "<gray>Modules <dark_gray>·</dark_gray> <white>{count}</white> total:</gray>"
+  list-empty: "<gray>No modules loaded.</gray>"
+  list-entry: "<dark_gray>-</dark_gray> <white>{id}</white> <gray>({name})</gray> <gray>·</gray> {state}{error}"
+
+role:
+  added: "<green>Gave <white>{role}</white> to <white>{player}</white>.</green>"
+  already-has: "<gray><white>{player}</white> already has <white>{role}</white>.</gray>"
+  removed: "<green>Removed <white>{role}</white> from <white>{player}</white>.</green>"
+  does-not-have: "<gray><white>{player}</white> does not have <white>{role}</white>.</gray>"
+  invalid: "<red><white>{role}</white> is not a role. Valid roles: <white>{roles}</white>.</red>"
+  notify-added: "<green>You were granted the <white>{role}</white> role.</green>"
+  notify-removed: "<red>Your <white>{role}</white> role was removed.</red>"
+  leader-exists: "<red>Only one leader is allowed. <white>{leader}</white> is already the leader.</red>"
+  list-header: "<gray>Roles for <white>{player}</white>: <white>{roles}</white></gray>"
+  list-all-header: "<gray>Role assignments for <white>{players}</white> player(s):</gray>"
+  list-all-entry: "<dark_gray>-</dark_gray> <white>{player}</white>: <gray>{roles}</gray>"
+  list-all-empty: "<gray>No role assignments exist yet.</gray>"
+
+audit:
+  header: "<dark_gray>» <white>Audit log</white> <dark_gray>·</dark_gray> <gray>page {page}, filter {filter}</gray>"
+  entry: "<dark_gray>{time}</dark_gray> <white>{actor}</white> <gray>{action}</gray> <dark_gray>→</dark_gray> <white>{target}</white> <dark_gray>·</dark_gray> <gray>{details}</gray>"
+  empty: "<gray>No audit entries found.</gray>"
+
+mailbox:
+  corrupt-item:
+    name: "<red>Corrupted entry</red>"
+    lore:
+      - "<gray>This mailbox entry cannot be delivered.</gray>"
+  pending: "<yellow>You have <white>{count}</white> item(s) waiting in <white>/mailbox</white>.</yellow>"
+  claimed: "<green>Item collected.</green>"
+  inventory-full: "<red>Your inventory is full; the item is still in your mailbox.</red>"
+  corrupt: "<red>This mailbox entry is corrupted and cannot be delivered.</red>"
+
+input:
+  timeout: "<red>Input timed out.</red>"
+  cancelled: "<gray>Input cancelled.</gray>"
+  empty: "<red>That input was empty.</red>"
+  cancel-hint: "<dark_gray>Type <white>cancel</white> to abort.</dark_gray>"
+
+gui:
+  common:
+    loading:
+      name: "<gray>Loading…</gray>"
+    empty:
+      name: "<gray>Nothing here yet</gray>"
+      lore:
+        - "<dark_gray>Check back later.</dark_gray>"
+    error:
+      name: "<red>Could not load</red>"
+      lore:
+        - "<dark_gray>Try again in a moment.</dark_gray>"
+  nav:
+    previous:
+      name: "<white>Previous page</white>"
+      lore:
+        - "<gray>Go to page {page}</gray>"
+    next:
+      name: "<white>Next page</white>"
+      lore:
+        - "<gray>Go to page {page}</gray>"
+    page:
+      name: "<white>Page {page}</white>"
+      lore:
+        - "<gray>of {pages}</gray>"
+    back:
+      name: "<white>Back</white>"
+      lore:
+        - "<gray>Return to the previous menu</gray>"
+    close:
+      name: "<red>Close</red>"
+      lore:
+        - "<gray>Close this menu</gray>"
+  confirm:
+    title: "<dark_gray>Confirm action"
+    confirm:
+      name: "<green><bold>CONFIRM</bold></green>"
+      lore:
+        - "<gray>Click to continue.</gray>"
+    cancel:
+      name: "<red><bold>CANCEL</bold></red>"
+      lore:
+        - "<gray>Click to go back.</gray>"
+  mailbox:
+    title: "<dark_gray>Mailbox"
+    entry-source: "<gray>From: <white>{source}</white></gray>"
+    entry-received: "<gray>Received: <white>{time}</white></gray>"
+    entry-click: "<green>Click to collect</green>"
+  staff:
+    title: "<dark_gray>Staff Menu"
+    vanish:
+      name: "<white>Vanish</white>"
+      lore:
+        - "<gray>State: <white>{state}</white></gray>"
+        - ""
+        - "<gray>Click to toggle</gray>"
+    freeze:
+      name: "<aqua>Freeze a player</aqua>"
+      lore:
+        - "<gray>Open the frozen-player list.</gray>"
+    gamemode:
+      name: "<green>Gamemode</green>"
+      lore:
+        - "<gray>Current: <white>{mode}</white></gray>"
+        - ""
+        - "<gray>Click to cycle</gray>"
+    status:
+      name: "<yellow>Server status</yellow>"
+      lore:
+        - "<gray>TPS, MSPT, memory and modules.</gray>"
+    maintenance:
+      name: "<gold>Maintenance mode</gold>"
+      lore:
+        - "<gray>State: <white>{state}</white></gray>"
+        - ""
+        - "<gray>Click to change</gray>"
+    lagreport:
+      name: "<red>Lag report</red>"
+      lore:
+        - "<gray>Write a diagnostic report to disk.</gray>"
+    broadcast:
+      name: "<light_purple>Broadcast</light_purple>"
+      lore:
+        - "<gray>Send a server-wide message.</gray>"
+    broadcast-hint: "<gray>Use <white>/broadcast [-s] <message></white>.</gray>"
+    tps:
+      name: "<white>TPS</white>"
+      lore:
+        - "<gray>Current: <white>{tps}</white></gray>"
+    mspt:
+      name: "<white>MSPT</white>"
+      lore:
+        - "<gray>Average: <white>{mspt}ms</white></gray>"
+    players:
+      name: "<white>Players</white>"
+      lore:
+        - "<gray>Online: <white>{online}/{max}</white></gray>"
+  tps:
+    name: "<white>TPS</white>"
+    lore:
+      - "<gray>Current: <white>{tps}</white></gray>"
+  mspt:
+    name: "<white>MSPT</white>"
+    lore:
+      - "<gray>Average: <white>{mspt}ms</white></gray>"
+  players:
+    name: "<white>Players</white>"
+    lore:
+      - "<gray>Online: <white>{online}/{max}</white></gray>"
+  freeze:
+    title: "<dark_gray>Freeze a player"
+    entry-name: "<white>{player}</white>"
+    entry-lore:
+      - "<gray>State: <white>{state}</white></gray>"
+      - ""
+      - "<gray>Click to toggle freeze</gray>"
+  status:
+    title: "<dark_gray>Server Status"
+    tps:
+      name: "<white>TPS</white>"
+      lore:
+        - "<gray>Current: <white>{tps}</white></gray>"
+    mspt:
+      name: "<white>MSPT</white>"
+      lore:
+        - "<gray>Average: <white>{mspt}</white></gray>"
+    memory:
+      name: "<white>Memory</white>"
+      lore:
+        - "<gray>Used: <white>{used} MB</white></gray>"
+        - "<gray>Max: <white>{max} MB</white></gray>"
+    players:
+      name: "<white>Players</white>"
+      lore:
+        - "<gray>Online: <white>{online}/{max}</white></gray>"
+    chunks:
+      name: "<white>Loaded chunks</white>"
+      lore:
+        - "<gray>Count: <white>{chunks}</white></gray>"
+    storage:
+      name: "<white>Storage</white>"
+      lore:
+        - "<gray>Backend: <white>{type}</white></gray>"
+        - "<gray>Healthy: <white>{healthy}</white></gray>"
+    modules:
+      name: "<white>Modules</white>"
+      lore:
+        - "<gray>Enabled: <white>{enabled}/{total}</white></gray>"
+
+notification:
+  role-changed: "<gray>Your roles were updated.</gray>"
+
+security:
+  alert:
+    high-value: "<red><bold>High-value transaction</bold></red> <dark_gray>·</dark_gray> <white>{player}</white> <gray>{type} of</gray> <white>{amount}</white>"
+    spike: "<red><bold>Balance spike</bold></red> <dark_gray>·</dark_gray> <white>{player}</white> <gray>received {count} large credits in {window}s</gray>"
+    item: "<red><bold>Suspicious item</bold></red> <dark_gray>·</dark_gray> <white>{player}</white> <gray>{item} x{amount} ({reason})</gray>"
+
+freeze:
+  command-blocked: "<red>You are frozen and cannot use that command.</red>"
+  frozen: "<red><bold>You have been frozen.</bold></red>\n<gray>Reason: <white>{reason}</white></gray>"
+  unfrozen: "<green>You have been unfrozen.</green>"
+  still-frozen: "<red>You are still frozen.</red> <gray>Reason: <white>{reason}</white></gray>"
+  staff-frozen: "<yellow>{staff}</yellow> <gray>froze</gray> <white>{player}</white>"
+  staff-unfrozen: "<yellow>{staff}</yellow> <gray>unfroze</gray> <white>{player}</white>"
+  staff-rejoined: "<gray>Frozen player <white>{player}</white> rejoined.</gray>"
+
+vanish:
+  enabled: "<green>You are now vanished.</green>"
+  disabled: "<green>You are now visible.</green>"
+  still-vanished: "<gray>You are still vanished.</gray>"
+  already-visible: "<gray>You are already visible.</gray>"
+  staff-enabled: "<gray>{staff} vanished.</gray>"
+  staff-disabled: "<gray>{staff} is now visible.</gray>"
+
+teleport:
+  invalid-world: "<red>That destination's world is not loaded.</red>"
+  outside-border: "<red>That destination is outside the world border.</red>"
+  unsafe: "<red>That destination is not safe.</red>"
+  failed: "<red>Teleport failed.</red>"
+  countdown-title: "<white>{seconds}</white>"
+  countdown-subtitle: "<gray>Stand still…</gray>"
+  countdown-actionbar: "<gray>Teleporting in <white>{seconds}s</white> · do not move</gray>"
+  cancelled-move: "<red>Teleport cancelled because you moved.</red>"
+  cancelled-damage: "<red>Teleport cancelled because you took damage.</red>"
+  cancelled-quit: "<gray>Teleport cancelled.</gray>"
+  cancelled-superseded: "<gray>A new teleport replaced the previous one.</gray>"
+  cancelled-unsafe: "<red>Teleport cancelled: unsafe destination.</red>"
+  cancelled-failed: "<red>Teleport cancelled.</red>"
+  cancelled-shutdown: "<gray>Teleport cancelled: server restart.</gray>"
+
+economy:
+  balance: "<gray>Balance: <white>{balance}</white></gray>"
+  balance-others: "<gray>{player}'s balance: <white>{balance}</white></gray>"
+  paid: "<green>Paid <white>{amount}</white> to <white>{player}</white>.</green>"
+  received: "<green>You received <white>{amount}</white> from <white>{player}</white>.</green>"
+  fee: "<gray>Fee: <white>{fee}</white></gray>"
+  self-pay: "<red>You cannot pay yourself.</red>"
+  baltop-header: "<dark_gray>» <white>Richest players</white> <dark_gray>·</dark_gray> <gray>page {page}</gray>"
+  baltop-entry: "<gray>#{rank}</gray> <white>{player}</white> <dark_gray>·</dark_gray> <green>{balance}</green>"
+  baltop-empty: "<gray>No balances recorded yet.</gray>"
+  eco-give: "<green>Gave <white>{amount}</white> to <white>{player}</white>.</green>"
+  eco-take: "<green>Took <white>{amount}</white> from <white>{player}</white>.</green>"
+  eco-set: "<green>Set <white>{player}</white>'s balance to <white>{amount}</white>.</green>"
+  eco-insufficient: "<red><white>{player}</white> only has <white>{balance}</white>.</red>"
+  pay-limits: "<red>Payments must be between <white>{min}</white> and <white>{max}</white>.</red>"
+
+homes:
+  set: "<green>Home <white>{name}</white> set.</green>"
+  deleted: "<green>Home <white>{name}</white> deleted.</green>"
+  not-found: "<red>You do not have a home named <white>{name}</white>.</red>"
+  invalid-name: "<red>Home names may only contain letters, numbers, underscores and dashes (max {max}).</red>"
+  none: "<gray>You have no homes. Use <white>/sethome</white>.</gray>"
+  limit: "<red>You have reached your home limit of <white>{limit}</white>.</red>"
+  teleporting: "<gray>Teleporting to <white>{name}</white>…</gray>"
+  menu-title: "<dark_gray>Your Homes"
+  create-name: "<green>Create Home</green>"
+  create-lore:
+    - "<gray>Set a new home at your current location.</gray>"
+    - ""
+    - "<green>Click to create</green>"
+  create-prompt: "<gray>Enter a name for your new home (or 'cancel').</gray>"
+  entry-name: "<white>{name}</white>"
+  entry-lore:
+    - "<gray>World: <white>{world}</white></gray>"
+    - "<gray>Location: <white>{x}, {y}, {z}</white></gray>"
+    - ""
+    - "<green>Click to teleport</green>"
+    - "<red>Shift-right-click to delete</red>"
+
+warps:
+  created: "<green>Warp <white>{name}</white> created with cost <white>{cost}</white>.</green>"
+  deleted: "<green>Warp <white>{name}</white> deleted.</green>"
+  exists: "<red>A warp named <white>{name}</white> already exists.</red>"
+  not-found: "<red>No warp named <white>{name}</white>.</red>"
+  none: "<gray>No warps are set yet.</gray>"
+  invalid-name: "<red>Warp names may only contain letters, numbers, underscores and dashes.</red>"
+  teleporting: "<gray>Warping to <white>{name}</white>…</gray>"
+  refunded: "<gray>Warp cancelled; refunded <white>{amount}</white>.</gray>"
+  menu-title: "<dark_gray>Warps"
+  cost: "<gray>Cost: <white>{cost}</white></gray>"
+  cooldown: "<red>Wait <white>{time}</white> before using that warp again.</red>"
+  entry-name: "<white>{name}</white>"
+  entry-lore:
+    - "<gray>Cost: <white>{cost}</white></gray>"
+    - "<gray>Cooldown: <white>{cooldown}s</white></gray>"
+    - "<gray>Set by: <white>{creator}</white></gray>"
+    - ""
+    - "<green>Click to teleport</green>"
+
+kits:
+  claimed: "<green>Claimed kit <white>{kit}</white>.</green>"
+  cooldown: "<red>Kit <white>{kit}</white> is on cooldown for <white>{time}</white>.</red>"
+  one-time: "<red>You have already claimed <white>{kit}</white>.</red>"
+  not-found: "<red>No kit named <white>{kit}</white>.</red>"
+  no-permission: "<red>You do not have access to that kit.</red>"
+  entry-lore:
+    - "<gray>Cost: <white>{cost}</white></gray>"
+    - "<gray>Cooldown: <white>{cooldown}</white></gray>"
+    - ""
+    - "{status}"
+  status-ready: "<green>Click to claim</green>"
+  status-cooldown: "<red>Available in {time}</red>"
+  status-one-time: "<red>Already claimed</red>"
+  status-locked: "<red>Locked (Role required)</red>"
+  menu-title: "<dark_gray>Kits"
+
+shards:
+  balance: "<gray>Shards: <aqua>{shards}</aqua></gray>"
+  paid: "<green>Sent <aqua>{amount}</aqua> shards to <white>{player}</white>.</green>"
+  received: "<green>You received <aqua>{amount}</aqua> shards from <white>{player}</white>.</green>"
+  not-enough: "<red>You only have <aqua>{balance}</aqua> shards.</red>"
+  admin-give: "<green>Gave <aqua>{amount}</aqua> shards to <white>{player}</white>.</green>"
+  admin-take: "<green>Took <aqua>{amount}</aqua> shards from <white>{player}</white>.</green>"
+  admin-set: "<green>Set <white>{player}</white>'s shards to <aqua>{amount}</aqua>.</green>"
+
+settings:
+  title: "<dark_gray>Settings"
+  toggle-on: "<green>Enabled</green>"
+  toggle-off: "<red>Disabled</red>"
+  updated: "<green>{setting} is now {state}.</green>"
+  scoreboard: "Scoreboard"
+  sounds: "Sounds"
+  private-messages: "Private messages"
+  teleport-requests: "Teleport requests"
+  auction-notifications: "Auction notifications"
+  show-other-chat: "Show other chat"
+  entry-lore:
+    - "<gray>Currently: {state}</gray>"
+    - ""
+    - "<gray>Click to toggle</gray>"
+  closed-messages: "<gray>Private messages are disabled in your settings.</gray>"
+  closed-tpa: "<gray>Teleport requests are disabled in your settings.</gray>"
+
+msg:
+  sent: "<gray>To <white>{target}</white>: <white>{message}</white></gray>"
+  received: "<gray>From <white>{sender}</white>: <white>{message}</white></gray>"
+  reply-none: "<red>You have nobody to reply to.</red>"
+  no-recipient: "<red>That player is not online.</red>"
+
+tpa:
+  sent: "<green>Teleport request sent to <white>{player}</white>.</green>"
+  sent-here: "<green>Teleport here request sent to <white>{player}</white>.</green>"
+  received: "<yellow>{player}</yellow> <gray>wants to teleport to you.</gray> <green><click:run_command:'/tpaccept {player}'>[Accept]</click></green> <red><click:run_command:'/tpdeny {player}'>[Deny]</click></red>"
+  received-here: "<yellow>{player}</yellow> <gray>wants you to teleport to them.</gray> <green><click:run_command:'/tpaccept {player}'>[Accept]</click></green> <red><click:run_command:'/tpdeny {player}'>[Deny]</click></red>"
+  accepted: "<green>Request accepted.</green>"
+  accepted-target: "<green>{player} accepted your teleport request.</green>"
+  denied: "<red>Request denied.</red>"
+  denied-target: "<red>{player} denied your teleport request.</red>"
+  none: "<red>No pending request from that player.</red>"
+  expired: "<gray>Teleport request expired.</gray>"
+  self: "<red>You cannot request to teleport to yourself.</red>"
+
+auction:
+  title: "<dark_gray>Auction House"
+  listed: "<green>Listed <white>{item}</white> for <white>{price}</white>. Fee: <white>{fee}</white>.</green>"
+  listing-fee: "<gray>Listing fee: <white>{fee}</white></gray>"
+  bought: "<green>Bought <white>{item}</white> for <white>{price}</white>.</green>"
+  sold: "<green>Your <white>{item}</white> sold for <white>{price}</white>; proceeds are in your mailbox.</green>"
+  own-listing: "<red>You cannot buy your own listing.</red>"
+  not-found: "<red>That listing is no longer available.</red>"
+  not-enough: "<red>You need <white>{price}</white> to buy that.</red>"
+  limit: "<red>You already have the maximum of <white>{limit}</white> active listings.</red>"
+  expired: "<gray>Your listing of <white>{item}</white> expired; the item is in your mailbox.</gray>"
+  cancelled: "<gray>Your listing of <white>{item}</white> was cancelled; the item is in your mailbox.</gray>"
+  invalid-price: "<red>Price must be between <white>{min}</white> and <white>{max}</white>.</red>"
+  entry-lore:
+    - "<gray>Seller: <white>{seller}</white></gray>"
+    - "<gray>Price: <green>{price}</green></gray>"
+    - "<gray>Expires: <white>{expires}</white></gray>"
+    - ""
+    - "<green>Click to buy</green>"
+  empty:
+    name: "<gray>No listings found</gray>"
+    lore:
+      - "<dark_gray>Try a different search.</dark_gray>"
+  search-prompt: "<gray>Type a search term in chat, or <white>cancel</white>.</gray>"
+  search-name: "<aqua>Search Auction</aqua>"
+  search-lore:
+    - "<gray>Search by item keyword.</gray>"
+    - ""
+    - "<green>Click to search</green>"
+  mine-name: "<gold>My Listings</gold>"
+  mine-lore:
+    - "<gray>View your own listings.</gray>"
+    - ""
+    - "<green>Click to view</green>"
+
+orders:
+  title: "<dark_gray>Buy Orders"
+  unavailable:
+    name: "<red>Order unavailable</red>"
+    lore:
+      - "<gray>That order is no longer available.</gray>"
+  created: "<green>Buy order created: <white>{amount}x {item}</white> at <white>{price}</white> each.</green>"
+  cancelled: "<green>Order cancelled. Escrow refunded: <white>{refund}</white>.</green>"
+  filled: "<green>Filled <white>{amount}x {item}</white> for <white>{price}</white>.</green>"
+  owner-filled: "<green>Your order for <white>{item}</white> received <white>{amount}</white> item(s).</green>"
+  cannot-afford: "<red>You need <white>{price}</white> to escrow that order.</red>"
+  not-found: "<red>That order is no longer available.</red>"
+  own-order: "<red>You cannot fill your own order.</red>"
+  limit: "<red>You already have the maximum of <white>{limit}</white> active orders.</red>"
+  no-items: "<red>You do not have enough of that item.</red>"
+  invalid-amount: "<red>You can order between 1 and <white>{amount}</white> items.</red>"
+  expired: "<gray>Your order for <white>{item}</white> expired; <white>{refund}</white> escrow was returned.</gray>"
+  entry-lore:
+    - "<gray>Buyer: <white>{owner}</white></gray>"
+    - "<gray>Price each: <green>{price}</green></gray>"
+    - "<gray>Remaining: <white>{remaining}</white></gray>"
+    - "<gray>Expires: <white>{expires}</white></gray>"
+    - ""
+    - "<green>Click to sell your items</green>"
+  empty:
+    name: "<gray>No buy orders</gray>"
+    lore:
+      - "<dark_gray>Create one with /orders create <price> [amount].</dark_gray>"
+  search-prompt: "<gray>Type a search term in chat, or <white>cancel</white>.</gray>"
+  search-name: "<aqua>Search Orders</aqua>"
+  search-lore:
+    - "<gray>Search by item keyword.</gray>"
+    - ""
+    - "<green>Click to search</green>"
+  mine-name: "<gold>My Orders</gold>"
+  mine-lore:
+    - "<gray>View your own buy orders.</gray>"
+    - ""
+    - "<green>Click to view</green>"
+
+staff:
+  frozen: "<green>Froze <white>{player}</white>.</green>"
+  unfrozen: "<green>Unfroze <white>{player}</white>.</green>"
+  already-frozen: "<gray><white>{player}</white> is already frozen.</gray>"
+  not-frozen: "<gray><white>{player}</white> is not frozen.</gray>"
+  gamemode: "<green>Set <white>{player}</white>'s gamemode to <white>{mode}</white>.</green>"
+  gamemode-self: "<green>Your gamemode is now <white>{mode}</white>.</green>"
+  broadcast: "<gradient:#3fe0d0:#7c5cff><bold>Broadcast</bold></gradient> <dark_gray>»</dark_gray> <white>{message}</white>"
+  broadcast-title: "<gradient:#3fe0d0:#7c5cff><bold>Broadcast</bold></gradient>"
+  broadcast-staff: "<dark_gray>[Staff]</dark_gray> <white>{player}</white>: <gray>{message}</gray>"
+  maintenance-on: "<green>Maintenance mode enabled.</green>"
+  maintenance-off: "<green>Maintenance mode disabled.</green>"
+  maintenance-status: "<gray>Maintenance is <white>{state}</white>.</gray>"
+  maintenance-kick: "<red><bold>Maintenance</bold></red>\n<gray>The server is being updated. Please try again soon.</gray>"
+  lagreport: "<green>Lag report written to <white>{file}</white>.</green>"
+  tp-self: "<green>Teleported to <white>{player}</white>.</green>"
+  tp: "<green>Teleported <white>{player}</white> to <white>{target}</white>.</green>"
+  tphere: "<green>Teleported <white>{player}</white> to you.</green>"
+  fly-on: "<green>Flight enabled.</green>"
+  fly-off: "<gray>Flight disabled.</gray>"
+  fly-on-other: "<green>Enabled flight for <white>{player}</white>.</green>"
+  fly-off-other: "<gray>Disabled flight for <white>{player}</white>.</gray>"
+  healed: "<green>Healed <white>{player}</white>.</green>"
+  fed: "<green>Fed <white>{player}</white>.</green>"
+
+server:
+  tps: "<gray>TPS: <white>{tps}</white> <dark_gray>·</dark_gray> <gray>1m: <white>{tps1}</white></gray> <dark_gray>·</dark_gray> <gray>5m: <white>{tps5}</white></gray> <dark_gray>·</dark_gray> <gray>15m: <white>{tps15}</white></gray>"
+  mspt: "<gray>Average MSPT: <white>{mspt}</white></gray>"
+  status-title: "<dark_gray>Server Status"
+  status-entry: "<white>{label}</white>"
+
+
+clan:
+  no-subcommand: "<red>Usage: /clan <create|list|join|leave|delete|transfer|recruit|rank|colour|stats|size|home|sethome|delhome|announce></red>"
+  list-empty: "<gray>No clans exist yet. Create one with <white>/clan create <name></white>.</gray>"
+  list-header: "<gray>Clans <dark_gray>·</dark_gray> <white>{count}</white> total:</gray>"
+  list-entry: "<dark_gray>-</dark_gray> <white>{clan}</white> <gray>({members} members, leader {leader})</gray>"
+  invited: "<yellow>{player}</yellow> <gray>invited you to clan</gray> <white>{clan}</white><gray>.</gray> <green><click:run_command:'/clan join {clan}'>[Join]</click></green>"
+  invalid-name: "<red>Clan names must be between 3 and 24 characters.</red>"
+  name-taken: "<red>A clan named <white>{clan}</white> already exists.</red>"
+  created: "<green>Clan <white>{clan}</white> created.</green>"
+  not-member: "<red>You are not a member of that clan.</red>"
+  not-found: "<red>Clan <white>{clan}</white> not found.</red>"
+  already-in-clan: "<red>You are already in a clan.</red>"
+  no-invite: "<red>You have no pending clan invitation.</red>"
+  already-member: "<red><white>{player}</white> is already in your clan.</red>"
+  not-member-of-clan: "<red><white>{player}</white> is not in your clan.</red>"
+  deleted: "<green>Clan <white>{clan}</white> deleted.</green>"
+  transferred: "<yellow>Leadership of <white>{clan}</white> transferred to <white>{player}</white>.</yellow>"
+  leader-transferred: "<yellow>You are now the leader of <white>{clan}</white>.</yellow>"
+  joined: "<green>You joined clan <white>{clan}</white>.</green>"
+  member-joined: "<green><white>{player}</white> joined your clan <white>{clan}</white>.</green>"
+  left: "<green>You left clan <white>{clan}</white>.</green>"
+  not-leader: "<red>Only the clan leader can do that.</red>"
+  stats: "<gray>Clan stats:</gray>\n<white>{stats}</white>"
+  size: "<gray>Clan size: <white>{size}</white></gray>"
+  home-set: "<green>Clan home <white>{home}</white> set for <white>{clan}</white>.</green>"
+  home-not-found: "<red>Clan home <white>{home}</white> not found.</red>"
+  home-teleport: "<green>Teleporting to clan home <white>{home}</white>…</green>"
+  delhome: "<green>Clan home <white>{home}</white> deleted.</green>"
+  announced: "<green>Clan <white>{clan}</white> announcement: <white>{message}</white></green>"
+  announce-title: "<gradient:#3fe0d0:#7c5cff><bold>{clan}</bold></gradient> <gray>announcement</gray>"
+  announce-subtitle: "<white>{message}</white>"
+  recruited: "<green><white>{player}</white> recruited to <white>{clan}</white>.</green>"
+  rank-set: "<green><white>{player}</white>'s rank set to <white>{rank}</white> in <white>{clan}</white>.</green>"
+  invalid-rank: "<red><white>{rank}</white> is not a valid rank. Valid: leader, commander, soldier, civilian.</red>"
+  colour-set: "<green>Clan colour set to <white>{color}</white>.</green>"
+  invalid-colour: "<red><white>{color}</white> is not a valid colour. Valid: {available}</red>"
+  error: "<red>That clan action failed. Check the console for details.</red>"
+  war-disabled: "<red>Clan wars are disabled on this server.</red>"
+  war-self: "<red>You cannot declare war on your own clan.</red>"
+  war-already: "<red>Your clan is already in a war.</red>"
+  war-target-busy: "<red>That clan is already in a war.</red>"
+  war-pending: "<red>Your clan already sent a war declaration. Wait for an answer or try again later.</red>"
+  war-declared: "<yellow>Your clan declared war on <white>{clan}</white>. They have <white>{minutes}</white> minute(s) to accept in <white>/clanwars</white>.</yellow>"
+  war-declared-target: "<red><white>{clan}</white> declared war on your clan!</red> <yellow><click:run_command:'/clanwars'>[Open /clanwars]</click></yellow>"
+  war-no-request: "<red>No pending war declaration from <white>{clan}</white>.</red>"
+  war-started: "<red><bold>CLAN WAR</bold></red> <white>{clanA}</white> <gray>vs</gray> <white>{clanB}</white>"
+  war-kill: "<gray>[Clan War]</gray> <white>{killer}</white> <gray>({killerClan})</gray> killed <white>{victim}</white> <gray>({victimClan})</gray>. Score: <white>{scoreA}</white> - <white>{scoreB}</white>"
+  war-won: "<green><bold>VICTORY</bold></green> <white>{clan}</white> defeated <white>{opponent}</white> <white>{score}</white>."
+  war-lost: "<red><bold>DEFEAT</bold></red> <white>{clan}</white> lost to <white>{opponent}</white> <white>{score}</white>."
+  war-draw: "<yellow>Clan war between <white>{clanA}</white> and <white>{clanB}</white> ended with no winner (<white>{score}</white>).</yellow>"
+  war-none: "<gray>Your clan is not in a war.</gray>"
+  war-status: "<gray>Clan war: <white>{own}</white> <white>{ownScore}</white> - <white>{enemyScore}</white> <white>{enemy}</white> <dark_gray>·</dark_gray> <gray>First to <white>{kills}</white> kills, time left <white>{time}</white>.</gray>"
+  war-surrendered: "<yellow>Clan <white>{clan}</white> surrendered the war to <white>{opponent}</white>.</yellow>"
+  wars-menu:
+    title: "<dark_gray>Clan Wars"
+    empty: "<gray>No clan wars right now.</gray>"
+    active-name: "<red><bold>{clanA}</bold></red> <gray>vs</gray> <red><bold>{clanB}</bold></red>"
+    active-lore:
+      - "<gray>Leader A: <white>{leaderA}</white></gray>"
+      - "<gray>Leader B: <white>{leaderB}</white></gray>"
+      - "<gray>Score: <white>{scoreA}</white> - <white>{scoreB}</white></gray>"
+      - "<gray>Time left: <white>{time}</white></gray>"
+    pending-name: "<yellow><bold>{clanA}</bold></yellow> <gray>declared war on</gray> <yellow><bold>{clanB}</bold></yellow>"
+    pending-lore:
+      - "<gray>Attacker leader: <white>{leaderA}</white></gray>"
+      - "<gray>Defender leader: <white>{leaderB}</white></gray>"
+      - "<gray>Expires in: <white>{time}</white></gray>"
+      - ""
+      - "<green>Click to accept the war</green>"
+    pending-hint: "<gray>Only the leader of <white>{clan}</white> can accept this war.</gray>"
+    pending-waiting: "<gray>Waiting for <white>{leader}</white> to accept in /clanwars.</gray>"
+    accepted: "<green>War accepted.</green>"
+  wars-command-usage: "<gray>Use <white>/clanwars</white> to view and accept clan wars.</gray>"
+  cannot-leave: "<red>You cannot leave your clan.</red>"
+  created-limit: "<red>All <white>{max}</white> clan slots are taken.</red>"
+  not-eligible: "<red>Only players with the Clan Leader role may create clans.</red>"
+  selected: "<green>You joined clan <white>{clan}</white> as a Civilian.</green>"
+  selection-title: "<dark_gray>Select a clan"
+  selection-name: "<white>{clan}</white>"
+  selection-lore:
+    - "<gray>Dimension: <white>{dimension}</white></gray>"
+    - "<gray>Leader: <white>{leader}</white></gray>"
+    - ""
+    - "<green>Click to choose this clan</green>"
+  selection-lore-header:
+    - "<gray>Choose the clan that fits your playstyle.</gray>"
+    - "<gray>Your choice decides your dimension and capital.</gray>"
+  dimension-overworld: "Overworld"
+  dimension-nether: "Nether"
+  dimension-end: "The End"
+  no-clan-selection: "<gray>No clans are ready for selection yet. Explore the lobby.</gray>"
+  setcapital: "<green>Capital of <white>{clan}</white> set to <white>{world} {x}, {y}, {z}</white>.</green>"
+  capital-teleport: "<green>Teleported to the <white>{clan}</white> capital.</green>"
+  capital-missing: "<yellow>Your clan has no capital set yet. Ask your leader to use /clan setcapital.</yellow>"
+  promoted: "<green><white>{player}</white> is now a <white>{rank}</white>.</green>"
+  promoted-notify: "<green>You are now a <white>{rank}</white> in <white>{clan}</white>.</green>"
+  promote-denied: "<red>You cannot grant that rank. Only the clan leader may grant Commander.</red>"
+  promote-rank: "<red>You may only promote Civilians to Soldier.</red>"
+  rank-must-be-civilian: "<red><white>{player}</white> must be a Civilian for that promotion.</red>"
+  chat-usage: "<red>Usage: /clan chat <civilians|soldiers|commanders> <message></red>"
+  chat-wrong-channel: "<red>You may only use the <white>{channel}</white> chat for your rank.</red>"
+  chat-format: "<gray>[Clan {channel}]</gray> <white>{player}</white> <dark_gray>»</dark_gray> <white>{message}</white>"
+  chat-sent: "<green>Sent to clan {channel} chat.</green>"
+  chat-disabled: "<red>Clan {channel} chat is disabled.</red>"
+  chat-view-usage: "<red>Usage: /clan chat view <civilians|soldiers|commanders></red>"
+  chat-view-set: "<green>Now viewing clan {channel} chat.</green>"
+  chat-view-cleared: "<gray>Stopped viewing clan chat.</gray>"
+  chat-view-only-leader: "<red>Only the clan leader may view rank chat.</red>"
+  chat-leader-copy: "<gray>[Viewing {channel}]</gray> <white>{player}</white> <dark_gray>»</dark_gray> <white>{message}</white>"
+  rtp-teleport: "<green>Teleported to a random location in <white>{dimension}</white>.</green>"
+  rtp-no-clan: "<red>You must be in a clan to use /rtp.</red>"
+  rtp-no-dimension: "<red>Your clan has no assigned dimension.</red>"
+  rtp-world-missing: "<red>The dimension world is not loaded.</red>"
+  rtp-failed: "<red>Could not find a safe random location. Try again.</red>"
+  rtp-disabled: "<red>/rtp is disabled on this server.</red>"
+  teleport-confirm-title: "<dark_gray>Clan selected"
+  teleport-confirm-name: "<white>Clan <gold>{clan}</gold> chosen"
+  teleport-confirm-lore:
+    - "<gray>Do you want to teleport to the clan capital now?"
+    - "<gray>Or stay in the lobby for now."
+  teleport-yes: "<green><bold>Teleport to capital</bold></green>"
+  teleport-yes-lore:
+    - "<gray>Teleport to your clan's capital."
+  teleport-no: "<yellow><bold>Stay in lobby</bold></yellow>"
+  teleport-no-lore:
+    - "<gray>Stay in the lobby. You can use /clan home or /rtp later."
+  stay-lobby: "<gray>You stay in the lobby.</gray>"
+  cross-dimension-blocked: "<red>Your clan army may not leave <white>{dimension}</white> while cross-dimension travel is disabled.</red>"
+  totem-given: "<green>Gave the clan leader totem to <white>{player}</white>.</green>"
+  totem-item-name: "<gradient:#ffd700:#ff8c00><bold>Leader Totem</bold></gradient>"
+  totem-item-lore:
+    - "<gray>Works only for a clan Leader.</gray>"
+    - "<gray>Activations left: <white>{uses}</white></gray>"
+  totem-not-leader: "<red>This totem only works for a clan Leader.</red>"
+  totem-depleted: "<red>The Leader Totem has no activations left.</red>"
+  totem-activation: "<yellow>Leader Totem activated. <white>{used}</white>/<white>{max}</white> used.</yellow>"
+  totem-vulnerable: "<red><bold>Your totem is spent.</bold></red> <gray>Your clan Commanders and Soldiers can now harm you.</gray>"
+  totem-disabled: "<red>The clan leader totem is disabled on this server.</red>"
+  totem-permission: "<red>Only server admins or the server Leader may use this command.</red>"
+  war-toggle: "<green>Clan wars are now <white>{state}</white>.</green>"
+  war-toggle-status: "<gray>Clan wars are <white>{state}</white>.</gray>"
+  war-disabled-default: "<red>Clan wars are disabled on this server.</red>"
+  combat-global-pvp-off: "<red>Global PvP is disabled.</red>"
+  combat-cannot-hit-civilian: "<red>Soldiers cannot attack Civilians.</red>"
+  combat-cannot-hit-leader: "<red>You cannot harm your clan Leader.</red>"
+  combat-war-required: "<red>You may only fight other clans during a clan war.</red>"
+  combat-same-clan: "<red>You cannot harm your own clan members.</red>"
+  combat-log-active: "<red><bold>Combat</bold></red> <gray>{seconds}s</gray>"
+
+
+
+auth:
+  register-prompt: "<yellow>Type <white>/register <password> <password></white> to secure your account.</yellow>"
+  login-prompt: "<yellow>Type <white>/login <password></white> to continue.</yellow>"
+  register-prompt-title: "<gradient:#3fe0d0:#7c5cff><bold>REGISTER</bold></gradient>"
+  register-prompt-subtitle: "<gray>Use /register <password> <password></gray>"
+  login-prompt-title: "<gradient:#3fe0d0:#7c5cff><bold>LOGIN</bold></gradient>"
+  login-prompt-subtitle: "<gray>Use /login <password></gray>"
+  register-success: "<green>Password set. You are logged in.</green>"
+  register-title: "<gradient:#3fe0d0:#7c5cff><bold>SECURED</bold></gradient>"
+  register-subtitle: "<gray>Your account is protected</gray>"
+  login-success: "<green>Welcome back.</green>"
+  login-title: "<gradient:#3fe0d0:#7c5cff><bold>WELCOME BACK</bold></gradient>"
+  login-subtitle: "<gray>Logged in</gray>"
+  welcome-back: "<green>Session restored from your last login.</green>"
+  welcome-back-title: "<gradient:#3fe0d0:#7c5cff><bold>WELCOME BACK</bold></gradient>"
+  welcome-back-subtitle: "<gray>Session restored</gray>"
+  registered-already: "<red>This account already has a password. Use /login.</red>"
+  not-registered: "<red>No password set yet. Register first.</red>"
+  password-mismatch: "<red>Passwords do not match.</red>"
+  password-length: "<red>Password must be between <white>{min}</white> and <white>{max}</white> characters.</red>"
+  wrong-password: "<red>Wrong password. <white>{remaining}</white> attempt(s) left.</red>"
+  lockout: "<dark_red>Too many failed attempts. Login locked briefly.</dark_red>"
+  locked: "<dark_red>Login locked. Try again in <white>{minutes}</white> minute(s).</dark_red>"
+  usage-register: "<red>Usage: /register <password> <password></red>"
+  usage-login: "<red>Usage: /login <password></red>"
+  session-expired: "<yellow>Your login session expired. Log in again.</yellow>"
+
+
+lobby:
+  set: "<green>Lobby spawn set to <white>{x}, {y}, {z}</white> in <white>{world}</white>.</green>"
+  set-not-in-lobby: "<red>You must stand in the lobby world to set the lobby spawn.</red>"
+  teleported: "<green>Teleported to the lobby.</green>"
+  connecting: "<green>Sending you to <white>{server}</white>...</green>"
+  unavailable: "<red>The lobby world is not loaded or not configured. Check lobby.world-path.</red>"
+  protected: "<red>You cannot do that in the lobby.</red>"
+  no-pvp: "<red>PvP is disabled in the lobby.</red>"
+  join: "<gray>Welcome to the lobby. Register or log in to continue.</gray>"
+
+
+combat:
+  pvp-toggle: "<green>Global PvP is now <white>{state}</white>.</green>"
+  pvp-status: "<gray>Global PvP is <white>{state}</white>.</gray>"
+  pvp-blocked: "<red>Global PvP is disabled on this server.</red>"
+
+
+border:
+  usage: "<red>Usage: /border <overworld|nether|end> <expand|decrease|reset> [blocks]</red>"
+  invalid-dimension: "<red>Unknown dimension <white>{dimension}</white>. Use overworld, nether or end.</red>"
+  world-missing: "<red>The <white>{dimension}</white> world is not loaded.</red>"
+  updated: "<green>{dimension} border is now <white>{size}</white> blocks ({action} {blocks}).</green>"
+  reset: "<green>{dimension} border reset to <white>{size}</white> blocks.</green>"
+  invalid-amount: "<red>Enter a block amount greater than zero.</red>"
+  too-large: "<red>That border size is too large (max <white>{max}</white>).</red>"
+
+
+chat:
+  muted: "<red>You are muted and cannot chat.</red>"
+  muted-until: "<red>You are muted for another <white>{minutes}</white> minute(s).</red>"
+  too-long: "<red>Your message is too long (max <white>{max}</white> characters).</red>"
+  spam: "<red>Slow down! Wait before sending another message.</red>"
+  repeat: "<red>Please do not repeat or send similar messages.</red>"
+  mute-confirm: "<green>Muted <white>{player}</white> for <white>{minutes}</white> minute(s).</green>"
+  unmute-confirm: "<green>Unmuted <white>{player}</white>.</green>"
+  not-muted: "<gray><white>{player}</white> is not muted.</gray>"
+  muted-notify: "<red>You have been muted by staff for <white>{minutes}</white> minute(s).</red>"
+  unmuted-notify: "<green>You have been unmuted.</green>"
+  cannot-mute: "<red>That player cannot be muted.</red>"
+  list: "<gray>Muted players: <white>{players}</white></gray>"
+  list-empty: "<gray>No players are muted.</gray>"
+
+
+performance:
+  redstone: "<yellow>Redstone clock protection engaged in <white>{world}</white> (burst of <white>{count}</white> updates).</yellow>"
+  redstone-log: "Redstone protection engaged in {world}: {count} events in one second, limiting for {cooldown}s"
+  block-rate: "<yellow>Block update limit reached for <white>{player}</white>.</yellow>"
+  block-rate-log: "Block update protection: {player} exceeded {limit} block changes per second"
+  entities: "<yellow>Entity limit reached in chunk at <white>{x}, {z}</white> in <white>{world}</white>.</yellow>"
+  entities-log: "Entity protection: chunk {x},{z} in {world} reached the limit of {limit} entities"
+
+npc:
+  created: "<green>Created NPC <white>{id}</white>.</green>"
+  removed: "<green>Removed NPC <white>{id}</white>.</green>"
+  none: "<gray>No NPCs are registered.</gray>"
+  list: "<gray>NPCs: <white>{npcs}</white></gray>"
+  bound: "<green>Bound <white>{id}</white> to <white>{action}</white>.</green>"
+  info: "<gray>NPC <white>{id}</white> action: <white>{action}</white></gray>"
+  exists: "<red>An NPC named <white>{id}</white> already exists.</red>"
+
+sell:
+  sold: "<green>Sold <white>{count}</white> item(s) for <white>{amount}</white>.</green>"
+  no-value: "<red>No items with a sell price were found. Unsellable items were returned.</red>"
+  failed: "<red>Could not sell items right now. Try again.</red>"

@@ -1,0 +1,18 @@
+# The three server clans, one per dimension. Leader names must be exact Minecraft names.
+dimensions:
+  overworld:
+    clan: "Vsaders"
+    leader: "vsad_"
+    color: "gold"
+    world: ""
+  nether:
+    clan: "Arcs"
+    leader: "_Ryftt_"
+    color: "red"
+    world: ""
+  end:
+    clan: "Voidborn"
+    leader: "Voidwalkerz7"
+    color: "light_purple"
+    world: ""
+

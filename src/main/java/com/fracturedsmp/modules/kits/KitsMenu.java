@@ -1,66 +1,146 @@
 package com.fracturedsmp.modules.kits;
 
-import com.fracturedsmp.core.ui.GuiTheme;
-import com.fracturedsmp.core.ui.MenuManager;
-import com.fracturedsmp.core.ui.PaginatedReactiveMenu;
-import com.fracturedsmp.economy.EconomyService;
-import com.fracturedsmp.economy.MoneyUtil;
+import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.ui.PaginatedMenu;
+import com.fracturedsmp.economy.EconomyMath;
+import com.fracturedsmp.util.ItemBuilder;
+import com.fracturedsmp.util.TimeUtil;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
-import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.List;
+/** Kit browser; the status line reflects cooldown and one-time state. */
+public final class KitsMenu extends PaginatedMenu<Kit> {
+  private final KitService kits;
+  private Map<String, KitService.Usage> usage = Map.of();
+  private Player viewer;
 
-public final class KitsMenu extends PaginatedReactiveMenu<KitsModule.KitDef> {
-    private final KitsModule kits;
-    private final EconomyService economy;
+  public KitsMenu(FracturedSMPPlugin plugin, KitService kits) {
+    super(plugin, plugin.messages().get("kits.menu-title"));
+    this.kits = kits;
+  }
 
-    public KitsMenu(MenuManager manager, KitsModule kits, EconomyService economy) {
-        super(manager, GuiTheme.mm(GuiTheme.GOLD + "<bold>FracturedSMP Kits</bold>"));
-        this.kits = kits;
-        this.economy = economy;
+  @Override
+  protected CompletableFuture<PageData<Kit>> loadPage(Player player, int page) {
+    this.viewer = player;
+    int pageSize = CONTENT_SLOTS.length;
+    List<Kit> all = new ArrayList<>(kits.catalog().kits().values());
+    return kits.usage(player.getUniqueId())
+        .thenApply(
+            loaded -> {
+              usage = loaded;
+              int from = Math.min(all.size(), (page - 1) * pageSize);
+              int to = Math.min(all.size(), from + pageSize);
+              return new PageData<>(
+                  all.subList(from, to), EconomyMath.pageCount(all.size(), pageSize));
+            });
+  }
+
+  @Override
+  protected ItemStack renderEntry(Kit kit) {
+    KitService.Usage used = usage.get(kit.id());
+    Component status;
+    if (viewer != null && !plugin.permissions().has(viewer, kit.permission())) {
+      status = plugin.messages().get("kits.status-locked");
+    } else if (kit.oneTime() && used != null && used.uses() > 0) {
+      status = plugin.messages().get("kits.status-one-time");
+    } else if (used != null && kit.cooldownMillis() > 0) {
+      long remaining = used.lastUsed() + kit.cooldownMillis() - System.currentTimeMillis();
+      if (remaining > 0) {
+        status =
+            plugin
+                .messages()
+                .get("kits.status-cooldown", "time", TimeUtil.formatDuration(remaining));
+      } else {
+        status = plugin.messages().get("kits.status-ready");
+      }
+    } else {
+      status = plugin.messages().get("kits.status-ready");
     }
+    List<Component> lore =
+        plugin
+            .messages()
+            .getList(
+                "kits.entry-lore",
+                "cost",
+                plugin.config().formatMoney(kit.costCents()),
+                "cooldown",
+                formatCooldown(kit.cooldownMillis()),
+                "status",
+                status);
+    return new ItemBuilder(kit.icon())
+        .name(com.fracturedsmp.util.Text.parse(kit.display()))
+        .lore(lore)
+        .hideAll()
+        .build();
+  }
 
-    @Override
-    protected List<KitsModule.KitDef> getEntries(Player viewer) {
-        return kits.getKits();
+  private String formatCooldown(long millis) {
+    if (millis <= 0) {
+      return "None";
     }
+    return TimeUtil.formatDuration(millis);
+  }
 
-    @Override
-    protected ItemStack renderEntry(Player viewer, KitsModule.KitDef kit) {
-        long rem = kits.remainingCooldownSec(viewer.getUniqueId(), kit);
-        String status = rem == 0L ? GuiTheme.SUCCESS + "● Ready to Claim"
-                : (rem == Long.MAX_VALUE ? GuiTheme.DANGER + "✕ Already Claimed" : GuiTheme.GOLD + "⏳ " + (rem / 60) + "m left");
-        String cost = kit.costCents() == 0 ? GuiTheme.SUCCESS + "FREE" : GuiTheme.GOLD + MoneyUtil.format(economy.symbol(), kit.costCents());
-        return GuiTheme.button(
-                kit.icon(),
-                kit.display(),
-                rem == 0L,
-                GuiTheme.DARK + "━━━━━━━━━━━━━━━━━━━",
-                GuiTheme.MUTED + "Cost: " + cost,
-                GuiTheme.MUTED + "Items: <white>" + kit.items().size(),
-                GuiTheme.MUTED + "Status: " + status,
-                GuiTheme.DARK + "━━━━━━━━━━━━━━━━━━━",
-                GuiTheme.SUCCESS + "▸ Left-Click: Claim Kit",
-                GuiTheme.ACCENT + "▸ Right-Click: Preview Exact Loot"
-        );
-    }
-
-    @Override
-    protected void onEntryClick(Player viewer, KitsModule.KitDef kit, InventoryClickEvent event) {
-        if (event.isRightClick()) {
-            playClick(viewer);
-            manager.push(viewer, new KitPreviewMenu(manager, kits, economy, kit));
-            return;
-        }
-        String err = kits.claim(viewer, kit);
-        if (err == null) {
-            playSuccess(viewer);
-            viewer.sendActionBar(GuiTheme.mm(GuiTheme.SUCCESS + "✔ Claimed kit " + kit.display() + GuiTheme.SUCCESS + "!"));
-            refresh(viewer);
-        } else {
-            playError(viewer);
-            viewer.sendActionBar(GuiTheme.mm(GuiTheme.DANGER + err));
-        }
-    }
+  @Override
+  protected void onEntryClick(Player player, Kit entry) {
+    kits.claim(player, entry.id())
+        .whenComplete(
+            (result, error) ->
+                plugin
+                    .scheduler()
+                    .sync(
+                        () -> {
+                          if (error != null) {
+                            plugin.messages().send(player, "general.error");
+                            return;
+                          }
+                          switch (result.status()) {
+                            case SUCCESS -> {
+                              plugin.messages().send(player, "kits.claimed", "kit", entry.id());
+                              plugin
+                                  .feedback()
+                                  .sound(
+                                      player,
+                                      com.fracturedsmp.core.config.SoundProfile.Event.SUCCESS);
+                              kits.deliver(player, result);
+                              refresh(player);
+                            }
+                            case NO_PERMISSION ->
+                                plugin.messages().send(player, "kits.no-permission");
+                            case ONE_TIME ->
+                                plugin.messages().send(player, "kits.one-time", "kit", entry.id());
+                            case COOLDOWN ->
+                                plugin
+                                    .messages()
+                                    .send(
+                                        player,
+                                        "kits.cooldown",
+                                        "kit",
+                                        entry.id(),
+                                        "time",
+                                        TimeUtil.formatDuration(result.remainingMillis()));
+                            case INSUFFICIENT_FUNDS ->
+                                plugin
+                                    .messages()
+                                    .send(
+                                        player,
+                                        "general.not-enough-money",
+                                        "amount",
+                                        plugin.config().formatMoney(entry.costCents()),
+                                        "balance",
+                                        plugin
+                                            .config()
+                                            .formatMoney(
+                                                plugin
+                                                    .economy()
+                                                    .cachedBalance(player.getUniqueId())));
+                            default -> plugin.messages().send(player, "general.error");
+                          }
+                        }));
+  }
 }

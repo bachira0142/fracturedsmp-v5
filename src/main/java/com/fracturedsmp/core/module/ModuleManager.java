@@ -1,53 +1,150 @@
 package com.fracturedsmp.core.module;
 
-import org.bukkit.plugin.Plugin;
-
-import java.util.Collections;
+import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.util.PluginLog;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
+/** Enables, disables and reloads modules based on config.yml. */
 public final class ModuleManager {
-    private final Plugin plugin;
-    private final Map<String, Boolean> states = new LinkedHashMap<>();
+  public record ModuleStatus(ModuleInfo info, boolean enabled, String error) {}
 
-    public ModuleManager(Plugin plugin) {
-        this.plugin = plugin;
+  private final FracturedSMPPlugin plugin;
+  private final Map<String, Module> modules = new LinkedHashMap<>();
+  private final Map<String, Boolean> enabled = new LinkedHashMap<>();
+  private final Map<String, String> errors = new LinkedHashMap<>();
+
+  public ModuleManager(FracturedSMPPlugin plugin) {
+    this.plugin = plugin;
+  }
+
+  public void register(Module module) {
+    String id = module.info().id();
+    if (modules.putIfAbsent(id, module) != null) {
+      throw new IllegalStateException("Duplicate module id: " + id);
     }
+    enabled.put(id, false);
+  }
 
-    public void reloadFromConfig() {
-        states.clear();
-        String[] defaults = {
-                "economy", "market", "auctionhouse", "orders", "bounties",
-                "teams", "homes", "warps", "tpa", "settings",
-                "roles", "cosmetics", "zones", "spawn", "airdrops", "factions", "wars", "donations", "fracture_events", "artifacts", "grace", "daily", "spawners", "dealer", "referrals", "duels", "hall_of_fame", "end_dimension", "world_border", "milestones", "voteparty", "motd", "trade", "packet_visuals", "chunk_limits", "backups", "restarts", "exploit_guard", "alt_protection", "rules", "patch_notes", "reports", "boosters", "world_boss", "coinflip", "polls", "retention", "combat_meta", "fracture_pit", "shrines", "team_vault", "combat_watch", "qol_enchants", "player_warps", "launch",
-                "kits", "mailbox", "scoreboard", "unstable",
-                "holograms", "npcs", "staff", "auth", "areas", "shards"
-        };
-        for (String id : defaults) {
-            states.put(id, plugin.getConfig().getBoolean("modules." + id, true));
+  public void startAll() {
+    for (Module module : modules.values()) {
+      if (plugin.config().moduleEnabled(module.info().id(), module.info().defaultEnabled())) {
+        enableModule(module.info().id());
+      } else {
+        PluginLog.info(
+            plugin.getLogger(), "Module " + module.info().id() + " is disabled in config.yml");
+      }
+    }
+  }
+
+  public boolean enableModule(String id) {
+    Module module = modules.get(id);
+    if (module == null || enabled.getOrDefault(id, false)) {
+      return false;
+    }
+    try {
+      module.enable();
+      enabled.put(id, true);
+      errors.remove(id);
+      PluginLog.info(plugin.getLogger(), "Module " + id + " enabled");
+      return true;
+    } catch (Throwable error) {
+      errors.put(
+          id, error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage());
+      enabled.put(id, false);
+      PluginLog.error(
+          plugin.getLogger(), "Module " + id + " failed to enable", error, plugin.config().debug());
+      try {
+        module.disable();
+      } catch (RuntimeException cleanupError) {
+        PluginLog.warn(
+            plugin.getLogger(),
+            "Module " + id + " cleanup also failed: " + cleanupError.getMessage());
+      }
+      return false;
+    }
+  }
+
+  public boolean disableModule(String id) {
+    Module module = modules.get(id);
+    if (module == null || !enabled.getOrDefault(id, false)) {
+      return false;
+    }
+    try {
+      module.disable();
+      PluginLog.info(plugin.getLogger(), "Module " + id + " disabled");
+    } catch (RuntimeException error) {
+      PluginLog.warn(
+          plugin.getLogger(), "Module " + id + " failed to disable cleanly: " + error.getMessage());
+    } finally {
+      enabled.put(id, false);
+      errors.remove(id);
+    }
+    return true;
+  }
+
+  public void reloadAll() {
+    List<Module> ordered = new ArrayList<>(modules.values());
+    for (int index = ordered.size() - 1; index >= 0; index--) {
+      Module module = ordered.get(index);
+      String id = module.info().id();
+      boolean desired = plugin.config().moduleEnabled(id, module.info().defaultEnabled());
+      if (enabled.getOrDefault(id, false) && !desired) {
+        disableModule(id);
+      }
+    }
+    for (Module module : ordered) {
+      String id = module.info().id();
+      boolean desired = plugin.config().moduleEnabled(id, module.info().defaultEnabled());
+      if (!enabled.getOrDefault(id, false) && desired) {
+        enableModule(id);
+      } else if (enabled.getOrDefault(id, false) && desired) {
+        try {
+          module.reload();
+          errors.remove(id);
+        } catch (RuntimeException error) {
+          errors.put(id, error.getMessage());
+          PluginLog.error(
+              plugin.getLogger(),
+              "Module " + id + " failed to reload",
+              error,
+              plugin.config().debug());
         }
+      }
     }
+  }
 
-    public boolean isEnabled(String moduleId) {
-        return states.getOrDefault(moduleId.toLowerCase(), false);
+  public void disableAll() {
+    List<Module> ordered = new ArrayList<>(modules.values());
+    for (int index = ordered.size() - 1; index >= 0; index--) {
+      Module module = ordered.get(index);
+      if (enabled.getOrDefault(module.info().id(), false)) {
+        disableModule(module.info().id());
+      }
     }
+  }
 
-    public boolean setEnabled(String moduleId, boolean enabled) {
-        String key = moduleId.toLowerCase();
-        if (!states.containsKey(key)) return false;
-        states.put(key, enabled);
-        plugin.getConfig().set("modules." + key, enabled);
-        plugin.saveConfig();
-        return true;
-    }
+  public boolean isEnabled(String id) {
+    return enabled.getOrDefault(id, false);
+  }
 
-    public int countEnabled() {
-        int c = 0;
-        for (boolean b : states.values()) if (b) c++;
-        return c;
-    }
+  public Optional<Module> module(String id) {
+    return Optional.ofNullable(modules.get(id));
+  }
 
-    public Map<String, Boolean> getAll() {
-        return Collections.unmodifiableMap(states);
+  public List<ModuleStatus> statuses() {
+    List<ModuleStatus> statuses = new ArrayList<>();
+    for (Module module : modules.values()) {
+      String id = module.info().id();
+      statuses.add(new ModuleStatus(module.info(), isEnabled(id), errors.get(id)));
     }
+    return statuses;
+  }
+
+  public Map<String, Module> modules() {
+    return Map.copyOf(modules);
+  }
 }

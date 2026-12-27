@@ -1,0 +1,10 @@
+title: "&6Homes"
+size: 54
+filler: GRAY_STAINED_GLASS_PANE
+buttons:
+  create:
+    slot: 46
+    material: LIME_WOOL
+    name: "&aCreate Home"
+    lore:
+      - "&7Click to create a home at your location."

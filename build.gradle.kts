@@ -1,10 +1,14 @@
 plugins {
     java
+    checkstyle
     id("com.gradleup.shadow") version "8.3.6"
+    id("com.diffplug.spotless") version "7.0.4"
 }
 
 group = "com.fracturedsmp"
 version = "4.0.0"
+
+description = "FracturedSMP - a modular economy and SMP core plugin for Paper"
 
 java {
     toolchain {
@@ -15,63 +19,90 @@ java {
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
-    maven("https://repo.helpch.at/releases")
 }
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
-    compileOnly("me.clip:placeholderapi:2.11.6") {
-        exclude(group = "org.spigotmc", module = "spigot-api")
-    }
+    compileOnly("net.luckperms:api:5.4")
 
-    implementation("com.zaxxer:HikariCP:6.2.1") {
+    implementation("org.xerial:sqlite-jdbc:3.55.0.0") {
         exclude(group = "org.slf4j")
     }
+    implementation("com.zaxxer:HikariCP:5.1.0")
     implementation("com.mysql:mysql-connector-j:9.1.0")
-    implementation("org.xerial:sqlite-jdbc:3.47.1.0") {
-        exclude(group = "org.slf4j")
-    }
 
     testImplementation("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
-    testImplementation(platform("org.junit:junit-bom:5.11.4"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testRuntimeOnly("org.slf4j:slf4j-simple:2.0.16")
 }
 
-tasks {
-    withType<JavaCompile>().configureEach {
-        options.encoding = "UTF-8"
-        options.release.set(21)
-        options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing"))
-    }
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
+    options.release.set(21)
+    options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing", "-parameters"))
+}
 
-    processResources {
-        val props = mapOf("version" to project.version.toString())
-        inputs.properties(props)
-        filteringCharset = "UTF-8"
-        filesMatching("plugin.yml") {
-            expand(props)
-        }
+tasks.processResources {
+    filteringCharset = "UTF-8"
+    filesMatching("plugin.yml") {
+        expand("version" to project.version.toString())
     }
+}
 
-    test {
-        useJUnitPlatform()
+tasks.test {
+    useJUnitPlatform()
+    testLogging {
+        events("passed", "skipped", "failed")
     }
+}
 
-    shadowJar {
-        archiveBaseName.set("FracturedLobby")
-        archiveVersion.set(project.version.toString())
-        archiveClassifier.set("")
-        mergeServiceFiles()
-        relocate("com.zaxxer.hikari", "com.fracturedsmp.lobby.libs.hikari")
-        exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/versions/**/module-info.class")
-    }
+checkstyle {
+    toolVersion = "10.21.0"
+    configFile = file("config/checkstyle/checkstyle.xml")
+    isIgnoreFailures = false
+    maxWarnings = 0
+}
 
-    jar {
-        enabled = false
+spotless {
+    java {
+        target("src/**/*.java")
+        googleJavaFormat("1.27.0")
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
     }
+    kotlinGradle {
+        target("*.gradle.kts")
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+}
 
-    build {
-        dependsOn(test, shadowJar)
+tasks.shadowJar {
+    archiveClassifier.set("")
+    archiveBaseName.set("FracturedSMP")
+    archiveVersion.set(project.version.toString())
+    mergeServiceFiles()
+    exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/versions/**/module-info.class")
+    manifest {
+        attributes(
+            mapOf(
+                "Implementation-Title" to "FracturedSMP",
+                "Implementation-Version" to project.version.toString()
+            )
+        )
     }
+}
+
+tasks.jar {
+    archiveClassifier.set("plain")
+}
+
+tasks.assemble {
+    dependsOn(tasks.shadowJar)
+}
+
+tasks.build {
+    dependsOn(tasks.shadowJar)
 }

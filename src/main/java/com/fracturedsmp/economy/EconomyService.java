@@ -1,280 +1,434 @@
 package com.fracturedsmp.economy;
 
-import com.fracturedsmp.core.cache.CacheService;
-import com.fracturedsmp.core.integrations.DiscordBridge;
-import com.fracturedsmp.core.security.AuditService;
-import com.fracturedsmp.core.security.SecurityMonitor;
-import com.fracturedsmp.modules.events.CommunityMilestoneService;
-import com.fracturedsmp.core.ui.GuiTheme;
-import com.fracturedsmp.storage.DatabaseManager;
-import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
-import org.bukkit.plugin.Plugin;
-
-import java.sql.Connection;
+import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.event.EconomyTransactionEvent;
+import com.fracturedsmp.core.event.EventBus;
+import com.fracturedsmp.core.player.PlayerData;
+import com.fracturedsmp.core.player.PlayerService;
+import com.fracturedsmp.storage.LedgerService;
+import com.fracturedsmp.storage.StorageProvider;
+import com.fracturedsmp.util.Money;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletableFuture;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 
+/**
+ * Ledger-backed currency operations. Money and shards share the same transfer and administration
+ * paths; only the currency, fee and message type differ.
+ */
 public final class EconomyService {
-    public record BaltopEntry(UUID uuid, String name, long balanceCents) {}
-    public record EcoLogEntry(long id, String actorName, String targetName, String txType, long amountCents, String details, long createdAt) {}
+  public enum Status {
+    SUCCESS,
+    UNKNOWN_TARGET,
+    INSUFFICIENT_FUNDS,
+    SELF,
+    INVALID
+  }
 
-    private final Plugin plugin;
-    private final DatabaseManager db;
-    private final AuditService audit;
-    private final CacheService cache;
-    private DiscordBridge discord;
-    private SecurityMonitor securityMonitor;
-    private CommunityMilestoneService milestones;
-    private final Object lock = new Object();
+  public record PaymentOutcome(
+      Status status, String targetName, long amount, long fee, long net, long balance) {}
 
-    public EconomyService(Plugin plugin, DatabaseManager db, AuditService audit, CacheService cache) {
-        this.plugin = plugin;
-        this.db = db;
-        this.audit = audit;
-        this.cache = cache;
+  public record AdminOutcome(Status status, long balance) {}
+
+  public record TopEntry(UUID uuid, String name, long balanceCents) {}
+
+  public record TopPage(List<TopEntry> entries, int page, int totalPages) {}
+
+  private record Transfer(
+      PaymentOutcome outcome,
+      LedgerService.Change debit,
+      LedgerService.Change credit,
+      UUID targetId) {}
+
+  private record AdminChange(AdminOutcome outcome, LedgerService.Change change) {}
+
+  private final FracturedSMPPlugin plugin;
+  private final StorageProvider storage;
+  private final PlayerService players;
+  private final EventBus eventBus;
+
+  public EconomyService(
+      FracturedSMPPlugin plugin,
+      StorageProvider storage,
+      PlayerService players,
+      EventBus eventBus) {
+    this.plugin = plugin;
+    this.storage = storage;
+    this.players = players;
+    this.eventBus = eventBus;
+  }
+
+  public long minimumPaymentCents() {
+    return parseAmount(plugin.config().getString("economy.pay.minimum", "0.01"), 1L);
+  }
+
+  public long maximumPaymentCents() {
+    return parseAmount(
+        plugin.config().getString("economy.pay.maximum", "10000000"), Long.MAX_VALUE);
+  }
+
+  public int feeBasisPoints() {
+    return Math.max(0, plugin.config().getInt("economy.pay.fee-basis-points", 0));
+  }
+
+  public long minimumFeeCents() {
+    return parseAmount(plugin.config().getString("economy.pay.fee-minimum", "0"), 0L);
+  }
+
+  private long parseAmount(String raw, long fallback) {
+    try {
+      return Money.parseCents(raw);
+    } catch (RuntimeException exception) {
+      return fallback;
     }
+  }
 
-    public void setDiscord(DiscordBridge discord) {
-        this.discord = discord;
+  public long cachedBalance(UUID uuid) {
+    return players.get(uuid).map(PlayerData::balanceCents).orElse(0L);
+  }
+
+  public CompletableFuture<Long> balance(UUID uuid) {
+    return currencyBalance(uuid, LedgerService.Currency.MONEY);
+  }
+
+  public CompletableFuture<Long> shards(UUID uuid) {
+    return currencyBalance(uuid, LedgerService.Currency.SHARDS);
+  }
+
+  private CompletableFuture<Long> currencyBalance(UUID uuid, LedgerService.Currency currency) {
+    Optional<PlayerData> cached = players.get(uuid);
+    if (cached.isPresent()) {
+      return CompletableFuture.completedFuture(
+          currency == LedgerService.Currency.MONEY
+              ? cached.get().balanceCents()
+              : cached.get().shards());
     }
-
-    public void setSecurityMonitor(SecurityMonitor securityMonitor) {
-        this.securityMonitor = securityMonitor;
-    }
-
-    public void setMilestones(CommunityMilestoneService milestones) {
-        this.milestones = milestones;
-    }
-
-    public String symbol() { return plugin.getConfig().getString("economy.currency-symbol", "$"); }
-
-    public long startingBalance() {
-        long parsed = MoneyUtil.parseCents(plugin.getConfig().getString("economy.starting-balance", "500.00"));
-        return Math.max(0L, parsed);
-    }
-
-    public void ensureAccount(UUID uuid, String name) {
-        synchronized (lock) {
-            try (Connection c = db.getConnection()) {
-                try (PreparedStatement ps = c.prepareStatement("SELECT balance_cents FROM balances WHERE uuid = ?")) {
-                    ps.setString(1, uuid.toString());
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            cache.putBalance(uuid, rs.getLong(1));
-                            if (name != null) {
-                                try (PreparedStatement upd = c.prepareStatement("UPDATE balances SET name = ?, updated_at = ? WHERE uuid = ?")) {
-                                    upd.setString(1, name);
-                                    upd.setLong(2, System.currentTimeMillis());
-                                    upd.setString(3, uuid.toString());
-                                    upd.executeUpdate();
-                                }
-                            }
-                            return;
-                        }
-                    }
-                }
-                long start = startingBalance();
-                try (PreparedStatement ins = c.prepareStatement("INSERT INTO balances (uuid, name, balance_cents, updated_at) VALUES (?, ?, ?, ?)")) {
-                    ins.setString(1, uuid.toString());
-                    ins.setString(2, name == null ? "Unknown" : name);
-                    ins.setLong(3, start);
-                    ins.setLong(4, System.currentTimeMillis());
-                    ins.executeUpdate();
-                }
-                cache.putBalance(uuid, start);
-            } catch (SQLException e) {
-                plugin.getLogger().warning("ensureAccount failed: " + e.getMessage());
+    return storage.query(
+        connection -> {
+          try (PreparedStatement statement =
+              connection.prepareStatement(
+                  "SELECT " + currency.column() + " FROM players WHERE uuid = ?")) {
+            statement.setString(1, uuid.toString());
+            try (ResultSet result = statement.executeQuery()) {
+              return result.next() ? result.getLong(1) : 0L;
             }
-        }
-    }
-
-    public long getBalance(UUID uuid) {
-        Long cached = cache.getBalance(uuid);
-        if (cached != null) return cached;
-        synchronized (lock) {
-            try (Connection c = db.getConnection();
-                 PreparedStatement ps = c.prepareStatement("SELECT balance_cents FROM balances WHERE uuid = ?")) {
-                ps.setString(1, uuid.toString());
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        long bal = rs.getLong(1);
-                        cache.putBalance(uuid, bal);
-                        return bal;
-                    }
-                }
-            } catch (SQLException ignored) {}
-        }
-        return startingBalance();
-    }
-
-    public boolean withdraw(UUID uuid, long cents, String reason) {
-        if (cents <= 0) return false;
-        synchronized (lock) {
-            ensureAccount(uuid, null);
-            long current = getBalance(uuid);
-            if (current < cents) return false;
-            return persistBalance(uuid, current - cents, -cents, reason);
-        }
-    }
-
-    public boolean deposit(UUID uuid, long cents, String reason) {
-        if (cents <= 0) return false;
-        synchronized (lock) {
-            ensureAccount(uuid, null);
-            long current = getBalance(uuid);
-            boolean ok = persistBalance(uuid, Math.addExact(current, cents), cents, reason);
-            if (ok) {
-                logLargeTxAsync(uuid, uuid, "DEPOSIT", cents, reason);
-                if (securityMonitor != null) securityMonitor.recordCredit(uuid, Bukkit.getOfflinePlayer(uuid).getName(), cents, reason);
-                checkSpikeAlert(uuid, cents, reason);
-            }
-            return ok;
-        }
-    }
-
-    public boolean setBalance(UUID uuid, long cents, String reason) {
-        if (cents < 0) return false;
-        synchronized (lock) {
-            ensureAccount(uuid, null);
-            long current = getBalance(uuid);
-            return persistBalance(uuid, cents, cents - current, reason);
-        }
-    }
-
-    public boolean transfer(UUID from, UUID to, long cents, String reason) {
-        if (cents <= 0 || from.equals(to)) return false;
-        long feeBps = Math.max(0L, plugin.getConfig().getLong("economy.pay-fee-basis-points", 0L));
-        long fee = Math.round(cents * (feeBps / 10_000.0));
-        long totalDebit = Math.addExact(cents, fee);
-        synchronized (lock) {
-            ensureAccount(from, null);
-            ensureAccount(to, null);
-            long fromBal = getBalance(from);
-            if (fromBal < totalDebit) return false;
-            if (!persistBalance(from, fromBal - totalDebit, -totalDebit, reason + ":out")) return false;
-            long toBal = getBalance(to);
-            persistBalance(to, toBal + cents, cents, reason + ":in");
-            logLargeTxAsync(from, to, "TRANSFER", cents, reason);
-            if (securityMonitor != null) securityMonitor.recordCredit(to, Bukkit.getOfflinePlayer(to).getName(), cents, reason);
-            checkSpikeAlert(to, cents, reason);
-            return true;
-        }
-    }
-
-    private boolean persistBalance(UUID uuid, long newBalance, long delta, String reason) {
-        String actorName = Bukkit.getOfflinePlayer(uuid).getName();
-        if (actorName == null) actorName = uuid.toString().substring(0, 8);
-        try (Connection c = db.getConnection()) {
-            try (PreparedStatement ps = c.prepareStatement("UPDATE balances SET balance_cents = ?, updated_at = ? WHERE uuid = ?")) {
-                ps.setLong(1, newBalance);
-                ps.setLong(2, System.currentTimeMillis());
-                ps.setString(3, uuid.toString());
-                ps.executeUpdate();
-            }
-            try (PreparedStatement log = c.prepareStatement("INSERT INTO ledger (uuid, actor_name, delta_cents, reason, created_at) VALUES (?, ?, ?, ?, ?)")) {
-                log.setString(1, uuid.toString());
-                log.setString(2, actorName);
-                log.setLong(3, delta);
-                log.setString(4, reason);
-                log.setLong(5, System.currentTimeMillis());
-                log.executeUpdate();
-            }
-            cache.putBalance(uuid, newBalance);
-        if (milestones != null && newBalance >= 100_000_000L) {
-            Player online = Bukkit.getPlayer(uuid);
-            if (online != null) milestones.checkTycoon(online, newBalance);
-        }
-            return true;
-        } catch (SQLException e) {
-            plugin.getLogger().warning("persistBalance failed: " + e.getMessage());
-            return false;
-        }
-    }
-
-    private void checkSpikeAlert(UUID uuid, long delta, String reason) {
-        long threshold = MoneyUtil.parseCents(plugin.getConfig().getString("economy.security-spike-threshold", "250000.00"));
-        if (threshold > 0 && delta >= threshold) {
-            String name = Bukkit.getOfflinePlayer(uuid).getName();
-            String safeName = name == null ? uuid.toString() : name;
-            if (audit != null) audit.log(safeName, "ECO_SPIKE", "Received " + MoneyUtil.format(symbol(), delta) + " via " + reason);
-            if (discord != null) discord.sendEmbed(DiscordBridge.Channel.STAFF, "Economy Spike Alert", safeName + " received " + MoneyUtil.format(symbol(), delta) + " (" + reason + ")", 15548997);
-            String msg = GuiTheme.DANGER + "[SecurityMonitor] <#fbbf24>" + safeName
-                    + GuiTheme.MUTED + " received " + GuiTheme.GOLD + MoneyUtil.format(symbol(), delta)
-                    + GuiTheme.MUTED + " (" + reason + ")";
-            for (Player staff : Bukkit.getOnlinePlayers()) {
-                if (staff.hasPermission("fractured.staff.menu")) staff.sendMessage(GuiTheme.mm(msg));
-            }
-        }
-    }
-
-
-    public void logLargeTxAsync(UUID actorUuid, UUID targetUuid, String txType, long amountCents, String details) {
-        long minAudit = MoneyUtil.parseCents(plugin.getConfig().getString("economy.audit-log-threshold", "50000.00"));
-        if (minAudit <= 0 || Math.abs(amountCents) < minAudit) return;
-        String actorName = actorUuid == null ? "SYSTEM" : Bukkit.getOfflinePlayer(actorUuid).getName();
-        String targetName = targetUuid == null ? "" : Bukkit.getOfflinePlayer(targetUuid).getName();
-        String safeActor = actorName == null ? "Unknown" : actorName;
-        String safeTarget = targetName == null ? "" : targetName;
-        String safeDetails = details == null ? "" : (details.length() > 155 ? details.substring(0, 155) : details);
-
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            try (Connection c = db.getConnection();
-                 PreparedStatement ps = c.prepareStatement(
-                         "INSERT INTO economy_logs (actor_uuid, actor_name, target_uuid, target_name, tx_type, amount_cents, details, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
-                ps.setString(1, actorUuid == null ? "SYSTEM" : actorUuid.toString());
-                ps.setString(2, safeActor);
-                ps.setString(3, targetUuid == null ? "" : targetUuid.toString());
-                ps.setString(4, safeTarget);
-                ps.setString(5, txType);
-                ps.setLong(6, amountCents);
-                ps.setString(7, safeDetails);
-                ps.setLong(8, System.currentTimeMillis());
-                ps.executeUpdate();
-            } catch (SQLException ignored) {}
+          }
         });
-    }
+  }
 
-    public List<EcoLogEntry> getRecentEcoLogs(String filterPlayer, int limit) {
-        List<EcoLogEntry> out = new ArrayList<>();
-        boolean filtered = filterPlayer != null && !filterPlayer.isBlank();
-        String sql = filtered
-                ? "SELECT id, actor_name, target_name, tx_type, amount_cents, details, created_at FROM economy_logs WHERE LOWER(actor_name) = ? OR LOWER(target_name) = ? ORDER BY id DESC LIMIT ?"
-                : "SELECT id, actor_name, target_name, tx_type, amount_cents, details, created_at FROM economy_logs ORDER BY id DESC LIMIT ?";
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            if (filtered) {
-                String q = filterPlayer.toLowerCase();
-                ps.setString(1, q);
-                ps.setString(2, q);
-                ps.setInt(3, Math.clamp(limit, 1, 50));
-            } else {
-                ps.setInt(1, Math.clamp(limit, 1, 50));
-            }
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    out.add(new EcoLogEntry(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getLong(5), rs.getString(6), rs.getLong(7)));
-                }
-            }
-        } catch (SQLException ignored) {}
-        return out;
+  public CompletableFuture<PaymentOutcome> pay(Player actor, String targetName, long amount) {
+    if (!EconomyMath.within(amount, minimumPaymentCents(), maximumPaymentCents())) {
+      return CompletableFuture.completedFuture(
+          new PaymentOutcome(Status.INVALID, targetName, amount, 0, 0, 0));
     }
+    long fee = EconomyMath.fee(amount, feeBasisPoints(), minimumFeeCents());
+    return transfer(
+        actor,
+        targetName,
+        amount,
+        fee,
+        LedgerService.Currency.MONEY,
+        "pay",
+        (targetId, outcome) -> notifyTarget(actor, targetId, outcome));
+  }
 
-    public List<BaltopEntry> getTop(int limit, int offset) {
-        List<BaltopEntry> list = new ArrayList<>();
-        try (Connection c = db.getConnection();
-             PreparedStatement ps = c.prepareStatement("SELECT uuid, name, balance_cents FROM balances ORDER BY balance_cents DESC LIMIT ? OFFSET ?")) {
-            ps.setInt(1, limit);
-            ps.setInt(2, offset);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) list.add(new BaltopEntry(UUID.fromString(rs.getString(1)), rs.getString(2), rs.getLong(3)));
-            }
-        } catch (SQLException ignored) {}
-        return list;
+  public CompletableFuture<PaymentOutcome> payShards(Player actor, String targetName, long amount) {
+    if (amount <= 0) {
+      return CompletableFuture.completedFuture(
+          new PaymentOutcome(Status.INVALID, targetName, amount, 0, 0, 0));
     }
+    return transfer(
+        actor, targetName, amount, 0L, LedgerService.Currency.SHARDS, "shards_pay", null);
+  }
+
+  private CompletableFuture<PaymentOutcome> transfer(
+      Player actor,
+      String targetName,
+      long amount,
+      long fee,
+      LedgerService.Currency currency,
+      String type,
+      java.util.function.BiConsumer<UUID, PaymentOutcome> onSuccess) {
+    long net = amount - fee;
+    UUID actorId = actor.getUniqueId();
+    return players
+        .findByName(targetName)
+        .thenCompose(
+            optionalTarget -> {
+              if (optionalTarget.isEmpty()) {
+                return CompletableFuture.completedFuture(
+                    new PaymentOutcome(Status.UNKNOWN_TARGET, targetName, amount, fee, net, 0));
+              }
+              UUID targetId = optionalTarget.get();
+              if (targetId.equals(actorId)) {
+                return CompletableFuture.completedFuture(
+                    new PaymentOutcome(Status.SELF, targetName, amount, fee, net, 0));
+              }
+              UUID correlation = UUID.randomUUID();
+              String debitReason =
+                  currency == LedgerService.Currency.MONEY
+                      ? "Payment to " + targetName
+                      : "Shard payment to " + targetName;
+              String creditReason =
+                  currency == LedgerService.Currency.MONEY
+                      ? "Payment from " + actor.getName()
+                      : "Shards from " + actor.getName();
+              return storage
+                  .transaction(
+                      connection -> {
+                        long balance = plugin.ledger().balance(connection, currency, actorId);
+                        if (balance < amount) {
+                          return new Transfer(
+                              new PaymentOutcome(
+                                  Status.INSUFFICIENT_FUNDS, targetName, amount, fee, net, balance),
+                              null,
+                              null,
+                              targetId);
+                        }
+                        LedgerService.Change debit =
+                            plugin
+                                .ledger()
+                                .debit(
+                                    connection,
+                                    currency,
+                                    actorId,
+                                    amount,
+                                    type,
+                                    correlation,
+                                    targetId,
+                                    debitReason)
+                                .orElseThrow(
+                                    () ->
+                                        new IllegalStateException(
+                                            "Debit failed after balance check"));
+                        LedgerService.Change credit =
+                            plugin
+                                .ledger()
+                                .credit(
+                                    connection,
+                                    currency,
+                                    targetId,
+                                    net,
+                                    type,
+                                    correlation,
+                                    actorId,
+                                    creditReason);
+                        return new Transfer(
+                            new PaymentOutcome(
+                                Status.SUCCESS, targetName, amount, fee, net, debit.balanceAfter()),
+                            debit,
+                            credit,
+                            targetId);
+                      })
+                  .thenApply(
+                      transfer -> {
+                        if (transfer.debit() != null) {
+                          applyChange(currency, transfer.debit());
+                          publishChange(currency, transfer.debit(), type, actorId, null, false);
+                        }
+                        if (transfer.credit() != null) {
+                          applyChange(currency, transfer.credit());
+                          publishChange(
+                              currency,
+                              transfer.credit(),
+                              type,
+                              actorId,
+                              transfer.targetId(),
+                              true);
+                        }
+                        if (onSuccess != null && transfer.outcome().status() == Status.SUCCESS) {
+                          onSuccess.accept(transfer.targetId(), transfer.outcome());
+                        }
+                        return transfer.outcome();
+                      });
+            });
+  }
+
+  private void notifyTarget(Player actor, UUID targetId, PaymentOutcome outcome) {
+    String actorName = actor.getName();
+    plugin
+        .scheduler()
+        .sync(
+            () -> {
+              Player target = Bukkit.getPlayer(targetId);
+              if (target == null) {
+                return;
+              }
+              plugin
+                  .messages()
+                  .send(
+                      target,
+                      "economy.received",
+                      "amount",
+                      plugin.config().formatMoney(outcome.net()),
+                      "player",
+                      actorName);
+              plugin
+                  .feedback()
+                  .sound(target, com.fracturedsmp.core.config.SoundProfile.Event.PURCHASE);
+            });
+  }
+
+  public CompletableFuture<AdminOutcome> give(
+      LedgerService.Currency currency, UUID target, long amount, UUID actor, String type) {
+    return storage
+        .transaction(
+            connection ->
+                plugin
+                    .ledger()
+                    .credit(
+                        connection,
+                        currency,
+                        target,
+                        amount,
+                        type,
+                        UUID.randomUUID(),
+                        actor,
+                        "Administrative credit"))
+        .thenApply(
+            change -> {
+              applyChange(currency, change);
+              publishChange(currency, change, type, actor, target);
+              return new AdminOutcome(Status.SUCCESS, change.balanceAfter());
+            });
+  }
+
+  public CompletableFuture<AdminOutcome> take(
+      LedgerService.Currency currency, UUID target, long amount, UUID actor, String type) {
+    return storage
+        .transaction(
+            connection -> {
+              long balance = plugin.ledger().balance(connection, currency, target);
+              Optional<LedgerService.Change> debit =
+                  plugin
+                      .ledger()
+                      .debit(
+                          connection,
+                          currency,
+                          target,
+                          amount,
+                          type,
+                          UUID.randomUUID(),
+                          actor,
+                          "Administrative debit");
+              if (debit.isEmpty()) {
+                return new AdminChange(new AdminOutcome(Status.INSUFFICIENT_FUNDS, balance), null);
+              }
+              return new AdminChange(
+                  new AdminOutcome(Status.SUCCESS, debit.get().balanceAfter()), debit.get());
+            })
+        .thenApply(
+            result -> {
+              if (result.change() != null) {
+                applyChange(currency, result.change());
+                publishChange(currency, result.change(), type, actor, target, false);
+              }
+              return result.outcome();
+            });
+  }
+
+  public CompletableFuture<AdminOutcome> set(
+      LedgerService.Currency currency, UUID target, long newBalance, UUID actor, String type) {
+    return storage
+        .transaction(
+            connection ->
+                plugin
+                    .ledger()
+                    .set(connection, currency, target, newBalance, actor, "Administrative set"))
+        .thenApply(
+            change -> {
+              applyChange(currency, change);
+              publishChange(currency, change, type, actor, target);
+              return new AdminOutcome(Status.SUCCESS, change.balanceAfter());
+            });
+  }
+
+  public CompletableFuture<TopPage> top(int page, int pageSize) {
+    int safePage = Math.max(1, page);
+    int safeSize = Math.max(1, Math.min(100, pageSize));
+    int offset = (safePage - 1) * safeSize;
+    return storage.query(
+        connection -> {
+          int total;
+          try (PreparedStatement statement =
+                  connection.prepareStatement("SELECT COUNT(*) FROM players");
+              ResultSet result = statement.executeQuery()) {
+            total = result.next() ? result.getInt(1) : 0;
+          }
+          List<TopEntry> entries = new ArrayList<>();
+          try (PreparedStatement statement =
+              connection.prepareStatement(
+                  "SELECT uuid, name, balance_cents FROM players "
+                      + "ORDER BY balance_cents DESC, name ASC LIMIT ? OFFSET ?")) {
+            statement.setInt(1, safeSize);
+            statement.setInt(2, offset);
+            try (ResultSet result = statement.executeQuery()) {
+              while (result.next()) {
+                entries.add(
+                    new TopEntry(
+                        UUID.fromString(result.getString("uuid")),
+                        result.getString("name"),
+                        result.getLong("balance_cents")));
+              }
+            }
+          }
+          return new TopPage(entries, safePage, EconomyMath.pageCount(total, safeSize));
+        });
+  }
+
+  public void applyChange(LedgerService.Currency currency, LedgerService.Change change) {
+    if (change == null) {
+      return;
+    }
+    Optional<PlayerData> data = players.get(change.account());
+    if (data.isEmpty()) {
+      return;
+    }
+    if (currency == LedgerService.Currency.MONEY) {
+      data.get().balanceCents(change.balanceAfter());
+    } else {
+      data.get().shards(change.balanceAfter());
+    }
+  }
+
+  public void publishChange(
+      LedgerService.Currency currency,
+      LedgerService.Change change,
+      String type,
+      UUID actor,
+      UUID target) {
+    publishChange(currency, change, type, actor, target, true);
+  }
+
+  public void publishChange(
+      LedgerService.Currency currency,
+      LedgerService.Change change,
+      String type,
+      UUID actor,
+      UUID target,
+      boolean credit) {
+    if (change == null) {
+      return;
+    }
+    eventBus.publish(
+        new EconomyTransactionEvent(
+            UUID.randomUUID(),
+            currency,
+            type,
+            actor,
+            target,
+            change.amount(),
+            change.balanceAfter(),
+            credit));
+  }
+
+  public EventBus eventBus() {
+    return eventBus;
+  }
 }

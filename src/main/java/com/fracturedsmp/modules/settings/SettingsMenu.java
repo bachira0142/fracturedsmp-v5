@@ -1,73 +1,112 @@
 package com.fracturedsmp.modules.settings;
 
+import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.player.PlayerData;
+import com.fracturedsmp.core.player.PlayerSettings;
 import com.fracturedsmp.core.ui.GuiTheme;
-import com.fracturedsmp.core.ui.MenuManager;
-import com.fracturedsmp.core.ui.ReactiveMenu;
+import com.fracturedsmp.core.ui.Menu;
+import com.fracturedsmp.util.ItemBuilder;
+import java.util.List;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
 
-public final class SettingsMenu extends ReactiveMenu {
-    private final SettingsService settings;
+/** Six player preference toggles. Changes are cached and flushed in batches. */
+public final class SettingsMenu extends Menu {
+  private static final PlayerSettings.Toggle[] TOGGLES = {
+    PlayerSettings.Toggle.SCOREBOARD,
+    PlayerSettings.Toggle.SOUNDS,
+    PlayerSettings.Toggle.PRIVATE_MESSAGES,
+    PlayerSettings.Toggle.TELEPORT_REQUESTS,
+    PlayerSettings.Toggle.AUCTION_NOTIFICATIONS,
+    PlayerSettings.Toggle.SHOW_OTHER_CHAT
+  };
 
-    public SettingsMenu(MenuManager manager, SettingsService settings) {
-        super(manager, 4, GuiTheme.mm(GuiTheme.ACCENT + "<bold>Personal Settings & FPS Toggles</bold>"));
-        this.settings = settings;
+  public SettingsMenu(FracturedSMPPlugin plugin) {
+    super(plugin, plugin.messages().get("settings.title"), 27);
+    GuiTheme.frame(this);
+    GuiTheme.fillBackground(this);
+    GuiTheme.simpleNavigation(this, plugin);
+  }
+
+  @Override
+  public void open(Player player) {
+    render(player);
+    super.open(player);
+  }
+
+  private void render(Player player) {
+    PlayerData data = plugin.playerService().get(player.getUniqueId()).orElse(null);
+    if (data == null) {
+      return;
     }
-
-    @Override
-    public void render(Player viewer) {
-        fillBorder(GuiTheme.borderDark());
-
-        // Row 2: Low-Spec FPS & HUD Toggles
-        renderToggle(10, Material.PAINTING, "Sidebar Scoreboard", "Toggle the live right-side HUD", SettingsService.Toggle.SCOREBOARD, viewer);
-        renderToggle(11, Material.DRAGON_HEAD, "Event Boss Bars", "Hide non-critical stacked BossBars", SettingsService.Toggle.BOSSBARS, viewer);
-        renderToggle(12, Material.SKELETON_SKULL, "Death Messages", "Toggle global PvP death messages", SettingsService.Toggle.DEATH_MESSAGES, viewer);
-        renderToggle(13, Material.EMERALD_BLOCK, "Trade Requests (/trade)", "Accept or block incoming trades", SettingsService.Toggle.TRADE_REQUESTS, viewer);
-        renderToggle(14, Material.WRITABLE_BOOK, "Private Messages (/msg)", "Accept or block direct messages", SettingsService.Toggle.PMS, viewer);
-        renderToggle(15, Material.FIREWORK_STAR, "Custom Particles (FPS!)", "Disable kill/trail particles for max FPS", SettingsService.Toggle.PARTICLES, viewer);
-        renderToggle(16, Material.NOTE_BLOCK, "UI & Action Sounds", "Toggle click & reward sound effects", SettingsService.Toggle.SOUNDS, viewer);
-
-        // Row 3: Extra Social + UI Mode Switch
-        renderToggle(19, Material.ENDER_PEARL, "Teleport Requests (/tpa)", "Accept or block incoming /tpa", SettingsService.Toggle.TPA, viewer);
-        renderToggle(20, Material.GOLD_INGOT, "Auction Outbid Alerts", "Toggle auction notifications", SettingsService.Toggle.AUCTION_ALERTS, viewer);
-
-        SettingsService.UiMode mode = settings.getUiMode(viewer.getUniqueId());
-        boolean isDialog = mode == SettingsService.UiMode.DIALOG;
-        setSlot(25, GuiTheme.button(
-                isDialog ? Material.AMETHYST_SHARD : Material.CHEST,
-                GuiTheme.PRIMARY + "<bold>Menu UI Style</bold>",
-                isDialog,
-                GuiTheme.MUTED + "Current: " + (isDialog ? GuiTheme.SUCCESS + "★ Dialog UI (1.21.11 Native)" : GuiTheme.GOLD + "▤ Inventory Chest UI"),
-                GuiTheme.DARK + "━━━━━━━━━━━━━━━━━━━",
-                GuiTheme.ACCENT + "▸ Click to switch between Dialog & Chest UI"
-        ), e -> {
-            SettingsService.UiMode next = settings.toggleUiMode(viewer.getUniqueId());
-            playClick(viewer);
-            viewer.sendActionBar(GuiTheme.mm(GuiTheme.SUCCESS + "Menu UI switched to <white>" + next.name()));
-            refresh(viewer);
-        });
-
-        setSlot(27, GuiTheme.backButton(manager.hasPrevious(viewer)), e -> {
-            playClick(viewer);
-            manager.back(viewer);
-        });
+    PlayerSettings settings = data.settings();
+    for (int index = 0; index < TOGGLES.length; index++) {
+      PlayerSettings.Toggle toggle = TOGGLES[index];
+      boolean enabled = settings.get(toggle);
+      String id = toggle.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
+      Component state =
+          plugin.messages().get(enabled ? "settings.toggle-on" : "settings.toggle-off");
+      List<Component> lore = plugin.messages().getList("settings.entry-lore", "state", state);
+      set(
+          10 + index,
+          new ItemBuilder(material(toggle))
+              .name(plugin.messages().get("settings." + id))
+              .lore(lore)
+              .glow(enabled)
+              .hideAll()
+              .build());
     }
+  }
 
-    private void renderToggle(int slot, Material icon, String label, String desc, SettingsService.Toggle toggle, Player viewer) {
-        boolean on = settings.isEnabled(viewer.getUniqueId(), toggle);
-        setSlot(slot, GuiTheme.button(
-                icon,
-                GuiTheme.ACCENT + "<bold>" + label + "</bold>",
-                on,
-                GuiTheme.MUTED + desc,
-                GuiTheme.MUTED + "State: " + (on ? GuiTheme.SUCCESS + "● ENABLED" : GuiTheme.DANGER + "○ DISABLED"),
-                GuiTheme.DARK + "━━━━━━━━━━━━━━━━━━━",
-                GuiTheme.GOLD + "▸ Click to toggle"
-        ), e -> {
-            boolean now = settings.flip(viewer.getUniqueId(), toggle);
-            playClick(viewer);
-            viewer.sendActionBar(GuiTheme.mm(GuiTheme.ACCENT + label + ": " + (now ? GuiTheme.SUCCESS + "ON" : GuiTheme.DANGER + "OFF")));
-            refresh(viewer);
-        });
+  private Material material(PlayerSettings.Toggle toggle) {
+    return switch (toggle) {
+      case SCOREBOARD -> Material.CLOCK;
+      case SOUNDS -> Material.NOTE_BLOCK;
+      case PRIVATE_MESSAGES -> Material.PAPER;
+      case TELEPORT_REQUESTS -> Material.ENDER_PEARL;
+      case AUCTION_NOTIFICATIONS -> Material.GOLD_INGOT;
+      case SHOW_OTHER_CHAT -> Material.WRITABLE_BOOK;
+    };
+  }
+
+  @Override
+  public void handleClick(Player player, int slot, ClickType clickType, InventoryClickEvent event) {
+    if (slot == GuiTheme.backSlot(this) || slot == GuiTheme.closeSlot(this)) {
+      player.closeInventory();
+      return;
     }
+    int index = slot - 10;
+    if (index < 0 || index >= TOGGLES.length) {
+      return;
+    }
+    PlayerData data = plugin.playerService().get(player.getUniqueId()).orElse(null);
+    if (data == null) {
+      plugin.messages().send(player, "general.data-loading");
+      return;
+    }
+    PlayerSettings.Toggle toggle = TOGGLES[index];
+    PlayerSettings next = data.settings().with(toggle, !data.settings().get(toggle));
+    plugin.playerService().updateSettings(player.getUniqueId(), next);
+    String id = toggle.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
+    plugin
+        .messages()
+        .send(
+            player,
+            "settings.updated",
+            "setting",
+            plugin.messages().get("settings." + id),
+            "state",
+            plugin.messages().get(next.get(toggle) ? "settings.toggle-on" : "settings.toggle-off"));
+    plugin
+        .feedback()
+        .sound(
+            player,
+            next.get(toggle)
+                ? com.fracturedsmp.core.config.SoundProfile.Event.SUCCESS
+                : com.fracturedsmp.core.config.SoundProfile.Event.CLICK);
+    render(player);
+  }
 }

@@ -1,0 +1,21 @@
+# Prices are per item, in dollars. Use material names.
+prices:
+  COBBLESTONE: 0.05
+  DIRT: 0.02
+  OAK_LOG: 0.5
+  IRON_INGOT: 2.0
+  GOLD_INGOT: 5.0
+  DIAMOND: 10.0
+  EMERALD: 8.0
+  COAL: 0.25
+  REDSTONE: 0.5
+  LAPIS_LAZULI: 0.5
+  QUARTZ: 0.5
+  STRING: 0.1
+  LEATHER: 0.5
+  FEATHER: 0.1
+  BONE: 0.1
+  GUNPOWDER: 0.5
+  SLIME_BALL: 0.5
+  ENDER_PEARL: 3.0
+  BLAZE_ROD: 2.0

@@ -1,121 +1,215 @@
-# FracturedSMP v5.0.0 v5.0 Role Hierarchy
-# Special overrides for the 3 Dimension Leaders (update IGNs to exact usernames as needed).
-
-special-overrides:
-  vsad_:
-    prefix: "<gradient:#475569:#ffffff><bold>[👻 Vsaders Leader]</bold></gradient>"
-    display-name: "<gradient:#cbd5e1:#ffffff>vsad_</gradient>"
-    chat-color: "<#f8fafc>"
-  voidwalkerz7:
-    prefix: "<gradient:#e5deae:#b47edb><bold>[🏮 VoidBorn Leader]</bold></gradient>"
-    display-name: "<gradient:#e5deae:#b47edb>Voidwalkerz7</gradient>"
-    chat-color: "<#ede9fe>"
-  _ryftt_:
-    prefix: "<gradient:#ef4444:#7f1d1d><bold>[⚔️ Arcs Leader]</bold></gradient>"
-    display-name: "<gradient:#ef4444:#fca5a5>_Ryftt_</gradient>"
-    chat-color: "<#fecaca>"
+# FracturedSMP roles.
+# Server roles: leader, co_owner, admin, moderator, clan_leader, helper, media, member.
+# Type a player name under "players" to give that role. Every unlisted player is a member.
+# There is only one server leader: the first name under roles.leader.players is used.
+# roles.yml is the source of truth: it is applied on startup, /corereload and when a player joins.
+# /role add <player> <role> also writes to this file. /role remove deletes the name.
+# "prefix", "suffix" and "color" are used for the nametag above the player's head and the tab list.
+# "permissions" are additive; public player permissions are always granted (PermissionNodes.PUBLIC).
 
 roles:
-  member:
-    display: "Member"
-    prefix: "<#94a3b8>[Member]</#94a3b8>"
-    chat-color: "<#e2e8f0>"
-    priority: 10
-    home-limit: 3
-    inherits: []
+  leader:
+    display: "Leader"
+    priority: 100
+    prefix: "<gradient:#ffd700:#ff8c00>★ Leader</gradient>"
+    suffix: ""
+    color: gold
+    players:
+      - vsad_
     permissions:
-      - "fractured.public"
-      - "fractured.rtp"
-      - "fractured.spawn"
-      - "fractured.world.tp"
-  vip:
-    display: "Fractured+"
-    prefix: "<gradient:#38bdf8:#818cf8><bold>[Fractured+]</bold></gradient>"
-    chat-color: "<#f1f5f9>"
-    priority: 25
-    home-limit: 5
-    inherits: [member]
+      - "*"
+  co_owner:
+    display: "Co-Owner"
+    priority: 90
+    prefix: "<gradient:#ff4d4d:#ffd700>★ Co-Owner</gradient>"
+    suffix: ""
+    color: light_purple
+    players: []
     permissions:
-      - "fractured.vip"
-      - "fractured.chatcolor.use"
-      - "fractured.back"
-  mvp:
-    display: "Apex"
-    prefix: "<gradient:#fbbf24:#f97316><bold>[Apex]</bold></gradient>"
-    chat-color: "<#fef9c3>"
-    priority: 35
-    home-limit: 7
-    inherits: [vip]
-    permissions:
-      - "fractured.mvp"
-      - "fractured.tag.custom"
-      - "fractured.chatcolor.gradient"
-  media:
-    display: "Media"
-    prefix: "<gradient:#f43f5e:#ec4899><bold>[Media]</bold></gradient>"
-    chat-color: "<#ffe4e6>"
-    priority: 45
-    home-limit: 8
-    inherits: [mvp]
-    permissions:
-      - fractured.media.disguise
-      - fractured.cosmetic.nick
-      - "fractured.media"
-  helper:
-    display: "Helper"
-    prefix: "<#38bdf8><bold>[Helper]</bold></#38bdf8>"
-    chat-color: "<#e0f2fe>"
-    priority: 55
-    home-limit: 8
-    inherits: [mvp]
-    permissions:
+      - "fractured.admin"
+      - "fractured.core.reload"
+      - "fractured.role.manage"
       - "fractured.staff"
-      - "fractured.staff.menu"
-      - "fractured.staff.status"
-      - "fractured.staff.vanish"
+      - "fractured.staff.alert"
+      - "fractured.staff.*"
       - "fractured.audit.view"
-  mod:
-    display: "Moderator"
-    prefix: "<#a855f7><bold>[Mod]</bold></#a855f7>"
-    chat-color: "<#f3e8ff>"
-    priority: 70
-    home-limit: 10
-    inherits: [helper]
-    permissions:
-      - "fractured.staff.freeze"
-      - "fractured.staff.gamemode"
-      - "fractured.staff.maintenance"
-      - "fractured.staff.maintenance.bypass"
-      - "fractured.staff.broadcast"
-      - "fractured.staff.lagreport"
-      - "fractured.warps.manage"
-      - "fractured.faction.lead"
+      - "fractured.economy.admin"
+      - "fractured.economy.balance.others"
+      - "fractured.warps.create"
+      - "fractured.warps.delete"
+      - "fractured.shards.admin"
+      - "fractured.teleport.request"
+      - "fractured.clan.use"
+      - "fractured.clan.create"
+      - "fractured.clan.delete"
+      - "fractured.clan.setcapital"
+      - "fractured.clan.chat"
+      - "fractured.clan.rtp"
+      - "fractured.clan.war.admin"
+      - "fractured.clanglobal"
+      - "fractured.leader.totem"
+      - "fractured.lobby.admin"
+      - "fractured.lobby.bypass"
+      - "fractured.border.admin"
+      - "fractured.pvp.admin"
+      - "fractured.chat.mute"
+      - "fractured.chat.mute.exempt"
+      - "fractured.performance.bypass"
+      - "fractured.kits.co_owner"
+      - "fractured.kits.admin"
+      - "fractured.kits.moderator"
+      - "fractured.kits.helper"
+      - "fractured.kits.media"
+      - "homes.limit.10"
   admin:
     display: "Admin"
-    prefix: "<#ef4444><bold>[Admin]</bold></#ef4444>"
-    chat-color: "<#ffffff>"
-    priority: 85
-    home-limit: 15
-    inherits: [mod]
+    priority: 80
+    prefix: "<red>✦ Admin</red>"
+    suffix: ""
+    color: red
+    players: []
     permissions:
+      - "fractured.admin"
+      - "fractured.core.reload"
+      - "fractured.staff"
+      - "fractured.staff.alert"
+      - "fractured.staff.*"
+      - "fractured.audit.view"
       - "fractured.economy.admin"
-      - "fractured.unstable.admin"
-      - "fractured.npc.manage"
-      - "fractured.holo.manage"
-      - "fractured.zones.manage"
-      - "fractured.zones.bypass"
-      - "fractured.spawn.manage"
-      - "fractured.airdrop.manage"
-      - "fractured.tag.admin"
-      - "fractured.combat.bypass"
-      - "fractured.war.admin"
-      - "fractured.donate.admin"
-  owner:
-    display: "Owner"
-    prefix: "<gradient:#ff3b3b:#fbbf24><bold>[Owner]</bold></gradient>"
-    chat-color: "<#fef08a>"
-    priority: 100
-    home-limit: 25
-    inherits: [admin]
+      - "fractured.economy.balance.others"
+      - "fractured.warps.create"
+      - "fractured.warps.delete"
+      - "fractured.shards.admin"
+      - "fractured.teleport.request"
+      - "fractured.clan.use"
+      - "fractured.clan.create"
+      - "fractured.clan.setcapital"
+      - "fractured.clan.chat"
+      - "fractured.clan.rtp"
+      - "fractured.clan.war.admin"
+      - "fractured.clanglobal"
+      - "fractured.leader.totem"
+      - "fractured.lobby.admin"
+      - "fractured.lobby.bypass"
+      - "fractured.border.admin"
+      - "fractured.pvp.admin"
+      - "fractured.chat.mute"
+      - "fractured.chat.mute.exempt"
+      - "fractured.performance.bypass"
+      - "fractured.kits.admin"
+      - "homes.limit.10"
+  moderator:
+    display: "Moderator"
+    priority: 70
+    prefix: "<blue>🛡 Mod</blue>"
+    suffix: ""
+    color: blue
+    players: []
     permissions:
-      - "fractured.role.manage"
+      - "fractured.staff"
+      - "fractured.staff.alert"
+      - "fractured.staff.menu"
+      - "fractured.staff.freeze"
+      - "fractured.staff.vanish"
+      - "fractured.staff.teleport"
+      - "fractured.staff.fly"
+      - "fractured.staff.tps"
+      - "fractured.staff.mspt"
+      - "fractured.staff.status"
+      - "fractured.staff.maintenance.bypass"
+      - "fractured.audit.view"
+      - "fractured.chat.mute"
+      - "fractured.chat.mute.exempt"
+      - "fractured.lobby.bypass"
+      - "fractured.kits.moderator"
+      - "homes.limit.5"
+  clan_leader:
+    display: "Clan Leader"
+    priority: 60
+    prefix: "<aqua>⚔ Clan Leader</aqua>"
+    suffix: ""
+    color: aqua
+    players: []
+    permissions:
+      - "fractured.clan.use"
+      - "fractured.clan.create"
+      - "fractured.clan.join"
+      - "fractured.clan.stats"
+      - "fractured.clan.size"
+      - "fractured.clan.home"
+      - "fractured.clan.sethome"
+      - "fractured.clan.delhome"
+      - "fractured.clan.announce"
+      - "fractured.clan.recruit"
+      - "fractured.clan.rank"
+      - "fractured.clan.colour"
+      - "fractured.clan.setcapital"
+      - "fractured.clan.chat"
+      - "fractured.clan.rtp"
+      - "homes.limit.5"
+  helper:
+    display: "Helper"
+    priority: 50
+    prefix: "<green>✦ Helper</green>"
+    suffix: ""
+    color: green
+    players: []
+    permissions:
+      - "fractured.staff"
+      - "fractured.staff.alert"
+      - "fractured.staff.freeze"
+      - "fractured.staff.status"
+      - "fractured.staff.maintenance.bypass"
+      - "fractured.chat.mute"
+      - "fractured.chat.mute.exempt"
+      - "fractured.kits.helper"
+      - "homes.limit.5"
+  media:
+    display: "Media"
+    priority: 40
+    prefix: "<light_purple>▶ Media</light_purple>"
+    suffix: ""
+    color: light_purple
+    players: []
+    permissions:
+      - "fractured.kits.media"
+      - "homes.limit.5"
+  member:
+    display: "Member"
+    priority: 20
+    prefix: "<gray>• Member</gray>"
+    suffix: ""
+    color: white
+    permissions:
+      - "fractured.economy.balance"
+      - "fractured.economy.pay"
+      - "fractured.economy.baltop"
+      - "fractured.economy.balance.others"
+      - "fractured.auction.use"
+      - "fractured.orders.use"
+      - "fractured.sell.use"
+      - "fractured.warps.use"
+      - "fractured.homes.use"
+      - "fractured.homes.set"
+      - "fractured.kits.use"
+      - "fractured.shards.use"
+      - "fractured.settings.use"
+      - "fractured.settings.msg"
+      - "fractured.teleport.request"
+      - "fractured.mailbox.use"
+      - "fractured.role.list"
+      - "fractured.clan.use"
+      - "fractured.clan.join"
+      - "fractured.clan.stats"
+      - "fractured.clan.size"
+      - "fractured.clan.home"
+      - "fractured.clan.sethome"
+      - "fractured.clan.delhome"
+      - "fractured.clan.announce"
+      - "fractured.clan.recruit"
+      - "fractured.clan.rank"
+      - "fractured.clan.colour"
+      - "fractured.clan.chat"
+      - "fractured.clan.rtp"
+      - "fractured.lobby.use"
+      - "homes.limit.3"
