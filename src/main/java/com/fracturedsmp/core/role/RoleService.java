@@ -258,7 +258,7 @@ public final class RoleService {
                     return Map.entry(result.get(), role);
                   }));
     }
-    return CompletableFuture.allOf(lookups.toArray(new CompletableFuture[0]))
+    return CompletableFuture.allOf(lookups.toArray(CompletableFuture[]::new))
         .thenCompose(
             ignored -> {
               Map<UUID, Role> desired = new LinkedHashMap<>();

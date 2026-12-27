@@ -1,56 +1,227 @@
-name: FracturedLobby
+name: FracturedSMP
 version: '${version}'
-main: com.fracturedsmp.lobby.FracturedLobbyPlugin
+main: com.fracturedsmp.FracturedSMPPlugin
 api-version: '1.21'
-description: Next-gen Velocity/BungeeCord Lobby companion for FracturedSMP v4.0.0 with live read-only SMP stats & leaderboards, built-in sidebar/tablist/bossbar, profile GUI, player visibility toggle, double jump, launch pads, and full lobby protection.
-author: FracturedSMP
-softdepend:
-  - PlaceholderAPI
-  - TAB
-  - DeluxeMenus
-  - FancyHolograms
-  - FancyNpcs
-
-commands:
-  fracturedlobby:
-    description: FracturedLobby admin command.
-    usage: /fracturedlobby <status|reload|refresh|setspawn>
-    aliases: [flobby]
-    permission: fracturedlobby.admin
-  servers:
-    description: Open the server selector GUI.
-    usage: /servers
-    aliases: [server, play, hubservers]
-  smp:
-    description: Connect directly to the FracturedSMP server.
-    usage: /smp
-  lobby:
-    description: Teleport back to the lobby spawn.
-    usage: /lobby
-    aliases: [hub, spawn]
-  stats:
-    description: View your live FracturedSMP stats in a GUI.
-    usage: /stats
-    aliases: [profile, smpstats]
-  fly:
-    description: Toggle lobby flight.
-    usage: /fly
-    permission: fracturedlobby.fly
-  setlobbyspawn:
-    description: Set the lobby spawn location to your position.
-    usage: /setlobbyspawn
-    permission: fracturedlobby.admin
-
+load: POSTWORLD
+description: Modular economy, SMP utilities, roles and staff tools for Paper servers.
+authors: [FracturedSMP]
+website: https://github.com/Vsad-Laboratories/fractured-smp-plugin
+softdepend: [LuckPerms]
 permissions:
-  fracturedlobby.admin:
-    description: Manage FracturedLobby config, refresh, and spawn.
-    default: op
-    children:
-      fracturedlobby.build: true
-      fracturedlobby.fly: true
-  fracturedlobby.build:
-    description: Bypass lobby protection and hotbar lock.
-    default: op
-  fracturedlobby.fly:
-    description: Use /fly in the lobby.
-    default: op
+  fractured.admin:
+    description: Access to the /fs admin CLI.
+    default: false
+  fractured.staff:
+    description: Marks a player as staff.
+    default: false
+  fractured.staff.alert:
+    description: Receives staff security alerts.
+    default: false
+  fractured.core.reload:
+    description: Reloads FracturedSMP.
+    default: false
+  fractured.role.manage:
+    description: Manages staff roles.
+    default: false
+  fractured.role.list:
+    description: Lists roles for yourself, a player, or everyone.
+    default: true
+  fractured.audit.view:
+    description: Views the audit log.
+    default: false
+  fractured.economy.balance:
+    default: true
+  fractured.economy.balance.others:
+    default: true
+  fractured.economy.pay:
+    default: true
+  fractured.economy.baltop:
+    default: true
+  fractured.economy.admin:
+    default: false
+  fractured.auction.use:
+    default: true
+  fractured.orders.use:
+    default: true
+  fractured.sell.use:
+    description: Use /sell to sell items.
+    default: true
+  fractured.warps.use:
+    default: true
+  fractured.warps.create:
+    default: false
+  fractured.warps.delete:
+    default: false
+  fractured.homes.use:
+    default: true
+  fractured.homes.set:
+    default: true
+  fractured.kits.use:
+    default: true
+  fractured.kits.co_owner:
+    description: Claim the Co-Owner kit.
+    default: false
+  fractured.kits.admin:
+    description: Claim the Admin kit.
+    default: false
+  fractured.kits.moderator:
+    description: Claim the Moderator kit.
+    default: false
+  fractured.kits.helper:
+    description: Claim the Helper kit.
+    default: false
+  fractured.kits.media:
+    description: Claim the Media kit.
+    default: false
+  fractured.shards.use:
+    default: true
+  fractured.shards.admin:
+    default: false
+  fractured.settings.use:
+    default: true
+  fractured.settings.msg:
+    default: true
+  fractured.auth.register:
+    default: true
+  fractured.auth.login:
+    default: true
+  fractured.teleport.request:
+    default: true
+  fractured.mailbox.use:
+    default: true
+  fractured.clan.use:
+    description: Base clan command access.
+    default: true
+  fractured.clan.create:
+    description: Create clans.
+    default: true
+  fractured.clan.delete:
+    description: Delete clans.
+    default: true
+  fractured.clan.transfer:
+    description: Transfer clan leadership.
+    default: true
+  fractured.clan.join:
+    description: Join clans.
+    default: true
+  fractured.clan.leave:
+    description: Leave clans.
+    default: true
+  fractured.clan.stats:
+    description: View clan stats.
+    default: true
+  fractured.clan.size:
+    description: View clan size.
+    default: true
+  fractured.clan.home:
+    description: Teleport to clan homes.
+    default: true
+  fractured.clan.sethome:
+    description: Set clan homes.
+    default: true
+  fractured.clan.delhome:
+    description: Delete clan homes.
+    default: true
+  fractured.clan.announce:
+    description: Send clan announcements.
+    default: true
+  fractured.clan.recruit:
+    description: Recruit clan members.
+    default: true
+  fractured.clan.rank:
+    description: Manage clan ranks.
+    default: true
+  fractured.clan.colour:
+    description: Set the clan colour.
+    default: true
+  fractured.clan.setcapital:
+    description: Set the clan capital.
+    default: true
+  fractured.clan.chat:
+    description: Use clan rank chat.
+    default: true
+  fractured.clan.rtp:
+    description: Random teleport inside the clan dimension.
+    default: true
+  fractured.clan.war.admin:
+    description: Enable or disable clan wars.
+    default: false
+  fractured.leader.totem:
+    description: Give the special clan leader totem.
+    default: false
+  fractured.leader.dimension-teleport:
+    description: Use /tpend and /tpnether.
+    default: false
+  fractured.lobby.use:
+    description: Teleport to the lobby.
+    default: true
+  fractured.lobby.admin:
+    description: Set the lobby spawn.
+    default: false
+  fractured.lobby.bypass:
+    description: Bypasses all lobby protections.
+    default: false
+  fractured.border.admin:
+    description: Control world borders.
+    default: false
+  fractured.pvp.admin:
+    description: Toggle global PvP.
+    default: false
+  fractured.chat.mute:
+    description: Mute and unmute players in chat.
+    default: false
+  fractured.chat.mute.exempt:
+    description: Cannot be muted.
+    default: false
+  fractured.performance.bypass:
+    description: Bypasses performance protections.
+    default: false
+  fractured.staff.menu:
+    default: false
+  fractured.staff.freeze:
+    default: false
+  fractured.staff.vanish:
+    default: false
+  fractured.staff.vanish.see:
+    description: Can see all vanished staff.
+    default: false
+  fractured.staff.gamemode:
+    default: false
+  fractured.staff.gamemode.others:
+    default: false
+  fractured.staff.broadcast:
+    default: false
+  fractured.staff.teleport:
+    description: Teleport yourself or other players.
+    default: false
+  fractured.staff.fly:
+    description: Toggle flight.
+    default: false
+  fractured.staff.heal:
+    description: Heal players.
+    default: false
+  fractured.staff.feed:
+    description: Feed players.
+    default: false
+  fractured.staff.tps:
+    default: false
+  fractured.staff.mspt:
+    default: false
+  fractured.staff.lagreport:
+    default: false
+  fractured.staff.status:
+    default: false
+  fractured.staff.maintenance:
+    default: false
+  fractured.staff.maintenance.bypass:
+    description: Can join while maintenance mode is active.
+    default: false
+  homes.limit.3:
+    description: Allows three homes.
+    default: false
+  homes.limit.5:
+    description: Allows five homes.
+    default: false
+  homes.limit.10:
+    description: Allows ten homes.
+    default: false

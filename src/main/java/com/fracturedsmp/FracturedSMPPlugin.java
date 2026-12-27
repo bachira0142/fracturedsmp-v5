@@ -82,7 +82,7 @@ public final class FracturedSMPPlugin extends JavaPlugin {
 
   @Override
   public void onEnable() {
-    PluginLog.banner(getLogger(), "FracturedSMP " + getDescription().getVersion() + " starting");
+    PluginLog.banner(getLogger(), "FracturedSMP " + getPluginMeta().getVersion() + " starting");
     timings = new TimingRegistry();
     scheduler = new Scheduler(this);
     rateLimiter = new RateLimiter();

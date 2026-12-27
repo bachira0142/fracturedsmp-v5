@@ -131,7 +131,7 @@ public final class AdminCli {
     header(sender, "FracturedSMP CLI");
     send(
         sender,
-        "<gray>Version: <white>" + plugin.getDescription().getVersion() + "</white></gray>");
+        "<gray>Version: <white>" + plugin.getPluginMeta().getVersion() + "</white></gray>");
     send(
         sender,
         "<white>/fs status</white> <dark_gray>·</dark_gray> <gray>Server and plugin health</gray>");
@@ -167,7 +167,7 @@ public final class AdminCli {
     send(
         sender,
         "<gray>Plugin: <white>FracturedSMP "
-            + plugin.getDescription().getVersion()
+            + plugin.getPluginMeta().getVersion()
             + "</white></gray>");
     send(sender, "<gray>Server: <white>" + Bukkit.getVersion() + "</white></gray>");
     send(sender, "<gray>Storage: <white>" + plugin.storage().type().id() + "</white></gray>");
