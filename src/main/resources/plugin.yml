@@ -1,56 +1,44 @@
 name: FracturedLobby
 version: '${version}'
-main: com.fracturedlobby.FracturedLobbyPlugin
+main: com.fracturedsmp.lobby.FracturedLobbyPlugin
 api-version: '1.21'
-description: Velocity/BungeeCord Lobby plugin integrated with FracturedSMP v3.5.0 external database.
-author: FracturedNetwork
+description: Velocity/BungeeCord Lobby companion for FracturedSMP v4.0.0 with read-only SMP leaderboards, vanish-aware counts, per-player stats, proxy server selector, and lobby protection.
+author: FracturedSMP
 softdepend:
   - PlaceholderAPI
-  - Citizens
-  - floodgate
   - TAB
-  - LuckPerms
+  - DeluxeMenus
+  - FancyHolograms
+  - FancyNpcs
 
 commands:
-  lobby:
-    description: Main FracturedLobby administration command.
-    usage: /lobby <reload|holo|npc|setspawn|stats>
-    permission: fracturedlobby.admin
+  fracturedlobby:
+    description: FracturedLobby admin command.
+    usage: /fracturedlobby <status|reload|refresh|setspawn>
     aliases: [flobby]
+    permission: fracturedlobby.admin
   servers:
-    description: Open the server selector menu.
+    description: Open the server selector GUI.
     usage: /servers
-    aliases: [server, hubservers, play]
+    aliases: [server, play, hubservers]
+  smp:
+    description: Connect directly to the FracturedSMP server.
+    usage: /smp
+  lobby:
+    description: Teleport back to the lobby spawn.
+    usage: /lobby
+    aliases: [hub, spawn]
   setlobbyspawn:
-    description: Set the lobby spawn point to your current location.
+    description: Set the lobby spawn location to your position.
     usage: /setlobbyspawn
-    permission: fracturedlobby.setspawn
+    permission: fracturedlobby.admin
 
 permissions:
   fracturedlobby.admin:
-    description: Grants access to all FracturedLobby admin commands.
+    description: Manage FracturedLobby config and spawn.
     default: op
     children:
-      fracturedlobby.reload: true
-      fracturedlobby.holo: true
-      fracturedlobby.npc: true
-      fracturedlobby.setspawn: true
       fracturedlobby.build: true
-  fracturedlobby.reload:
-    description: Reload FracturedLobby configuration.
-    default: op
-  fracturedlobby.holo:
-    description: Manage leaderboard holograms.
-    default: op
-  fracturedlobby.npc:
-    description: Manage Citizens NPC bindings.
-    default: op
-  fracturedlobby.setspawn:
-    description: Set the lobby spawn location.
-    default: op
   fracturedlobby.build:
-    description: Bypass lobby protection and inventory locking.
+    description: Bypass lobby protection and hotbar lock.
     default: op
-  fracturedlobby.doublejump:
-    description: Allow double-jumping in the lobby.
-    default: true

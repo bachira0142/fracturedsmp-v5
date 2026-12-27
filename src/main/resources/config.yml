@@ -1,275 +1,91 @@
-# FracturedLobby v1.2.0 Configuration
-# Integrates with FracturedSMP v3.5.0 external MySQL or SQLite database.
+# FracturedLobby v4.0.0 — Pre-wired for FracturedSMP v4.0.0
+# Reads players, clans, and player_roles (READ ONLY) from your FracturedSMP database
+# and bridges players between Lobby and SMP via Velocity / BungeeCord.
 
 database:
-  # Supported types: MYSQL, SQLITE
+  enabled: true
+  # MYSQL (recommended for separate Velocity Lobby + SMP servers) or SQLITE (same-machine testing)
   type: MYSQL
-  mysql:
-    host: "127.0.0.1"
-    port: 3306
-    database: "fractured_smp"
-    username: "root"
-    password: "changeme"
-    use-ssl: false
-    parameters: "useUnicode=true&characterEncoding=utf8&autoReconnect=true"
-  sqlite:
-    # Absolute or relative path to FracturedSMP's SQLite database file
-    file: "../FracturedSMP/plugins/FracturedSMP/database.db"
-  tables:
-    players: "players"
-    clans: "clans"
-  pool:
-    maximum-pool-size: 6
-    minimum-idle: 2
-    connection-timeout-ms: 5000
-    idle-timeout-ms: 300000
-    max-lifetime-ms: 1800000
-  refresh-seconds: 30
-
-# Configurable leaderboards querying FracturedSMP v3.5.0 tables
-leaderboards:
-  kills:
-    type: PLAYER_STAT
-    table: "players"
-    name-column: "name"
-    value-column: "kills"
-    divisor: 1.0
-    decimals: 0
-    prefix: ""
-    suffix: ""
-    limit: 10
-    title: "<gradient:#ff5555:#ffaa00><bold>TOP KILLS</bold></gradient>"
-    entry-format: "<gray>#{rank}</gray> <white>{name}</white> <dark_gray>-</dark_gray> <red>{value}</red>"
-    empty-format: "<gray>#{rank}</gray> <dark_gray>---</dark_gray>"
-    item-material: "NETHERITE_SWORD"
-
-  deaths:
-    type: PLAYER_STAT
-    table: "players"
-    name-column: "name"
-    value-column: "deaths"
-    divisor: 1.0
-    decimals: 0
-    prefix: ""
-    suffix: ""
-    limit: 10
-    title: "<gradient:#aaaaaa:#ff5555><bold>TOP DEATHS</bold></gradient>"
-    entry-format: "<gray>#{rank}</gray> <white>{name}</white> <dark_gray>-</dark_gray> <gray>{value}</gray>"
-    empty-format: "<gray>#{rank}</gray> <dark_gray>---</dark_gray>"
-    item-material: "SKELETON_SKULL"
-
-  balance:
-    type: PLAYER_STAT
-    table: "players"
-    name-column: "name"
-    value-column: "balance_cents"
-    divisor: 100.0
-    decimals: 2
-    prefix: "$"
-    suffix: ""
-    limit: 10
-    title: "<gradient:#55ff55:#00aa00><bold>TOP BALANCE</bold></gradient>"
-    entry-format: "<gray>#{rank}</gray> <white>{name}</white> <dark_gray>-</dark_gray> <green>{value}</green>"
-    empty-format: "<gray>#{rank}</gray> <dark_gray>---</dark_gray>"
-    item-material: "EMERALD"
-
-  playtime:
-    type: PLAYER_STAT
-    table: "players"
-    name-column: "name"
-    value-column: "playtime_seconds"
-    divisor: 3600.0
-    decimals: 1
-    prefix: ""
-    suffix: "h"
-    limit: 10
-    title: "<gradient:#55ffff:#00aaaa><bold>TOP PLAYTIME</bold></gradient>"
-    entry-format: "<gray>#{rank}</gray> <white>{name}</white> <dark_gray>-</dark_gray> <aqua>{value}</aqua>"
-    empty-format: "<gray>#{rank}</gray> <dark_gray>---</dark_gray>"
-    item-material: "CLOCK"
-
-  shards:
-    type: PLAYER_STAT
-    table: "players"
-    name-column: "name"
-    value-column: "shards"
-    divisor: 1.0
-    decimals: 0
-    prefix: ""
-    suffix: ""
-    limit: 10
-    title: "<gradient:#aa55ff:#ff55ff><bold>TOP SHARDS</bold></gradient>"
-    entry-format: "<gray>#{rank}</gray> <white>{name}</white> <dark_gray>-</dark_gray> <light_purple>{value}</light_purple>"
-    empty-format: "<gray>#{rank}</gray> <dark_gray>---</dark_gray>"
-    item-material: "AMETHYST_SHARD"
-
-  clans:
-    type: CLAN_MEMBERS
-    table: "clans"
-    name-column: "display_name"
-    fallback-name-column: "name"
-    prefix-column: "prefix"
-    color-column: "color"
-    members-column: "members"
-    divisor: 1.0
-    decimals: 0
-    prefix: ""
-    suffix: " members"
-    limit: 10
-    title: "<gradient:#ffaa00:#ffff55><bold>TOP CLANS</bold></gradient>"
-    entry-format: "<gray>#{rank}</gray> <white>{name}</white> <dark_gray>-</dark_gray> <gold>{value}</gold>"
-    empty-format: "<gray>#{rank}</gray> <dark_gray>---</dark_gray>"
-    item-material: "SHIELD"
+  host: "127.0.0.1"
+  port: 3306
+  name: "fracturedsmp"
+  username: "lobby_reader"
+  password: ""
+  use-ssl: false
+  timeout-seconds: 5
+  pool-size: 4
+  sqlite-file: "../smp/fracturedsmp/fracturedsmp.db"
 
 proxy:
-  poll-interval-seconds: 10
-  connect-cooldown-seconds: 2
+  # Exact server name from velocity.toml [servers] for /smp and the default selector button
   default-smp-server: "smp"
+  # Servers polled every 10 seconds for %fracturedlobby_online_<server>% and GUI lore
+  tracked-servers:
+    - "smp"
+    - "lobby"
+  connect-cooldown-seconds: 2
+  connecting-message: "<#3fe0d0>✦ <gray>Sending you to <white>{server}</white>..."
+  cooldown-message: "<red>Please wait a moment before switching servers again."
 
-selector-gui:
-  title: "<dark_gray><bold>Fractured Network</bold></dark_gray>"
-  size: 27
-  filler-material: "BLACK_STAINED_GLASS_PANE"
-  bedrock-title: "Fractured Network"
-  bedrock-content: "Select a server to join ({network_online} players online):"
+leaderboards:
+  refresh-seconds: 30
+  size: 10
+  currency-symbol: "$"
+  # Names hidden from player boards (staff, test accounts). Case-insensitive.
+  exclude-names: []
+  # Hide currently vanished staff from player leaderboards when true.
+  exclude-vanished: false
+  empty-name: "-"
+  empty-value: ""
+  # Used by %fracturedlobby_top_<board>_<rank>%
+  format: "{name} - {value}"
 
-servers:
-  smp:
-    proxy-name: "smp"
-    slot: 13
-    material: "GRASS_BLOCK"
-    display-name: "<gradient:#55ff55:#00aa55><bold>Fractured SMP</bold></gradient>"
-    lore:
-      - "<gray>Custom clans, economy, shards, and PvP!</gray>"
-      - ""
-      - "<gray>Online: <green>{online}</green></gray>"
-      - ""
-      - "<yellow>Click to connect!</yellow>"
-    bedrock-button: "Fractured SMP ({online} online)"
-    bedrock-icon-type: "PATH"
-    bedrock-icon: "textures/blocks/grass_side_carried.png"
-
-hotbar:
-  compass:
-    enabled: true
-    slot: 0
-    material: "COMPASS"
-    name: "<aqua><bold>Server Selector</bold> <gray>(Right-Click)</gray>"
-    lore:
-      - "<gray>Choose a realm to join on the network.</gray>"
-  visibility:
-    enabled: true
-    slot: 8
-    cooldown-seconds: 1
-    visible-material: "LIME_DYE"
-    visible-name: "<green><bold>Players: Visible</bold> <gray>(Right-Click)</gray>"
-    visible-lore:
-      - "<gray>Click to hide other lobby players for higher FPS.</gray>"
-    hidden-material: "GRAY_DYE"
-    hidden-name: "<gray><bold>Players: Hidden</bold> <gray>(Right-Click)</gray>"
-    hidden-lore:
-      - "<gray>Click to show other lobby players again.</gray>"
-
-holograms:
-  item-display-enabled: true
-  item-y-offset: 2.35
-  item-scale: 0.75
-  line-width: 240
-  background-argb: 1610612736 # 0x60000000 translucent dark background
-  billboard: "CENTER"
-  shadowed: true
-  see-through: false
-  footer: "<dark_gray>Updates every 30s • FracturedSMP</dark_gray>"
-
-npcs:
-  click-cooldown-seconds: 2
-
-scoreboard:
-  enabled: true
-  update-interval-ticks: 20
-  title: "<gradient:#55ffff:#aa55ff><bold>FRACTURED</bold></gradient> <white><bold>LOBBY</bold></white>"
-  lines:
-    - "<dark_gray>                    </dark_gray>"
-    - "<aqua><bold>Network</bold></aqua>"
-    - "<gray> ▸ Online: <white>{network_online}</white></gray>"
-    - "<gray> ▸ SMP: <green>{smp_online}</green></gray>"
-    - " "
-    - "<light_purple><bold>SMP Profile</bold></light_purple>"
-    - "<gray> ▸ Balance: <green>{player_balance}</green></gray>"
-    - "<gray> ▸ Shards: <light_purple>{player_shards}</light_purple></gray>"
-    - "<gray> ▸ Kills: <red>{player_kills}</red> <dark_gray>|</dark_gray> Deaths: <gray>{player_deaths}</gray></gray>"
-    - "<gray> ▸ Playtime: <aqua>{player_playtime}</aqua></gray>"
-    - "<gray> ▸ Clan: <gold>{player_clan}</gold></gray>"
-    - "  "
-    - "<yellow>play.fracturedsmp.net</yellow>"
-
-tablist:
-  enabled: true
-  update-interval-ticks: 40
-  header:
-    - ""
-    - "<gradient:#55ffff:#aa55ff><bold>FRACTURED NETWORK</bold></gradient>"
-    - "<gray>Lobby • <white>{network_online}</white> Online Across Network</gray>"
-    - ""
-  footer:
-    - ""
-    - "<gray>SMP Online: <green>{smp_online}</green> <dark_gray>|</dark_gray> Shards: <light_purple>{player_shards}</light_purple></gray>"
-    - "<yellow>play.fracturedsmp.net</yellow>"
-    - ""
-
-protection:
+lobby:
+  protection-enabled: true
   teleport-on-join: true
-  teleport-on-respawn: true
-  adventure-mode-on-join: true
-  void-y-threshold: -10.0
+  force-adventure-mode: true
+  void-rescue-y: 0.0
   disable-pvp: true
   disable-damage: true
   disable-hunger: true
-  disable-block-break: true
-  disable-block-place: true
-  disable-item-drop: true
-  disable-item-pickup: true
-  disable-physical-interact: true
-  disable-weather: true
-  time-lock-enabled: true
-  locked-time: 6000
+  protect-blocks: true
+  protect-item-drop: true
+  protect-item-pickup: true
+  lock-weather: true
+  spawn:
+    world: ""
+    x: 0.5
+    y: 65.0
+    z: 0.5
+    yaw: 0.0
+    pitch: 0.0
 
-double-jump:
+join-compass:
   enabled: true
-  velocity-y: 0.9
-  velocity-forward: 1.15
-  cooldown-ms: 1200
-  sound: "minecraft:entity.bat.takeoff"
-  sound-volume: 0.7
-  sound-pitch: 1.2
-  particle: "CLOUD"
-  particle-count: 14
+  slot: 4
+  material: COMPASS
+  name: "<gradient:#3fe0d0:#7c5cff><bold>Server Selector</bold></gradient> <gray>(Right Click)"
+  lore:
+    - "<gray>Right-click to choose a server!"
+  # Use "servers" for the built-in GUI, or "dm open servers" if you prefer DeluxeMenus.
+  command: "servers"
 
-spawn:
-  world: "world"
-  x: 0.5
-  y: 65.0
-  z: 0.5
-  yaw: 0.0
-  pitch: 0.0
-
-messages:
-  prefix: "<gradient:#55ffff:#aa55ff><bold>Lobby</bold></gradient> <dark_gray>»</dark_gray> "
-  no-permission: "{prefix}<red>You do not have permission to do that.</red>"
-  player-only: "{prefix}<red>Only players can execute this command.</red>"
-  reloaded: "{prefix}<green>Configuration, leaderboards, and holograms reloaded.</green>"
-  spawn-set: "{prefix}<green>Lobby spawn updated to your current location.</green>"
-  connecting: "{prefix}<gray>Sending you to <aqua>{server}</aqua>...</gray>"
-  connect-cooldown: "{prefix}<red>Please wait {seconds}s before switching servers again.</red>"
-  npc-cooldown: "{prefix}<red>Please wait before interacting with this NPC again.</red>"
-  visibility-shown: "{prefix}<green>Lobby players are now visible.</green>"
-  visibility-hidden: "{prefix}<gray>Lobby players are now hidden for better FPS.</gray>"
-  visibility-cooldown: "{prefix}<red>Please wait before toggling player visibility again.</red>"
-  holo-created: "{prefix}<green>Created hologram <white>#{id}</white> for board <aqua>{board}</aqua>.</green>"
-  holo-removed: "{prefix}<yellow>Removed <white>{count}</white> hologram(s) within <white>{radius}</white> blocks.</yellow>"
-  holo-refreshed: "{prefix}<green>Refreshed all leaderboard holograms.</green>"
-  holo-unknown-board: "{prefix}<red>Unknown leaderboard <white>{board}</white>. Available: <gray>{boards}</gray></red>"
-  npc-bound: "{prefix}<green>Bound Citizens NPC <white>#{id}</white> to action <aqua>{action}</aqua>.</green>"
-  npc-unbound: "{prefix}<yellow>Unbound Citizens NPC <white>#{id}</white>.</yellow>"
-  npc-not-bound: "{prefix}<red>Citizens NPC <white>#{id}</white> has no binding.</red>"
-  npc-invalid-action: "{prefix}<red>Invalid action. Use <white>server:<name></white>, <white>player:<cmd></white>, or <white>console:<cmd></white>.</red>"
+selector:
+  title: "<gradient:#3fe0d0:#7c5cff><bold>✦ FRACTURED NETWORK ✦</bold></gradient>"
+  rows: 3
+  servers:
+    smp:
+      slot: 13
+      material: NETHERITE_SWORD
+      name: "<gradient:#ef4444:#fbbf24><bold>⚔ FracturedSMP</bold></gradient>"
+      target-server: "smp"
+      lore:
+        - "<dark_gray>━━━━━━━━━━━━━━━━━━━"
+        - "<gray>Public Unstable SMP (1.21.11)"
+        - "<yellow>• <white>Clans & Dimension Wars"
+        - "<aqua>• <white>Player Economy, AH & Orders"
+        - "<green>• <white>100% Fair Play"
+        - ""
+        - "<gray>Online: <green>{online_visible}"
+        - "<dark_gray>━━━━━━━━━━━━━━━━━━━"
+        - "<#3fe0d0>▸ Click to join!"

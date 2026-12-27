@@ -1,0 +1,98 @@
+# FracturedLobby v4.0.0: copy-paste commands for the LOBBY server (matched to FracturedSMP v4.0.0).
+# ---------------------------------------------------------------------------
+# 1) VERIFY CONNECTION FIRST
+/fracturedlobby status
+/papi parse me %fracturedlobby_top_balance_1_name%
+/papi parse me %fracturedlobby_player_role%
+/papi parse me %fracturedlobby_online_smp%
+/papi parse me %fracturedlobby_online_smp_visible%
+
+# ---------------------------------------------------------------------------
+# 2) LEADERBOARD HOLOGRAMS (FancyHolograms)
+#    After creating each board, set updateTextInterval to ~30s.
+
+# --- Richest Players (balance) ---
+/hologram create text top_balance
+/hologram edit top_balance setLine 1 <gold><bold>Richest Players</bold>
+/hologram edit top_balance addLine <gray>Live from FracturedSMP
+/hologram edit top_balance addLine <yellow>1. <white>%fracturedlobby_top_balance_1_name% <dark_gray>- <green>%fracturedlobby_top_balance_1_value%
+/hologram edit top_balance addLine <yellow>2. <white>%fracturedlobby_top_balance_2_name% <dark_gray>- <green>%fracturedlobby_top_balance_2_value%
+/hologram edit top_balance addLine <yellow>3. <white>%fracturedlobby_top_balance_3_name% <dark_gray>- <green>%fracturedlobby_top_balance_3_value%
+/hologram edit top_balance addLine <yellow>4. <white>%fracturedlobby_top_balance_4_name% <dark_gray>- <green>%fracturedlobby_top_balance_4_value%
+/hologram edit top_balance addLine <yellow>5. <white>%fracturedlobby_top_balance_5_name% <dark_gray>- <green>%fracturedlobby_top_balance_5_value%
+/hologram edit top_balance addLine <yellow>6. <white>%fracturedlobby_top_balance_6_name% <dark_gray>- <green>%fracturedlobby_top_balance_6_value%
+/hologram edit top_balance addLine <yellow>7. <white>%fracturedlobby_top_balance_7_name% <dark_gray>- <green>%fracturedlobby_top_balance_7_value%
+/hologram edit top_balance addLine <yellow>8. <white>%fracturedlobby_top_balance_8_name% <dark_gray>- <green>%fracturedlobby_top_balance_8_value%
+/hologram edit top_balance addLine <yellow>9. <white>%fracturedlobby_top_balance_9_name% <dark_gray>- <green>%fracturedlobby_top_balance_9_value%
+/hologram edit top_balance addLine <yellow>10. <white>%fracturedlobby_top_balance_10_name% <dark_gray>- <green>%fracturedlobby_top_balance_10_value%
+
+# --- Top Killers (kills) ---
+/hologram create text top_kills
+/hologram edit top_kills setLine 1 <red><bold>Top Killers</bold>
+/hologram edit top_kills addLine <gray>Live from FracturedSMP
+/hologram edit top_kills addLine <yellow>1. <white>%fracturedlobby_top_kills_1_name% <dark_gray>- <red>%fracturedlobby_top_kills_1_value%
+/hologram edit top_kills addLine <yellow>2. <white>%fracturedlobby_top_kills_2_name% <dark_gray>- <red>%fracturedlobby_top_kills_2_value%
+/hologram edit top_kills addLine <yellow>3. <white>%fracturedlobby_top_kills_3_name% <dark_gray>- <red>%fracturedlobby_top_kills_3_value%
+/hologram edit top_kills addLine <yellow>4. <white>%fracturedlobby_top_kills_4_name% <dark_gray>- <red>%fracturedlobby_top_kills_4_value%
+/hologram edit top_kills addLine <yellow>5. <white>%fracturedlobby_top_kills_5_name% <dark_gray>- <red>%fracturedlobby_top_kills_5_value%
+/hologram edit top_kills addLine <yellow>6. <white>%fracturedlobby_top_kills_6_name% <dark_gray>- <red>%fracturedlobby_top_kills_6_value%
+/hologram edit top_kills addLine <yellow>7. <white>%fracturedlobby_top_kills_7_name% <dark_gray>- <red>%fracturedlobby_top_kills_7_value%
+/hologram edit top_kills addLine <yellow>8. <white>%fracturedlobby_top_kills_8_name% <dark_gray>- <red>%fracturedlobby_top_kills_8_value%
+/hologram edit top_kills addLine <yellow>9. <white>%fracturedlobby_top_kills_9_name% <dark_gray>- <red>%fracturedlobby_top_kills_9_value%
+/hologram edit top_kills addLine <yellow>10. <white>%fracturedlobby_top_kills_10_name% <dark_gray>- <red>%fracturedlobby_top_kills_10_value%
+
+# --- Most Playtime (playtime) ---
+/hologram create text top_playtime
+/hologram edit top_playtime setLine 1 <aqua><bold>Most Playtime</bold>
+/hologram edit top_playtime addLine <gray>Live from FracturedSMP
+/hologram edit top_playtime addLine <yellow>1. <white>%fracturedlobby_top_playtime_1_name% <dark_gray>- <aqua>%fracturedlobby_top_playtime_1_value%
+/hologram edit top_playtime addLine <yellow>2. <white>%fracturedlobby_top_playtime_2_name% <dark_gray>- <aqua>%fracturedlobby_top_playtime_2_value%
+/hologram edit top_playtime addLine <yellow>3. <white>%fracturedlobby_top_playtime_3_name% <dark_gray>- <aqua>%fracturedlobby_top_playtime_3_value%
+/hologram edit top_playtime addLine <yellow>4. <white>%fracturedlobby_top_playtime_4_name% <dark_gray>- <aqua>%fracturedlobby_top_playtime_4_value%
+/hologram edit top_playtime addLine <yellow>5. <white>%fracturedlobby_top_playtime_5_name% <dark_gray>- <aqua>%fracturedlobby_top_playtime_5_value%
+/hologram edit top_playtime addLine <yellow>6. <white>%fracturedlobby_top_playtime_6_name% <dark_gray>- <aqua>%fracturedlobby_top_playtime_6_value%
+/hologram edit top_playtime addLine <yellow>7. <white>%fracturedlobby_top_playtime_7_name% <dark_gray>- <aqua>%fracturedlobby_top_playtime_7_value%
+/hologram edit top_playtime addLine <yellow>8. <white>%fracturedlobby_top_playtime_8_name% <dark_gray>- <aqua>%fracturedlobby_top_playtime_8_value%
+/hologram edit top_playtime addLine <yellow>9. <white>%fracturedlobby_top_playtime_9_name% <dark_gray>- <aqua>%fracturedlobby_top_playtime_9_value%
+/hologram edit top_playtime addLine <yellow>10. <white>%fracturedlobby_top_playtime_10_name% <dark_gray>- <aqua>%fracturedlobby_top_playtime_10_value%
+
+# --- Top Shards (shards) ---
+/hologram create text top_shards
+/hologram edit top_shards setLine 1 <light_purple><bold>Top Shards</bold>
+/hologram edit top_shards addLine <gray>Live from FracturedSMP
+/hologram edit top_shards addLine <yellow>1. <white>%fracturedlobby_top_shards_1_name% <dark_gray>- <light_purple>%fracturedlobby_top_shards_1_value%
+/hologram edit top_shards addLine <yellow>2. <white>%fracturedlobby_top_shards_2_name% <dark_gray>- <light_purple>%fracturedlobby_top_shards_2_value%
+/hologram edit top_shards addLine <yellow>3. <white>%fracturedlobby_top_shards_3_name% <dark_gray>- <light_purple>%fracturedlobby_top_shards_3_value%
+/hologram edit top_shards addLine <yellow>4. <white>%fracturedlobby_top_shards_4_name% <dark_gray>- <light_purple>%fracturedlobby_top_shards_4_value%
+/hologram edit top_shards addLine <yellow>5. <white>%fracturedlobby_top_shards_5_name% <dark_gray>- <light_purple>%fracturedlobby_top_shards_5_value%
+
+# --- Largest Clans (clans) ---
+/hologram create text top_clans
+/hologram edit top_clans setLine 1 <gold><bold>Top Clans</bold>
+/hologram edit top_clans addLine <gray>By Member Count
+/hologram edit top_clans addLine <yellow>1. <white>%fracturedlobby_top_clans_1_name% <dark_gray>- <green>%fracturedlobby_top_clans_1_value% members
+/hologram edit top_clans addLine <yellow>2. <white>%fracturedlobby_top_clans_2_name% <dark_gray>- <green>%fracturedlobby_top_clans_2_value% members
+/hologram edit top_clans addLine <yellow>3. <white>%fracturedlobby_top_clans_3_name% <dark_gray>- <green>%fracturedlobby_top_clans_3_value% members
+
+# --- Most Deaths (deaths) ---
+/hologram create text top_deaths
+/hologram edit top_deaths setLine 1 <gray><bold>Most Deaths</bold>
+/hologram edit top_deaths addLine <gray>Live from FracturedSMP
+/hologram edit top_deaths addLine <yellow>1. <white>%fracturedlobby_top_deaths_1_name% <dark_gray>- <gray>%fracturedlobby_top_deaths_1_value%
+/hologram edit top_deaths addLine <yellow>2. <white>%fracturedlobby_top_deaths_2_name% <dark_gray>- <gray>%fracturedlobby_top_deaths_2_value%
+/hologram edit top_deaths addLine <yellow>3. <white>%fracturedlobby_top_deaths_3_name% <dark_gray>- <gray>%fracturedlobby_top_deaths_3_value%
+/hologram edit top_deaths addLine <yellow>4. <white>%fracturedlobby_top_deaths_4_name% <dark_gray>- <gray>%fracturedlobby_top_deaths_4_value%
+/hologram edit top_deaths addLine <yellow>5. <white>%fracturedlobby_top_deaths_5_name% <dark_gray>- <gray>%fracturedlobby_top_deaths_5_value%
+
+# ---------------------------------------------------------------------------
+# 3) NPCs (FancyNpcs) — Works directly with Velocity (bungee-plugin-message-channel = true)
+/npc create smp_npc
+/npc action smp_npc ANY_CLICK add player_command smp
+/hologram create text smp_npc_title
+/hologram edit smp_npc_title setLine 1 <green><bold>FracturedSMP
+/hologram edit smp_npc_title addLine <gray>Online: <green>%fracturedlobby_online_smp_visible%
+/hologram edit smp_npc_title addLine <yellow>Click to join!
+/hologram edit smp_npc_title linkWithNpc smp_npc
+
+/npc create selector_npc
+/npc action selector_npc ANY_CLICK add player_command servers

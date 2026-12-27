@@ -1,54 +1,44 @@
-name: Build & Verify FracturedLobby v1.2.0
+name: Build FracturedLobby v4.0.0
 
 on:
   push:
     branches: [ main, master ]
   pull_request:
-    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Set up JDK 21 (Temurin)
+      - name: Set up Java 21 (Temurin)
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Gradle 8.12
+      - name: Setup Gradle 8.12
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.12'
 
-      - name: Run Unit Tests & Build Shaded JAR
+      - name: Run tests and build shaded jar
         run: gradle test shadowJar --no-daemon --stacktrace
 
-      - name: Verify Shaded HikariCP & JDBC Drivers
+      - name: Verify shaded HikariCP and JDBC drivers
         run: |
-          JAR="build/libs/FracturedLobby-1.2.0.jar"
+          JAR="build/libs/FracturedLobby-4.0.0.jar"
           test -f "$JAR"
-          jar tf "$JAR" | grep -q "com/fracturedlobby/libs/hikari/HikariDataSource.class"
-          jar tf "$JAR" | grep -q "org/sqlite/JDBC.class"
+          jar tf "$JAR" | grep -q "com/fracturedsmp/lobby/libs/hikari/HikariDataSource.class"
           jar tf "$JAR" | grep -q "com/mysql/cj/jdbc/Driver.class"
+          jar tf "$JAR" | grep -q "org/sqlite/JDBC.class"
           jar tf "$JAR" | grep -q "META-INF/services/java.sql.Driver"
-          echo "VERIFIED: FracturedLobby-1.2.0.jar is intact and production-ready!"
+          echo "VERIFIED: FracturedLobby-4.0.0.jar is production-ready!"
 
-      - name: Upload JUnit Test Report
-        if: always()
+      - name: Upload FracturedLobby jar
         uses: actions/upload-artifact@v5
         with:
-          name: junit-test-report
-          path: build/reports/tests/test/
-          if-no-files-found: ignore
-
-      - name: Upload FracturedLobby-1.2.0.jar
-        uses: actions/upload-artifact@v5
-        with:
-          name: FracturedLobby-1.2.0-jar
-          path: build/libs/FracturedLobby-1.2.0.jar
+          name: FracturedLobby-4.0.0-jar
+          path: build/libs/FracturedLobby-4.0.0.jar
