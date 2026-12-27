@@ -20,18 +20,24 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.SkullMeta;
 
-/** Built-in Server Selector Chest GUI with live (and vanish-aware) proxy player counts. */
+/** Built-in Server Selector Chest GUI with live (and vanish-aware) proxy counts + Profile shortcut. */
 public final class ServerSelectorMenu implements Listener {
     private final FracturedLobbyPlugin plugin;
     private final ProxyBridge proxy;
     private final LeaderboardService leaderboards;
+    private final ProfileStatsMenu profileMenu;
 
     public ServerSelectorMenu(
-            FracturedLobbyPlugin plugin, ProxyBridge proxy, LeaderboardService leaderboards) {
+            FracturedLobbyPlugin plugin,
+            ProxyBridge proxy,
+            LeaderboardService leaderboards,
+            ProfileStatsMenu profileMenu) {
         this.plugin = plugin;
         this.proxy = proxy;
         this.leaderboards = leaderboards;
+        this.profileMenu = profileMenu;
     }
 
     public void open(Player player) {
@@ -88,6 +94,27 @@ public final class ServerSelectorMenu implements Listener {
                 holder.slotTargets.put(slot, targetServer);
             }
         }
+
+        if (plugin.getConfig().getBoolean("selector.stats-button.enabled", true)) {
+            int statsSlot = plugin.getConfig().getInt("selector.stats-button.slot", 22);
+            if (statsSlot >= 0 && statsSlot < inv.getSize() && !holder.slotTargets.containsKey(statsSlot)) {
+                ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+                if (head.getItemMeta() instanceof SkullMeta skull) {
+                    skull.setOwningPlayer(player);
+                    skull.displayName(TextUtil.itemText(
+                            plugin.getConfig().getString("selector.stats-button.name", "<aqua><bold>My SMP Profile</bold></aqua>")));
+                    List<String> loreCfg = plugin.getConfig().getStringList("selector.stats-button.lore");
+                    if (!loreCfg.isEmpty()) {
+                        skull.lore(loreCfg.stream().map(TextUtil::itemText).toList());
+                    }
+                    skull.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+                    head.setItemMeta(skull);
+                }
+                inv.setItem(statsSlot, head);
+                holder.statsSlot = statsSlot;
+            }
+        }
+
         player.openInventory(inv);
         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.2f);
     }
@@ -101,7 +128,12 @@ public final class ServerSelectorMenu implements Listener {
         if (!(event.getWhoClicked() instanceof Player player)) {
             return;
         }
-        String target = holder.slotTargets.get(event.getRawSlot());
+        int slot = event.getRawSlot();
+        if (slot == holder.statsSlot) {
+            profileMenu.open(player);
+            return;
+        }
+        String target = holder.slotTargets.get(slot);
         if (target != null) {
             player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.3f);
             player.closeInventory();
@@ -118,6 +150,7 @@ public final class ServerSelectorMenu implements Listener {
 
     private static final class SelectorHolder implements InventoryHolder {
         private Inventory inventory;
+        private int statsSlot = -1;
         private final Map<Integer, String> slotTargets = new HashMap<>();
 
         @Override

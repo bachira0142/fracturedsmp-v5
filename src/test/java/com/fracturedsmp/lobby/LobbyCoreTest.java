@@ -3,6 +3,7 @@ package com.fracturedsmp.lobby;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -38,17 +39,29 @@ class LobbyCoreTest {
     }
 
     @Test
-    void rolePriorityAndDisplayMatchFracturedSmp400() {
+    void rolePriorityDisplayAndTeamSortingMatchFracturedSmp400() {
+        assertEquals("Leader", LeaderboardService.displayRole("owner"));
         assertEquals("Co-Owner", LeaderboardService.displayRole("co_owner"));
-        assertEquals("Moderator", LeaderboardService.displayRole("moderator"));
+        assertEquals("Moderator", LeaderboardService.displayRole("mod"));
         assertEquals("Helper", LeaderboardService.displayRole("helper"));
-        assertEquals("Media", LeaderboardService.displayRole("media"));
+        assertEquals("Media", LeaderboardService.displayRole("yt"));
         assertEquals("Member", LeaderboardService.displayRole(null));
         assertEquals(100, LeaderboardService.rolePriority("leader"));
         assertEquals(90, LeaderboardService.rolePriority("co_owner"));
         assertEquals(70, LeaderboardService.rolePriority("moderator"));
         assertEquals(50, LeaderboardService.rolePriority("helper"));
         assertEquals(40, LeaderboardService.rolePriority("media"));
+
+        List<LeaderboardService.RoleMeta> ordered = LeaderboardService.allRolesOrdered();
+        assertEquals(8, ordered.size());
+        assertEquals("leader", ordered.getFirst().id());
+        assertEquals("member", ordered.getLast().id());
+        for (int i = 0; i < ordered.size() - 1; i++) {
+            String left = LeaderboardService.sortedTeamName(ordered.get(i));
+            String right = LeaderboardService.sortedTeamName(ordered.get(i + 1));
+            assertTrue(left.length() <= 16);
+            assertTrue(left.compareTo(right) < 0);
+        }
     }
 
     @Test

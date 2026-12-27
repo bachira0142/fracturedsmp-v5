@@ -1,7 +1,4 @@
-# Optional DeluxeMenus server selector (FracturedLobby already includes a built-in /servers GUI!).
-# Only use this if you prefer DeluxeMenus and set join-compass.command: "dm open servers" in config.yml.
-# Save as plugins/DeluxeMenus/gui_menus/servers.yml and register in DeluxeMenus config.yml.
-
+# Optional DeluxeMenus server selector (FracturedLobby v4.0.0 already includes /servers!).
 menu_title: '&8Fractured Network'
 open_command: dmservers
 size: 27
@@ -16,7 +13,7 @@ items:
       - '&e• &fClans & Dimension Wars'
       - '&b• &fPlayer Economy, AH & Orders'
       - ''
-      - '&7Online: &a%fracturedlobby_online_smp%'
+      - '&7Online: &a%fracturedlobby_online_smp_visible%'
       - '&eClick to join!'
     left_click_commands:
       - '[close]'

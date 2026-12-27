@@ -2,6 +2,7 @@ package com.fracturedsmp.lobby;
 
 import java.util.List;
 import java.util.Locale;
+import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -13,9 +14,13 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class FracturedLobbyPlugin extends JavaPlugin implements CommandExecutor, TabCompleter {
     private LeaderboardService leaderboards;
     private ProxyBridge proxy;
+    private ProfileStatsMenu profileMenu;
     private ServerSelectorMenu selector;
     private LobbyProtectionListener protection;
-    private JoinCompassListener compass;
+    private LobbyHotbarListener hotbar;
+    private LobbyMobilityListener mobility;
+    private LobbyScoreboardService scoreboard;
+    private LobbyBossBarService bossBar;
 
     @Override
     public void onEnable() {
@@ -27,13 +32,26 @@ public final class FracturedLobbyPlugin extends JavaPlugin implements CommandExe
         proxy = new ProxyBridge(this);
         proxy.start();
 
-        selector = new ServerSelectorMenu(this, proxy, leaderboards);
-        protection = new LobbyProtectionListener(this, proxy);
-        compass = new JoinCompassListener(this, selector);
+        profileMenu = new ProfileStatsMenu(this, leaderboards, proxy);
+        selector = new ServerSelectorMenu(this, proxy, leaderboards, profileMenu);
+        protection = new LobbyProtectionListener(this, proxy, leaderboards);
+        hotbar = new LobbyHotbarListener(this, selector, profileMenu);
+        mobility = new LobbyMobilityListener(this);
+        scoreboard = new LobbyScoreboardService(this, leaderboards, proxy);
+        bossBar = new LobbyBossBarService(this, leaderboards, proxy);
 
-        getServer().getPluginManager().registerEvents(selector, this);
-        getServer().getPluginManager().registerEvents(protection, this);
-        getServer().getPluginManager().registerEvents(compass, this);
+        var pm = getServer().getPluginManager();
+        pm.registerEvents(profileMenu, this);
+        pm.registerEvents(selector, this);
+        pm.registerEvents(protection, this);
+        pm.registerEvents(hotbar, this);
+        pm.registerEvents(mobility, this);
+        pm.registerEvents(scoreboard, this);
+        pm.registerEvents(bossBar, this);
+
+        protection.startTasks();
+        scoreboard.start();
+        bossBar.start();
 
         PlaceholderBridge.registerIfPresent(this, leaderboards, proxy);
 
@@ -41,6 +59,8 @@ public final class FracturedLobbyPlugin extends JavaPlugin implements CommandExe
         bindCommand("servers");
         bindCommand("smp");
         bindCommand("lobby");
+        bindCommand("stats");
+        bindCommand("fly");
         bindCommand("setlobbyspawn");
 
         getLogger().info("FracturedLobby v" + getPluginMeta().getVersion()
@@ -51,6 +71,9 @@ public final class FracturedLobbyPlugin extends JavaPlugin implements CommandExe
     @Override
     public void onDisable() {
         PlaceholderBridge.unregister();
+        if (bossBar != null) bossBar.stop();
+        if (scoreboard != null) scoreboard.stop();
+        if (protection != null) protection.stopTasks();
         if (proxy != null) proxy.stop();
         if (leaderboards != null) leaderboards.stop();
     }
@@ -66,39 +89,68 @@ public final class FracturedLobbyPlugin extends JavaPlugin implements CommandExe
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String name = command.getName().toLowerCase(Locale.ROOT);
-        if (name.equals("servers")) {
-            if (!(sender instanceof Player player)) {
-                sender.sendMessage(TextUtil.parse("<red>Only players can open the server selector."));
+        switch (name) {
+            case "servers" -> {
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage(TextUtil.parse("<red>Only players can open the server selector."));
+                    return true;
+                }
+                selector.open(player);
                 return true;
             }
-            selector.open(player);
-            return true;
-        }
-        if (name.equals("smp")) {
-            if (!(sender instanceof Player player)) {
-                sender.sendMessage(TextUtil.parse("<red>Only players can transfer servers."));
+            case "stats" -> {
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage(TextUtil.parse("<red>Only players can view their SMP profile."));
+                    return true;
+                }
+                profileMenu.open(player);
                 return true;
             }
-            String smpServer = getConfig().getString("proxy.default-smp-server", "smp");
-            proxy.connect(player, smpServer);
-            return true;
-        }
-        if (name.equals("lobby")) {
-            if (!(sender instanceof Player player)) {
-                sender.sendMessage(TextUtil.parse("<red>Only players can teleport to the lobby spawn."));
+            case "smp" -> {
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage(TextUtil.parse("<red>Only players can transfer servers."));
+                    return true;
+                }
+                proxy.connect(player, getConfig().getString("proxy.default-smp-server", "smp"));
                 return true;
             }
-            if (protection.teleportToSpawn(player)) {
-                player.sendMessage(TextUtil.parse("<green>Teleported to the lobby spawn."));
-            } else {
-                player.sendMessage(TextUtil.parse("<red>Lobby spawn is not configured yet."));
+            case "lobby" -> {
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage(TextUtil.parse("<red>Only players can teleport to the lobby spawn."));
+                    return true;
+                }
+                if (protection.teleportToSpawn(player)) {
+                    player.sendMessage(TextUtil.parse("<green>Teleported to the lobby spawn."));
+                } else {
+                    player.sendMessage(TextUtil.parse("<red>Lobby spawn is not configured yet."));
+                }
+                return true;
             }
-            return true;
+            case "fly" -> {
+                if (!sender.hasPermission("fracturedlobby.fly")) {
+                    sender.sendMessage(TextUtil.parse("<red>You do not have permission."));
+                    return true;
+                }
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage(TextUtil.parse("<red>Only players can toggle flight."));
+                    return true;
+                }
+                boolean enabled = mobility.toggleFly(player);
+                player.sendMessage(TextUtil.parse(enabled
+                        ? "<green>✦ Lobby flight enabled.</green>"
+                        : "<gray>✦ Lobby flight disabled.</gray>"));
+                return true;
+            }
+            case "setlobbyspawn" -> {
+                return handleSetSpawn(sender);
+            }
+            default -> {
+                return handleAdminCommand(sender, args);
+            }
         }
-        if (name.equals("setlobbyspawn")) {
-            return handleSetSpawn(sender);
-        }
+    }
 
+    private boolean handleAdminCommand(CommandSender sender, String[] args) {
         if (!sender.hasPermission("fracturedlobby.admin")) {
             sender.sendMessage(TextUtil.parse("<red>You do not have permission."));
             return true;
@@ -109,8 +161,16 @@ public final class FracturedLobbyPlugin extends JavaPlugin implements CommandExe
                 reloadConfig();
                 leaderboards.restart();
                 proxy.pollAllCounts();
+                protection.startTasks();
+                scoreboard.start();
+                bossBar.start();
+                for (Player online : Bukkit.getOnlinePlayers()) {
+                    hotbar.giveHotbar(online);
+                    mobility.applyJoinEffects(online);
+                }
                 sender.sendMessage(TextUtil.parse(
-                        "<green>FracturedLobby reloaded. Leaderboards and proxy counts are refreshing."));
+                        "<green>FracturedLobby v" + getPluginMeta().getVersion()
+                                + " reloaded (DB, proxy counts, scoreboard, bossbar & hotbar refreshed)."));
             }
             case "refresh" -> {
                 leaderboards.triggerRefreshNow();

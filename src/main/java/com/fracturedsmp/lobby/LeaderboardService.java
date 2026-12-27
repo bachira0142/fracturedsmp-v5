@@ -25,10 +25,19 @@ import org.bukkit.scheduler.BukkitTask;
 /**
  * Asynchronous read-only reader for FracturedSMP v4.0.0's database (MySQL or SQLite).
  * Queries ONLY players, clans, and player_roles on a background timer and caches top-N
- * leaderboards, per-player stats, and vanish counts in memory so placeholders never block main.
+ * leaderboards, per-player stats, role metadata, and vanish counts in memory so placeholders
+ * and GUIs never block the main thread.
  */
 public final class LeaderboardService {
     public record Entry(String name, long value) {}
+
+    public record RoleMeta(
+            String id,
+            String display,
+            String prefix,
+            String color,
+            int priority,
+            int sortOrder) {}
 
     public record PlayerSnapshot(
             String name,
@@ -39,6 +48,7 @@ public final class LeaderboardService {
             long playtimeSeconds,
             boolean vanished,
             String clan,
+            String roleId,
             String role) {}
 
     public enum Kind { MONEY, COUNT, DURATION }
@@ -78,26 +88,18 @@ public final class LeaderboardService {
         }
     }
 
-    private static final Map<String, Integer> ROLE_PRIORITIES = Map.of(
-            "leader", 100,
-            "co_owner", 90,
-            "admin", 80,
-            "moderator", 70,
-            "clan_leader", 60,
-            "helper", 50,
-            "media", 40,
-            "member", 20
-    );
+    private static final RoleMeta MEMBER_META =
+            new RoleMeta("member", "Member", "<gray>• Member</gray>", "white", 20, 8);
 
-    private static final Map<String, String> ROLE_DISPLAY = Map.of(
-            "leader", "Leader",
-            "co_owner", "Co-Owner",
-            "admin", "Admin",
-            "moderator", "Moderator",
-            "clan_leader", "Clan Leader",
-            "helper", "Helper",
-            "media", "Media",
-            "member", "Member"
+    private static final Map<String, RoleMeta> ROLES = Map.of(
+            "leader", new RoleMeta("leader", "Leader", "<gradient:#ffd700:#ff8c00>★ Leader</gradient>", "gold", 100, 1),
+            "co_owner", new RoleMeta("co_owner", "Co-Owner", "<gradient:#ff4d4d:#ffd700>★ Co-Owner</gradient>", "light_purple", 90, 2),
+            "admin", new RoleMeta("admin", "Admin", "<red>✦ Admin</red>", "red", 80, 3),
+            "moderator", new RoleMeta("moderator", "Moderator", "<blue>🛡 Mod</blue>", "blue", 70, 4),
+            "clan_leader", new RoleMeta("clan_leader", "Clan Leader", "<aqua>⚔ Clan Leader</aqua>", "aqua", 60, 5),
+            "helper", new RoleMeta("helper", "Helper", "<green>✦ Helper</green>", "green", 50, 6),
+            "media", new RoleMeta("media", "Media", "<light_purple>▶ Media</light_purple>", "light_purple", 40, 7),
+            "member", MEMBER_META
     );
 
     private final JavaPlugin plugin;
@@ -234,19 +236,37 @@ public final class LeaderboardService {
         return out;
     }
 
-    public static String displayRole(String roleId) {
+    public static RoleMeta roleMeta(String roleId) {
         if (roleId == null || roleId.isBlank()) {
-            return "Member";
+            return MEMBER_META;
         }
         String normalized = roleId.trim().toLowerCase(Locale.ROOT);
-        return ROLE_DISPLAY.getOrDefault(normalized, normalized);
+        return switch (normalized) {
+            case "owner" -> ROLES.get("leader");
+            case "coowner", "co-owner", "co_owner" -> ROLES.get("co_owner");
+            case "mod", "moderator" -> ROLES.get("moderator");
+            case "creator", "yt", "youtube", "media" -> ROLES.get("media");
+            default -> ROLES.getOrDefault(normalized, MEMBER_META);
+        };
+    }
+
+    public static List<RoleMeta> allRolesOrdered() {
+        return ROLES.values().stream()
+                .sorted(Comparator.comparingInt(RoleMeta::sortOrder))
+                .toList();
+    }
+
+    public static String sortedTeamName(RoleMeta meta) {
+        String base = String.format(Locale.ROOT, "l%02d_%s", meta.sortOrder(), meta.id());
+        return base.length() <= 16 ? base : base.substring(0, 16);
+    }
+
+    public static String displayRole(String roleId) {
+        return roleMeta(roleId).display();
     }
 
     public static int rolePriority(String roleId) {
-        if (roleId == null || roleId.isBlank()) {
-            return 0;
-        }
-        return ROLE_PRIORITIES.getOrDefault(roleId.trim().toLowerCase(Locale.ROOT), 10);
+        return roleMeta(roleId).priority();
     }
 
     private synchronized HikariDataSource ensurePool() throws SQLException {
@@ -335,13 +355,12 @@ public final class LeaderboardService {
             Map<UUID, String> clanByPlayer = new HashMap<>();
             Map<UUID, String> roleByPlayer = new HashMap<>();
             Map<UUID, PlayerSnapshot> nextPlayers = new HashMap<>();
-            int[] counts = new int[2]; // [0] = vanished, [1] = clans
+            int[] counts = new int[2];
 
             try (Connection con = ds.getConnection()) {
                 for (Board board : Board.values()) {
                     if (board == Board.CLANS) {
-                        List<Entry> clanEntries = queryClans(con, size, clanByPlayer, counts);
-                        nextBoards.put(board, clanEntries);
+                        nextBoards.put(board, queryClans(con, size, clanByPlayer, counts));
                     } else {
                         nextBoards.put(board, queryPlayerBoard(con, board, size, excluded, excludeVanished));
                     }
@@ -456,7 +475,7 @@ public final class LeaderboardService {
                         vanishedTotal++;
                     }
                     String clan = clanByPlayer.getOrDefault(uuid, "None");
-                    String role = displayRole(roleByPlayer.get(uuid));
+                    RoleMeta meta = roleMeta(roleByPlayer.get(uuid));
                     out.put(uuid, new PlayerSnapshot(
                             name == null ? "Unknown" : name,
                             rs.getLong(3),
@@ -466,7 +485,8 @@ public final class LeaderboardService {
                             rs.getLong(7),
                             vanished,
                             clan,
-                            role));
+                            meta.id(),
+                            meta.display()));
                 } catch (IllegalArgumentException ignored) {
                     // Ignore malformed UUID.
                 }

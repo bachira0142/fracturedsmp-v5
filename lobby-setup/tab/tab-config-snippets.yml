@@ -1,6 +1,4 @@
-# Snippets for plugins/TAB/config.yml on the LOBBY server.
-# Merge these into your existing sections and run /tab reload.
-
+# Optional snippets for plugins/TAB/config.yml on the LOBBY server.
 header-footer:
   enabled: true
   designs:
