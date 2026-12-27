@@ -1,44 +1,43 @@
-name: Build & Verify FracturedSMP v6.2.0
+name: Build & Verify FracturedLobby v1.2.0
 
 on:
   push:
     branches: [ main, master ]
   pull_request:
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
-  build-and-test:
+  build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Set up Java 21 (Temurin)
+      - name: Set up JDK 21 (Temurin)
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Setup Gradle 8.12
+      - name: Set up Gradle 8.12
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.12'
 
-      - name: Clean Legacy Removed v5 Files (If Overwriting Older Repo)
-        run: |
-          rm -f src/main/java/com/fracturedsmp/core/ui/SellBoxMenu.java                 src/main/java/com/fracturedsmp/modules/market/ShopCatalog.java                 src/main/java/com/fracturedsmp/modules/events/CratePreviewMenu.java                 src/main/resources/shop.yml
-
-      - name: Run Unit Tests & Build Shaded Release JAR
+      - name: Run Unit Tests & Build Shaded JAR
         run: gradle test shadowJar --no-daemon --stacktrace
 
-      - name: Verify Shaded Caffeine & HikariCP Classes
+      - name: Verify Shaded HikariCP & JDBC Drivers
         run: |
-          JAR="build/libs/FracturedSMP-6.2.0.jar"
+          JAR="build/libs/FracturedLobby-1.2.0.jar"
           test -f "$JAR"
-          jar tf "$JAR" | grep -q "com/fracturedsmp/libs/caffeine/cache/Caffeine.class"
-          jar tf "$JAR" | grep -q "com/fracturedsmp/libs/caffeine/cache/SSSMSA.class"
-          jar tf "$JAR" | grep -q "com/fracturedsmp/libs/hikari/HikariDataSource.class"
-          echo "VERIFIED: FracturedSMP-6.2.0.jar is intact and production-ready!"
+          jar tf "$JAR" | grep -q "com/fracturedlobby/libs/hikari/HikariDataSource.class"
+          jar tf "$JAR" | grep -q "org/sqlite/JDBC.class"
+          jar tf "$JAR" | grep -q "com/mysql/cj/jdbc/Driver.class"
+          jar tf "$JAR" | grep -q "META-INF/services/java.sql.Driver"
+          echo "VERIFIED: FracturedLobby-1.2.0.jar is intact and production-ready!"
 
       - name: Upload JUnit Test Report
         if: always()
@@ -48,8 +47,8 @@ jobs:
           path: build/reports/tests/test/
           if-no-files-found: ignore
 
-      - name: Upload FracturedSMP-6.2.0.jar
+      - name: Upload FracturedLobby-1.2.0.jar
         uses: actions/upload-artifact@v5
         with:
-          name: FracturedSMP-6.2.0-jar
-          path: build/libs/FracturedSMP-6.2.0.jar
+          name: FracturedLobby-1.2.0-jar
+          path: build/libs/FracturedLobby-1.2.0.jar
