@@ -181,7 +181,7 @@ public final class ClanMenu extends Menu {
       String homes = String.valueOf(homeCount);
       lore =
           configuredLore.stream()
-              .map(line -> LEGACY.deserialize(line.replace("{homes}", homes)))
+              .map(line -> (Component) LEGACY.deserialize(line.replace("{homes}", homes)))
               .toList();
     }
     return new ItemBuilder(material).name(name).lore(lore).hideAll().build();
