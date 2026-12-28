@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.fracturedsmp"
-version = "4.0.0"
+version = "5.0.1"
 
 description = "FracturedSMP - a modular economy and SMP core plugin for Paper"
 

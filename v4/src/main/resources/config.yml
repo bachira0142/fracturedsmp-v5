@@ -1,3 +1,4 @@
+config-version: 1
 # FracturedSMP configuration
 # Every setting lives in this file, roles.yml (roles and permissions) and messages.yml (all text).
 # Reload with /corereload or /fs reload. Invalid values are reported on reload and at startup.
@@ -387,6 +388,7 @@ lobby:
   no-block-place: true
   no-item-drop: true
   no-mob-spawning: true
+  no-interact: true
   bypass:
     permission: "fractured.lobby.bypass"
     staff:
@@ -397,6 +399,39 @@ lobby:
       block-break: true
       block-place: true
       item-drop: true
+      interact: true
+  beautify:
+    void-return:
+      enabled: true
+      threshold-y: 0.0
+    instant-spawn:
+      enabled: true
+      heal: true
+      feed: true
+      saturation: 20.0
+    launchpads:
+      enabled: true
+      forward-power: 1.45
+      upward-power: 0.90
+      cooldown-ms: 700
+    double-jump:
+      enabled: true
+      forward-power: 1.05
+      upward-power: 0.72
+      cooldown-ms: 1200
+    chairs:
+      enabled: true
+      allow-stairs: true
+      allow-slabs: true
+    speed-boost:
+      enabled: true
+      amplifier: 0
+    welcome-title:
+      enabled: true
+      title: "<gradient:#3fe0d0:#7c5cff><bold>FRACTURED SMP</bold></gradient>"
+      subtitle: "<gray>Welcome to the Lobby!</gray>"
+      sound: true
+      particles: true
 
 chat:
   max-length: 256
