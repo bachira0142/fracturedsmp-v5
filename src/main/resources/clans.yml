@@ -1,0 +1,46 @@
+config-version: 1
+# Clan settings and the three dimension clans.
+clans:
+  # Default colour for new clans. See docs/CONFIGURATION.md for valid colour names.
+  default-colour: "gold"
+  # How long a /clan recruit invitation stays valid.
+  invite-expire-minutes: 5
+  # Maximum number of clans on the server (one per dimension).
+  max-clans: 3
+  # Extra usernames allowed to create clans, in addition to the Clan Leader role.
+  # When this list is not empty, only these names may create a clan.
+  eligible-usernames:
+    - vsad_
+    - _Ryftt_
+    - Voidwalkerz7
+  # Remove clans that are not listed in clans.dimensions. The 3 dimension clans are the server clans.
+  prune-unconfigured: true
+  # Clan selection UI shown after a player registers or logs in.
+  selection:
+    enabled: true
+  rank-permissions:
+    commander-can-promote: true
+  leader-totem:
+    enabled: true
+    max-uses: 1000
+  leader-armor:
+    enabled: true
+  cross-dimension:
+    allow-army-travel: false
+  rtp:
+    enabled: true
+    min-radius: 100
+    max-radius: 1000
+    attempts: 12
+    require-clan: false
+    warmup-seconds: 3
+  war:
+    enabled: true
+    kills-to-win: 0
+    duration-minutes: 30
+    declare-expire-minutes: 5
+  chat:
+    civilians: true
+    soldiers: true
+    commanders: true
+  # The three server clans. Leader names must be exact Minecraft names.
