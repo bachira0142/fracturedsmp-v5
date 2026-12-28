@@ -1,0 +1,52 @@
+config-version: 1
+title: "&3Clan Menu"
+size: 45
+filler: GRAY_STAINED_GLASS_PANE
+frame: BLACK_STAINED_GLASS_PANE
+buttons:
+  info:
+    slot: 4
+    material: NETHER_STAR
+  select:
+    slot: 20
+    material: COMPASS
+    name: "&aChoose a Clan"
+    lore:
+      - "&7Open the clan selection menu."
+  list:
+    slot: 24
+    material: WRITABLE_BOOK
+    name: "&eClan List"
+    lore:
+      - "&7Show all clans in chat."
+  home:
+    slot: 29
+    material: RED_BED
+    name: "&bClan Home"
+    lore:
+      - "&7Teleport to your clan's first home."
+      - "&7Homes: &f{homes}"
+  stats:
+    slot: 30
+    material: PAPER
+    name: "&fClan Stats"
+    lore:
+      - "&7Show members, ranks and leader."
+  capital:
+    slot: 31
+    material: LODESTONE
+    name: "&dClan Capital"
+    lore:
+      - "&7Teleport to your clan capital."
+  rtp:
+    slot: 32
+    material: ENDER_PEARL
+    name: "&aClan RTP"
+    lore:
+      - "&7Random teleport into your clan dimension."
+  wars:
+    slot: 33
+    material: IRON_SWORD
+    name: "&cClan Wars"
+    lore:
+      - "&7View active wars and declarations."
