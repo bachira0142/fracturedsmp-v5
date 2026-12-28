@@ -33,7 +33,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build, test, and Checkstyle
-        run: ./gradlew build test checkstyleMain checkstyleTest --console=plain
+        run: ./gradlew spotlessApply build test checkstyleMain checkstyleTest --console=plain
 
       - name: Prepare jar artifact
         run: |
@@ -46,7 +46,7 @@ jobs:
       - name: Upload shaded jar artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FracturedSMP-4.0.0-jar
+          name: FracturedSMP-5.0.1-jar
           path: dist/FracturedSMP-*.jar
 
       - name: Create GitHub Release (on tag push)
