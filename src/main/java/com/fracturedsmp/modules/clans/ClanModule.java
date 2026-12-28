@@ -816,6 +816,14 @@ public final class ClanModule extends AbstractModule implements Listener {
             .permission(PermissionNodes.CLAN_USE)
             .usage(
                 "clan <create|list|join|delete|transfer|recruit|rank|promote|colour|stats|size|home|sethome|delhome|announce|setcapital|chat|war>")
+            .root(
+                context -> {
+                  if (context.isPlayer()) {
+                    new ClanMenu(plugin, this, context.player()).open(context.player());
+                  } else {
+                    context.fail("command.player-only");
+                  }
+                })
             .subcommand(
                 SubCommand.builder("create")
                     .permission(PermissionNodes.CLAN_CREATE)
@@ -1306,6 +1314,72 @@ public final class ClanModule extends AbstractModule implements Listener {
     }
     plugin.teleport().start(player, capital, 0, null, null);
     plugin.messages().send(player, "clan.capital-teleport", "clan", clan.displayName);
+  }
+
+  public String leaderDisplayName(Clan clan) {
+    String dimension = dimensionOf(clan);
+    if (dimension != null) {
+      String configured = config().getString("clans.dimensions." + dimension + ".leader", "");
+      if (configured != null && !configured.isBlank()) {
+        return configured;
+      }
+    }
+    return nameOf(clan.createdBy);
+  }
+
+  public void sendClanList(CommandSender sender) {
+    if (clans.isEmpty()) {
+      plugin.messages().send(sender, "clan.list-empty");
+      return;
+    }
+    plugin.messages().send(sender, "clan.list-header", "count", clans.size());
+    for (Clan clan : clans.values()) {
+      plugin
+          .messages()
+          .send(
+              sender,
+              "clan.list-entry",
+              "clan",
+              clan.displayName,
+              "members",
+              clan.memberCount(),
+              "leader",
+              nameOf(clan.createdBy));
+    }
+  }
+
+  public void sendClanStats(CommandSender sender, Clan clan) {
+    StringBuilder builder = new StringBuilder();
+    builder
+        .append("Clan: ")
+        .append(clan.displayName)
+        .append(" [")
+        .append(clan.memberCount())
+        .append("]\nLeader: ")
+        .append(nameOf(clan.createdBy))
+        .append("\nMembers:");
+    for (UUID member : clan.members) {
+      builder
+          .append("\n  - ")
+          .append(nameOf(member))
+          .append(" (")
+          .append(clan.rankOf(member))
+          .append(")");
+    }
+    plugin.messages().send(sender, "clan.stats", "stats", builder.toString());
+  }
+
+  public void teleportToFirstHome(Player player, Clan clan) {
+    if (clan.homes.isEmpty()) {
+      plugin.messages().send(player, "clan.menu.no-home");
+      return;
+    }
+    Map.Entry<String, Location> first = clan.homes.entrySet().iterator().next();
+    int warmup = TeleportWarmup.getDelay(plugin);
+    plugin.teleport().start(player, first.getValue(), warmup, null, null);
+    plugin
+        .messages()
+        .send(player, "clan.home-teleport", "clan", clan.displayName, "home", first.getKey());
   }
 
   private void leave(CommandContext context) {

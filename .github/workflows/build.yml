@@ -46,7 +46,7 @@ jobs:
       - name: Upload shaded jar artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FracturedSMP-5.0.1-jar
+          name: FracturedSMP-5.0.2-jar
           path: dist/FracturedSMP-*.jar
 
       - name: Create GitHub Release (on tag push)

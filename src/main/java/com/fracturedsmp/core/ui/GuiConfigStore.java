@@ -23,6 +23,7 @@ public final class GuiConfigStore {
           "freeze",
           "serverstatus",
           "staff",
+          "clan",
           "clanselection",
           "clanteleport",
           "clanwars");

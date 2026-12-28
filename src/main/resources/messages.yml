@@ -578,6 +578,53 @@ clan:
   created-limit: "<red>All <white>{max}</white> clan slots are taken.</red>"
   not-eligible: "<red>Only players with the Clan Leader role may create clans.</red>"
   selected: "<green>You joined clan <white>{clan}</white> as a Civilian.</green>"
+  menu:
+    title: "<dark_gray>Clan"
+    info:
+      name-in-clan: "<gold><bold>{clan}</bold></gold>"
+      name-no-clan: "<gray><bold>No Clan</bold></gray>"
+      in-clan-lore:
+        - "<gray>Dimension: <white>{dimension}</white></gray>"
+        - "<gray>Rank: <white>{rank}</white></gray>"
+        - "<gray>Members: <white>{members}</white></gray>"
+        - "<gray>Leader: <white>{leader}</white></gray>"
+        - "<gray>Capital: <white>{capital}</white></gray>"
+        - "<gray>War: <white>{war}</white></gray>"
+      no-clan-lore:
+        - "<gray>Choose a clan to begin your journey.</gray>"
+        - "<gray>Use the buttons below or <white>/clan list</white>.</gray>"
+    select:
+      name: "<green><bold>Choose a Clan</bold></green>"
+      lore:
+        - "<gray>Open the clan selection menu.</gray>"
+    list:
+      name: "<yellow><bold>Clan List</bold></yellow>"
+      lore:
+        - "<gray>Show all clans in chat.</gray>"
+    home:
+      name: "<aqua><bold>Clan Home</bold></aqua>"
+      lore:
+        - "<gray>Teleport to your clan's first home.</gray>"
+        - "<gray>Homes: <white>{homes}</white></gray>"
+    capital:
+      name: "<light_purple><bold>Clan Capital</bold></light_purple>"
+      lore:
+        - "<gray>Teleport to your clan capital.</gray>"
+    stats:
+      name: "<white><bold>Clan Stats</bold></white>"
+      lore:
+        - "<gray>Show members, ranks and leader.</gray>"
+    wars:
+      name: "<red><bold>Clan Wars</bold></red>"
+      lore:
+        - "<gray>View active wars and declarations.</gray>"
+    rtp:
+      name: "<green><bold>Clan RTP</bold></green>"
+      lore:
+        - "<gray>Random teleport into your clan dimension.</gray>"
+    capital-set: "<green>Set</green>"
+    capital-unset: "<gray>Not set</gray>"
+    no-home: "<gray>Your clan has no home set yet. Ask your leader to use <white>/clan sethome <name></white>.</gray>"
   selection-title: "<dark_gray>Select a clan"
   selection-name: "<white>{clan}</white>"
   selection-lore:
