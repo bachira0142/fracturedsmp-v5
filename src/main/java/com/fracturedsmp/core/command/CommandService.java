@@ -1,6 +1,7 @@
 package com.fracturedsmp.core.command;
 
 import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.permission.PermissionNodes;
 import com.fracturedsmp.core.permission.PermissionRegistry;
 import com.fracturedsmp.core.player.PlayerData;
 import com.fracturedsmp.core.player.PlayerService;
@@ -50,6 +51,10 @@ public final class CommandService {
           Map.entry("warp", List.of("warps")),
           Map.entry("kit", List.of("kits")),
           Map.entry("staffmenu", List.of("sm")),
+          Map.entry("invsee", List.of("inventorysee")),
+          Map.entry("endersee", List.of("ecsee", "echestsee")),
+          Map.entry("staffchat", List.of("sc")),
+          Map.entry("clearchat", List.of("cc")),
           Map.entry("clan", List.of("clans")),
           Map.entry("clanwars", List.of("clanwar")),
           Map.entry("vanish", List.of("v")),
@@ -178,6 +183,15 @@ public final class CommandService {
     }
     if (sender instanceof Player && !permissions.has(sender, spec.permission())) {
       plugin.messages().send(sender, "command.no-permission");
+      return;
+    }
+    if (player != null
+        && spec.permission() != null
+        && (spec.permission().startsWith("fractured.staff")
+            || spec.permission().equals(PermissionNodes.ADMIN))
+        && !plugin.config().getBoolean("servercontrol.admin-commands.enabled", true)
+        && !permissions.isLeader(player)) {
+      plugin.messages().send(sender, "command.admin-disabled");
       return;
     }
     if (spec.playerOnly() && player == null) {

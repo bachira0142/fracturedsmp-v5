@@ -26,6 +26,8 @@ command:
   no-permission: "<red>You do not have permission to do that.</red>"
   module-disabled: "<red>The <white>{module}</white> module is disabled on this server.</red>"
   rate-limited: "<red>Slow down! Try again in a moment.</red>"
+  combat-blocked: "<red>You cannot use this command during combat.</red>"
+  admin-disabled: "<red>Admin commands are disabled on this server.</red>"
   unavailable: "<red>That command is not available.</red>"
   error: "<red>That command failed. Check the console for details.</red>"
   help:
@@ -166,6 +168,26 @@ gui:
       lore:
         - "<gray>Send a server-wide message.</gray>"
     broadcast-hint: "<gray>Use <white>/broadcast [-s] <message></white>.</gray>"
+    fly:
+      name: "<aqua>Toggle Flight</aqua>"
+      lore:
+        - "<gray>State: <white>{state}</white></gray>"
+        - ""
+        - "<gray>Click to toggle flight</gray>"
+    healfeed:
+      name: "<green>Heal & Feed</green>"
+      lore:
+        - "<gray>Restore your health and hunger.</gray>"
+    clearchat:
+      name: "<yellow>Clear Chat</yellow>"
+      lore:
+        - "<gray>Clear global chat for players.</gray>"
+    god:
+      name: "<gold>God Mode</gold>"
+      lore:
+        - "<gray>State: <white>{state}</white></gray>"
+        - ""
+        - "<gray>Click to toggle invulnerability</gray>"
     tps:
       name: "<white>TPS</white>"
       lore:
@@ -286,6 +308,8 @@ economy:
   eco-take: "<green>Took <white>{amount}</white> from <white>{player}</white>.</green>"
   eco-set: "<green>Set <white>{player}</white>'s balance to <white>{amount}</white>.</green>"
   eco-insufficient: "<red><white>{player}</white> only has <white>{balance}</white>.</red>"
+  eco-clear: "<green>Cleared <white>{player}</white>'s balance.</green>"
+  eco-clear-all: "<green>Cleared balances for all players.</green>"
   pay-limits: "<red>Payments must be between <white>{min}</white> and <white>{max}</white>.</red>"
 
 homes:
@@ -493,6 +517,15 @@ staff:
   fly-off-other: "<gray>Disabled flight for <white>{player}</white>.</gray>"
   healed: "<green>Healed <white>{player}</white>.</green>"
   fed: "<green>Fed <white>{player}</white>.</green>"
+  chat-format: "<dark_gray>[<aqua><bold>StaffChat</bold></aqua>]</dark_gray> <white>{player}</white> <dark_gray>»</dark_gray> <gray>{message}</gray>"
+  chat-cleared: "<gray>Chat was cleared by <white>{player}</white>.</gray>"
+  god-on: "<gold>God mode enabled.</gold>"
+  god-off: "<gray>God mode disabled.</gray>"
+  god-on-other: "<gold>Enabled god mode for <white>{player}</white>.</gold>"
+  god-off-other: "<gray>Disabled god mode for <white>{player}</white>.</gray>"
+  kicked: "<green>Kicked <white>{player}</white> <gray>({reason})</gray>.</green>"
+  kick-screen: "<red><bold>Disconnected by Staff</bold></red>\n<gray>Reason: <white>{reason}</white></gray>"
+  kick-default-reason: "Kicked by staff"
 
 server:
   tps: "<gray>TPS: <white>{tps}</white> <dark_gray>·</dark_gray> <gray>1m: <white>{tps1}</white></gray> <dark_gray>·</dark_gray> <gray>5m: <white>{tps5}</white></gray> <dark_gray>·</dark_gray> <gray>15m: <white>{tps15}</white></gray>"
@@ -677,6 +710,8 @@ clan:
   stay-lobby: "<gray>You stay in the lobby.</gray>"
   cross-dimension-blocked: "<red>Your clan army may not leave <white>{dimension}</white> while cross-dimension travel is disabled.</red>"
   totem-given: "<green>Gave the clan leader totem to <white>{player}</white>.</green>"
+  totem-already-received: "<red>That player already received the clan leader totem.</red>"
+  leader-cooldown: "<red>Leader command on cooldown. Try again in <white>{time}</white>.</red>"
   totem-item-name: "<gradient:#ffd700:#ff8c00><bold>Leader Totem</bold></gradient>"
   totem-item-lore:
     - "<gray>Works only for a clan Leader.</gray>"

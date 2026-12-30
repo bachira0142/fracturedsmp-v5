@@ -23,6 +23,7 @@ clans:
   leader-totem:
     enabled: true
     max-uses: 1000
+    staff-obtainable: true
   leader-armor:
     enabled: true
   cross-dimension:

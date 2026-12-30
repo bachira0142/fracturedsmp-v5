@@ -21,6 +21,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -28,12 +31,17 @@ import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerLoginEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitTask;
 
 /** Staff controls: freeze, vanish, gamemode, broadcast, TPS/MSPT, lag report and maintenance. */
 public final class ServerControlModule extends AbstractModule implements Listener {
   private volatile boolean maintenance;
+  private final Set<UUID> godPlayers = ConcurrentHashMap.newKeySet();
   private final Path reportFolder;
 
   public ServerControlModule(FracturedSMPPlugin plugin) {
@@ -159,6 +167,66 @@ public final class ServerControlModule extends AbstractModule implements Listene
             .allowFrozen()
             .fallbackToRoot()
             .root(this::feed)
+            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+            .build());
+    command(
+        CommandSpec.builder("invsee")
+            .permission(PermissionNodes.STAFF_INVSEE)
+            .usage("invsee <player>")
+            .fallbackToRoot()
+            .root(this::invsee)
+            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+            .build());
+    command(
+        CommandSpec.builder("endersee")
+            .permission(PermissionNodes.STAFF_ENDERSEE)
+            .usage("endersee <player>")
+            .fallbackToRoot()
+            .root(this::endersee)
+            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+            .build());
+    command(
+        CommandSpec.builder("stp")
+            .permission(PermissionNodes.STAFF_TELEPORT)
+            .consoleAllowed()
+            .usage("stp <player> [target]")
+            .fallbackToRoot()
+            .root(this::teleport)
+            .completer((sender, args) -> args.size() <= 2 ? onlineNames(sender) : List.of())
+            .build());
+    command(
+        CommandSpec.builder("staffchat")
+            .permission(PermissionNodes.STAFF_CHAT)
+            .consoleAllowed()
+            .usage("staffchat <message>")
+            .allowFrozen()
+            .fallbackToRoot()
+            .root(this::staffChat)
+            .build());
+    command(
+        CommandSpec.builder("clearchat")
+            .permission(PermissionNodes.STAFF_CLEARCHAT)
+            .consoleAllowed()
+            .usage("clearchat")
+            .root(this::clearChat)
+            .build());
+    command(
+        CommandSpec.builder("god")
+            .permission(PermissionNodes.STAFF_GOD)
+            .consoleAllowed()
+            .usage("god [player]")
+            .allowFrozen()
+            .fallbackToRoot()
+            .root(this::god)
+            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+            .build());
+    command(
+        CommandSpec.builder("kick")
+            .permission(PermissionNodes.STAFF_KICK)
+            .consoleAllowed()
+            .usage("kick <player> [reason]")
+            .fallbackToRoot()
+            .root(this::kick)
             .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
             .build());
     command(
@@ -466,7 +534,8 @@ public final class ServerControlModule extends AbstractModule implements Listene
     if (target == null) {
       return;
     }
-    target.setHealth(target.getMaxHealth());
+    AttributeInstance maxHp = target.getAttribute(Attribute.MAX_HEALTH);
+    target.setHealth(maxHp != null ? maxHp.getValue() : 20.0);
     target.setFireTicks(0);
     context.send("staff.healed", "player", target.getName());
     plugin.audit().record(context.sender(), "heal", target.getName(), "");
@@ -909,5 +978,131 @@ public final class ServerControlModule extends AbstractModule implements Listene
     } catch (IOException exception) {
       plugin.getLogger().warning("Could not create lag report folder: " + exception.getMessage());
     }
+  }
+
+  private void invsee(CommandContext context) {
+    context.requireArgs(1);
+    Player viewer = context.playerOrFail();
+    Player target = Bukkit.getPlayerExact(context.arg(0));
+    if (target == null) {
+      context.send("general.offline-player", "player", context.arg(0));
+      return;
+    }
+    viewer.openInventory(target.getInventory());
+    plugin.audit().record(context.sender(), "invsee", target.getName(), "");
+  }
+
+  private void endersee(CommandContext context) {
+    context.requireArgs(1);
+    Player viewer = context.playerOrFail();
+    Player target = Bukkit.getPlayerExact(context.arg(0));
+    if (target == null) {
+      context.send("general.offline-player", "player", context.arg(0));
+      return;
+    }
+    viewer.openInventory(target.getEnderChest());
+    plugin.audit().record(context.sender(), "endersee", target.getName(), "");
+  }
+
+  private void staffChat(CommandContext context) {
+    String body = Text.sanitizePlain(context.joinArgs(0), 256);
+    if (body.isBlank()) {
+      context.usage("staffchat <message>");
+      return;
+    }
+    String senderName = context.isPlayer() ? context.player().getName() : "Console";
+    Component formatted =
+        plugin
+            .messages()
+            .get(
+                "staff.chat-format",
+                "player",
+                Text.escape(senderName),
+                "message",
+                Text.escape(body));
+    for (Player online : Bukkit.getOnlinePlayers()) {
+      if (plugin.permissions().has(online, PermissionNodes.STAFF_CHAT)
+          || plugin.permissions().has(online, PermissionNodes.STAFF)) {
+        online.sendMessage(formatted);
+      }
+    }
+    Bukkit.getConsoleSender().sendMessage(formatted);
+  }
+
+  public void clearGlobalChat(org.bukkit.command.CommandSender actor) {
+    String actorName = actor instanceof Player player ? player.getName() : "Console";
+    Component blank = Component.empty();
+    for (Player online : Bukkit.getOnlinePlayers()) {
+      if (!plugin.permissions().has(online, PermissionNodes.STAFF)) {
+        for (int i = 0; i < 80; i++) {
+          online.sendMessage(blank);
+        }
+      }
+      plugin.messages().send(online, "staff.chat-cleared", "player", Text.escape(actorName));
+    }
+    plugin.audit().record(actor, "clearchat", "ALL", "");
+  }
+
+  private void clearChat(CommandContext context) {
+    clearGlobalChat(context.sender());
+  }
+
+  public boolean isGod(Player player) {
+    return player != null && godPlayers.contains(player.getUniqueId());
+  }
+
+  public boolean toggleGod(Player target, org.bukkit.command.CommandSender actor) {
+    boolean enabled;
+    if (godPlayers.contains(target.getUniqueId())) {
+      godPlayers.remove(target.getUniqueId());
+      enabled = false;
+    } else {
+      godPlayers.add(target.getUniqueId());
+      enabled = true;
+    }
+    plugin.audit().record(actor, enabled ? "god_on" : "god_off", target.getName(), "");
+    return enabled;
+  }
+
+  private void god(CommandContext context) {
+    Player target = resolveTarget(context, "god [player]");
+    if (target == null) {
+      return;
+    }
+    boolean enabled = toggleGod(target, context.sender());
+    if (target.equals(context.player())) {
+      context.send(enabled ? "staff.god-on" : "staff.god-off");
+    } else {
+      context.send(
+          enabled ? "staff.god-on-other" : "staff.god-off-other", "player", target.getName());
+    }
+  }
+
+  private void kick(CommandContext context) {
+    context.requireArgs(1);
+    Player target = Bukkit.getPlayerExact(context.arg(0));
+    if (target == null) {
+      context.send("general.offline-player", "player", context.arg(0));
+      return;
+    }
+    String rawReason = Text.sanitizePlain(context.joinArgs(1), 160);
+    String reason =
+        rawReason.isBlank() ? plugin.messages().raw("staff.kick-default-reason") : rawReason;
+    Component screen = plugin.messages().get("staff.kick-screen", "reason", Text.escape(reason));
+    target.kick(screen);
+    context.send("staff.kicked", "player", target.getName(), "reason", Text.escape(reason));
+    plugin.audit().record(context.sender(), "kick", target.getName(), reason);
+  }
+
+  @EventHandler(ignoreCancelled = true)
+  public void onGodDamage(EntityDamageEvent event) {
+    if (event.getEntity() instanceof Player player && godPlayers.contains(player.getUniqueId())) {
+      event.setCancelled(true);
+    }
+  }
+
+  @EventHandler
+  public void onGodQuit(PlayerQuitEvent event) {
+    godPlayers.remove(event.getPlayer().getUniqueId());
   }
 }

@@ -310,6 +310,8 @@ vanish:
 servercontrol:
   maintenance:
     allow-staff: true
+  admin-commands:
+    enabled: true
 
 clans:
   # Default colour for new clans. See docs/CONFIGURATION.md for valid colour names.
@@ -334,6 +336,7 @@ clans:
   leader-totem:
     enabled: true
     max-uses: 1000
+    staff-obtainable: true
   leader-armor:
     enabled: true
   cross-dimension:

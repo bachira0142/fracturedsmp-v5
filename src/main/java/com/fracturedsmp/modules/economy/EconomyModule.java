@@ -63,7 +63,7 @@ public final class EconomyModule extends AbstractModule {
         CommandSpec.builder("eco")
             .permission(PermissionNodes.ECONOMY_ADMIN)
             .consoleAllowed()
-            .usage("eco <give|take|set|balance> <player> [amount]")
+            .usage("eco <give|take|set|clear|clearall|balance> [player] [amount]")
             .subcommand(
                 SubCommand.builder("balance")
                     .usage("eco balance <player>")
@@ -91,6 +91,19 @@ public final class EconomyModule extends AbstractModule {
                     .consoleAllowed()
                     .action(context -> change(context, "set"))
                     .completer(this::completeChange)
+                    .build())
+            .subcommand(
+                SubCommand.builder("clear")
+                    .usage("eco clear <player>")
+                    .consoleAllowed()
+                    .action(this::clearBalance)
+                    .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+                    .build())
+            .subcommand(
+                SubCommand.builder("clearall")
+                    .usage("eco clearall")
+                    .consoleAllowed()
+                    .action(this::clearAllBalances)
                     .build())
             .build());
   }
@@ -358,5 +371,69 @@ public final class EconomyModule extends AbstractModule {
 
   private List<String> onlineNames(org.bukkit.command.CommandSender sender) {
     return plugin.vanish().visibleOnlineNames(sender);
+  }
+
+  private void clearBalance(CommandContext context) {
+    context.requireArgs(1);
+    String name = context.arg(0);
+    UUID actor = context.isPlayer() ? context.player().getUniqueId() : null;
+    plugin
+        .playerService()
+        .findByName(name)
+        .thenCompose(
+            optional -> {
+              if (optional.isEmpty()) {
+                return CompletableFuture.failedFuture(
+                    new IllegalArgumentException("unknown player"));
+              }
+              return plugin
+                  .economy()
+                  .set(LedgerService.Currency.MONEY, optional.get(), 0L, actor, "admin_clear");
+            })
+        .whenComplete(
+            (outcome, error) ->
+                plugin
+                    .scheduler()
+                    .sync(
+                        () -> {
+                          if (error != null) {
+                            if (error.getCause() instanceof IllegalArgumentException) {
+                              context.send("general.unknown-player", "player", name);
+                            } else {
+                              context.send("general.error");
+                            }
+                            return;
+                          }
+                          context.send("economy.eco-clear", "player", name);
+                          plugin.audit().record(context.sender(), "eco_clear", name, "0");
+                        }));
+  }
+
+  private void clearAllBalances(CommandContext context) {
+    plugin
+        .storage()
+        .execute(
+            connection -> {
+              try (java.sql.PreparedStatement stmt =
+                  connection.prepareStatement("UPDATE players SET balance_cents = 0")) {
+                stmt.executeUpdate();
+              }
+            })
+        .whenComplete(
+            (ignored, error) ->
+                plugin
+                    .scheduler()
+                    .sync(
+                        () -> {
+                          if (error != null) {
+                            context.send("general.error");
+                            return;
+                          }
+                          for (Player online : org.bukkit.Bukkit.getOnlinePlayers()) {
+                            plugin.playerService().updateBalance(online.getUniqueId(), 0L);
+                          }
+                          context.send("economy.eco-clear-all");
+                          plugin.audit().record(context.sender(), "eco_clearall", "ALL", "0");
+                        }));
   }
 }

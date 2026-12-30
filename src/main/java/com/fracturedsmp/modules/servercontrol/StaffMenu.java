@@ -11,6 +11,8 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -119,6 +121,21 @@ public final class StaffMenu extends Menu {
     if (plugin.permissions().has(viewer, PermissionNodes.STAFF_BROADCAST)) {
       set(16, GuiItems.item(plugin, Material.BELL, "gui.staff.broadcast"));
     }
+    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_FLY)) {
+      boolean flying = viewer.getAllowFlight();
+      set(
+          19,
+          GuiItems.item(
+              plugin,
+              flying ? Material.ELYTRA : Material.FEATHER,
+              "gui.staff.fly",
+              "state",
+              plugin.messages().get(flying ? "settings.toggle-on" : "settings.toggle-off")));
+    }
+    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_HEAL)
+        || plugin.permissions().has(viewer, PermissionNodes.STAFF_FEED)) {
+      set(20, GuiItems.item(plugin, Material.GOLDEN_APPLE, "gui.staff.healfeed"));
+    }
     if (plugin.permissions().has(viewer, PermissionNodes.STAFF_LAGREPORT)) {
       set(21, GuiItems.item(plugin, Material.BOOK, "gui.staff.lagreport"));
     }
@@ -136,6 +153,20 @@ public final class StaffMenu extends Menu {
               module.maintenanceEnabled()
                   ? plugin.messages().get("settings.toggle-on")
                   : plugin.messages().get("settings.toggle-off")));
+    }
+    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_CLEARCHAT)) {
+      set(24, GuiItems.item(plugin, Material.PAPER, "gui.staff.clearchat"));
+    }
+    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_GOD)) {
+      boolean god = module.isGod(viewer);
+      set(
+          25,
+          GuiItems.item(
+              plugin,
+              god ? Material.TOTEM_OF_UNDYING : Material.SHIELD,
+              "gui.staff.god",
+              "state",
+              plugin.messages().get(god ? "settings.toggle-on" : "settings.toggle-off")));
     }
   }
 
@@ -190,6 +221,27 @@ public final class StaffMenu extends Menu {
           plugin.messages().send(player, "gui.staff.broadcast-hint");
         }
       }
+      case 19 -> {
+        if (plugin.permissions().has(player, PermissionNodes.STAFF_FLY)) {
+          boolean nextFly = !player.getAllowFlight();
+          player.setAllowFlight(nextFly);
+          player.setFlying(nextFly);
+          plugin.messages().send(player, nextFly ? "staff.fly-on" : "staff.fly-off");
+          render(plugin, module);
+        }
+      }
+      case 20 -> {
+        if (plugin.permissions().has(player, PermissionNodes.STAFF_HEAL)
+            || plugin.permissions().has(player, PermissionNodes.STAFF_FEED)) {
+          AttributeInstance maxHp = player.getAttribute(Attribute.MAX_HEALTH);
+          player.setHealth(maxHp != null ? maxHp.getValue() : 20.0);
+          player.setFireTicks(0);
+          player.setFoodLevel(20);
+          player.setSaturation(20f);
+          plugin.messages().send(player, "staff.healed", "player", player.getName());
+          render(plugin, module);
+        }
+      }
       case 21 -> {
         if (plugin.permissions().has(player, PermissionNodes.STAFF_LAGREPORT)) {
           player.closeInventory();
@@ -216,6 +268,19 @@ public final class StaffMenu extends Menu {
                       .name(display)
                       .build(),
                   () -> module.setMaintenance(next, player));
+        }
+      }
+      case 24 -> {
+        if (plugin.permissions().has(player, PermissionNodes.STAFF_CLEARCHAT)) {
+          player.closeInventory();
+          module.clearGlobalChat(player);
+        }
+      }
+      case 25 -> {
+        if (plugin.permissions().has(player, PermissionNodes.STAFF_GOD)) {
+          boolean enabled = module.toggleGod(player, player);
+          plugin.messages().send(player, enabled ? "staff.god-on" : "staff.god-off");
+          render(plugin, module);
         }
       }
       default -> {

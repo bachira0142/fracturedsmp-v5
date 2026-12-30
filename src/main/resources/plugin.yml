@@ -203,6 +203,24 @@ permissions:
   fractured.staff.feed:
     description: Feed players.
     default: false
+  fractured.staff.invsee:
+    description: Inspect another player's inventory with /invsee.
+    default: false
+  fractured.staff.endersee:
+    description: Inspect another player's ender chest with /endersee.
+    default: false
+  fractured.staff.chat:
+    description: Send and read private staff chat with /staffchat.
+    default: false
+  fractured.staff.clearchat:
+    description: Clear global chat with /clearchat.
+    default: false
+  fractured.staff.god:
+    description: Toggle staff invulnerability with /god.
+    default: false
+  fractured.staff.kick:
+    description: Kick players with /kick.
+    default: false
   fractured.staff.tps:
     default: false
   fractured.staff.mspt:

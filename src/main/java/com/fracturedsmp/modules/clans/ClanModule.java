@@ -2747,6 +2747,12 @@ public final class ClanModule extends AbstractModule implements Listener {
       context.fail("clan.totem-disabled");
       return;
     }
+    if (context.isPlayer()
+        && !plugin.roles().isLeader(context.player().getUniqueId())
+        && !config().getBoolean("clans.leader-totem.staff-obtainable", true)) {
+      context.fail("clan.totem-permission");
+      return;
+    }
     Player target;
     if (context.argCount() >= 1) {
       target = Bukkit.getPlayerExact(context.arg(0));
@@ -2806,48 +2812,46 @@ public final class ClanModule extends AbstractModule implements Listener {
       context.fail("clan.totem-disabled");
       return;
     }
-    org.bukkit.Color color;
+    org.bukkit.inventory.meta.trim.TrimMaterial trimMaterial;
     String key = clan.name.toLowerCase(Locale.ROOT);
     if (key.contains("vsader")) {
-      color = org.bukkit.Color.fromRGB(0x1a1a1a);
+      trimMaterial = org.bukkit.inventory.meta.trim.TrimMaterial.DIAMOND;
     } else if (key.contains("arc")) {
-      color = org.bukkit.Color.fromRGB(0xaa0000);
+      trimMaterial = org.bukkit.inventory.meta.trim.TrimMaterial.REDSTONE;
     } else {
-      color = org.bukkit.Color.fromRGB(0x6a0dad);
+      trimMaterial = org.bukkit.inventory.meta.trim.TrimMaterial.AMETHYST;
     }
     Player target = context.playerOrFail();
-    // Give armor set
     Material[] pieces = {
-      Material.LEATHER_HELMET,
-      Material.LEATHER_CHESTPLATE,
-      Material.LEATHER_LEGGINGS,
-      Material.LEATHER_BOOTS
+      Material.NETHERITE_HELMET,
+      Material.NETHERITE_CHESTPLATE,
+      Material.NETHERITE_LEGGINGS,
+      Material.NETHERITE_BOOTS
     };
     for (Material mat : pieces) {
       ItemStack item = new ItemStack(mat);
-      if (item.getItemMeta() instanceof org.bukkit.inventory.meta.LeatherArmorMeta lam) {
-        lam.setColor(color);
-        item.setItemMeta(lam);
-      }
-      // enchantments
       item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.PROTECTION, 4);
       item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.UNBREAKING, 3);
       item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.MENDING, 1);
       item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.BINDING_CURSE, 1);
-      if (mat == Material.LEATHER_HELMET) {
+      if (mat == Material.NETHERITE_HELMET) {
         item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.RESPIRATION, 3);
         item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.AQUA_AFFINITY, 1);
       }
-      if (mat == Material.LEATHER_LEGGINGS) {
+      if (mat == Material.NETHERITE_LEGGINGS) {
         item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.SWIFT_SNEAK, 3);
       }
-      if (mat == Material.LEATHER_BOOTS) {
+      if (mat == Material.NETHERITE_BOOTS) {
         item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.FEATHER_FALLING, 4);
         item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DEPTH_STRIDER, 3);
         item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.SOUL_SPEED, 3);
       }
-      // encode totem
       ItemMeta meta = item.getItemMeta();
+      if (meta instanceof org.bukkit.inventory.meta.ArmorMeta armorMeta) {
+        armorMeta.setTrim(
+            new org.bukkit.inventory.meta.trim.ArmorTrim(
+                trimMaterial, org.bukkit.inventory.meta.trim.TrimPattern.SILENCE));
+      }
       if (meta != null) {
         meta.getPersistentDataContainer().set(totemKey, PersistentDataType.BYTE, (byte) 1);
         meta.getPersistentDataContainer()
@@ -2859,13 +2863,31 @@ public final class ClanModule extends AbstractModule implements Listener {
         meta.displayName(net.kyori.adventure.text.Component.text(themeName));
         item.setItemMeta(meta);
       }
-      // equip
-      if (mat == Material.LEATHER_HELMET) target.getInventory().setHelmet(item);
-      else if (mat == Material.LEATHER_CHESTPLATE) target.getInventory().setChestplate(item);
-      else if (mat == Material.LEATHER_LEGGINGS) target.getInventory().setLeggings(item);
-      else if (mat == Material.LEATHER_BOOTS) target.getInventory().setBoots(item);
+      if (mat == Material.NETHERITE_HELMET) {
+        target.getInventory().setHelmet(item);
+      } else if (mat == Material.NETHERITE_CHESTPLATE) {
+        target.getInventory().setChestplate(item);
+      } else if (mat == Material.NETHERITE_LEGGINGS) {
+        target.getInventory().setLeggings(item);
+      } else if (mat == Material.NETHERITE_BOOTS) {
+        target.getInventory().setBoots(item);
+      }
     }
-    // also give totem
+    ItemStack horn = new ItemStack(Material.GOAT_HORN);
+    if (horn.getItemMeta() instanceof org.bukkit.inventory.meta.MusicInstrumentMeta hornMeta) {
+      org.bukkit.MusicInstrument instrument =
+          org.bukkit.Registry.INSTRUMENT.get(
+              io.papermc.paper.registry.keys.InstrumentKeys.SEEK_GOAT_HORN);
+      if (instrument != null) {
+        hornMeta.setInstrument(instrument);
+      }
+      hornMeta.displayName(
+          net.kyori.adventure.text.Component.text(clan.displayName + " War Horn"));
+      horn.setItemMeta(hornMeta);
+    }
+    if (target.getInventory().firstEmpty() >= 0) {
+      target.getInventory().addItem(horn);
+    }
     ItemStack totem = createLeaderTotem(target);
     if (target.getInventory().firstEmpty() >= 0) {
       target.getInventory().addItem(totem);
@@ -2875,7 +2897,7 @@ public final class ClanModule extends AbstractModule implements Listener {
   }
 
   private String prettyArmorName(Material mat) {
-    return mat.name().replace("LEATHER_", "").toLowerCase(Locale.ROOT);
+    return mat.name().replace("NETHERITE_", "").toLowerCase(Locale.ROOT);
   }
 
   @EventHandler(priority = EventPriority.HIGH)

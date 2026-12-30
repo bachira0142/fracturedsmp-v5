@@ -84,6 +84,12 @@ public final class PermissionNodes {
   public static final String STAFF_FLY = "fractured.staff.fly";
   public static final String STAFF_HEAL = "fractured.staff.heal";
   public static final String STAFF_FEED = "fractured.staff.feed";
+  public static final String STAFF_INVSEE = "fractured.staff.invsee";
+  public static final String STAFF_ENDERSEE = "fractured.staff.endersee";
+  public static final String STAFF_CHAT = "fractured.staff.chat";
+  public static final String STAFF_CLEARCHAT = "fractured.staff.clearchat";
+  public static final String STAFF_GOD = "fractured.staff.god";
+  public static final String STAFF_KICK = "fractured.staff.kick";
   public static final String STAFF_TPS = "fractured.staff.tps";
   public static final String STAFF_MSPT = "fractured.staff.mspt";
   public static final String STAFF_LAGREPORT = "fractured.staff.lagreport";
@@ -168,6 +174,12 @@ public final class PermissionNodes {
           STAFF_FLY,
           STAFF_HEAL,
           STAFF_FEED,
+          STAFF_INVSEE,
+          STAFF_ENDERSEE,
+          STAFF_CHAT,
+          STAFF_CLEARCHAT,
+          STAFF_GOD,
+          STAFF_KICK,
           STAFF_TPS,
           STAFF_MSPT,
           STAFF_LAGREPORT,
