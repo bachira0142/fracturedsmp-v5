@@ -1,1 +1,1 @@
-rootProject.name = "FracturedSMP"
+rootProject.name = "FracturedBot"
