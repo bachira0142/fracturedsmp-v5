@@ -1,0 +1,19 @@
+config-version: 1
+title: "<brand><bold>Confirm</bold></brand>"
+size: 27
+filler: BLACK_STAINED_GLASS_PANE
+buttons:
+  confirm:
+    slot: 11
+    material: LIME_STAINED_GLASS_PANE
+    name: "<good>Confirm"
+    lore:
+      - "<muted>▶ Left-click to confirm this action."
+  cancel:
+    slot: 15
+    material: RED_STAINED_GLASS_PANE
+    name: "<bad>Cancel"
+    lore:
+      - "<muted>▶ Left-click to cancel."
+  item:
+    slot: 13

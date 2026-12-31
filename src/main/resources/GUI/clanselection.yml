@@ -1,0 +1,11 @@
+config-version: 1
+title: "<brand><bold>Clan Selection</bold></brand>"
+size: 54
+filler: GRAY_STAINED_GLASS_PANE
+buttons:
+  header:
+    slot: 4
+    material: COMPASS
+    name: "<money>Choose your clan"
+    lore:
+      - "<muted>Pick one of the clans below."

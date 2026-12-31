@@ -1,0 +1,11 @@
+config-version: 1
+title: "<brand><bold>Homes</bold></brand>"
+size: 54
+filler: GRAY_STAINED_GLASS_PANE
+buttons:
+  create:
+    slot: 46
+    material: LIME_WOOL
+    name: "<good>Create Home"
+    lore:
+      - "<muted>▶ Left-click to create a home at your location."

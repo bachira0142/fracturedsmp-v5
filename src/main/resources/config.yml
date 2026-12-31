@@ -1,56 +1,314 @@
-# FracturedBot v2.1.0 configuration
-# Strictly isolated: never touches lobby worlds, scoreboards, chat, or non-bot entities.
-max-bots-per-player: 8
-max-server-bots: 64
-bot-max-health: 20.0
-tick-interval-ticks: 4
-follow-distance: 2.5
-guard-distance: 6.0
-patrol-radius: 5.0
-attack-range: 2.8
-movement-speed: 0.38
-attack-cooldown-ticks: 10
-threat-timeout-seconds: 15
-formation-spacing: 1.7
-out-of-combat-regen-seconds: 8
-regen-amount-per-tick: 0.5
-retreat-health-threshold: 6.0
-teleport-distance: 28.0
-friendly-fire: false
-remove-bots-on-owner-quit: true
+config-version: 1
+# FracturedSMP configuration
+# Global switches live here. Module settings live in one file each:
+# auth.yml, kits.yml, lobby.yml, clans.yml, scoreboard.yml, dimensions.yml, sell.yml,
+# and GUI/*.yml for menu layouts. Roles are in roles.yml and all text is in messages.yml.
+# Theme colours are in theme.yml. Reload with /corereload or /fs reload.
+# Invalid values are reported on reload and at startup.
 
-# Visuals: glowing outline, styled MiniMessage name, live HP/mode subtitle, and real skins.
-glowing: true
-show-health-tag: true
-name-format: "<gradient:#00E5FF:#7C5CFF><bold>✦ {name}</bold></gradient>"
-# PRESET = fetches real skins from skin-presets below; OWNER = clones your own player skin.
-skin-mode: PRESET
-skin-presets:
-  - Technoblade
-  - ClownPierce
-  - FlameFrags
-  - Wemmbu
-  - Dream
-  - Illumina
-  - Fruitberries
-  - TapL
-  - Notch
-  - jeb_
+debug: false
 
-# Bots cannot be spawned in or teleported into these worlds (protects lobby worlds).
-blocked-worlds:
-  - lobby
+storage:
+  # sqlite (supported) or mysql (see docs/DECISIONS.md)
+  type: sqlite
+  sqlite:
+    # Path is relative to the server folder (next to plugins/), not inside plugins/.
+    # Absolute paths are allowed. Old databases in plugins/FracturedSMP are moved here once.
+    file: fracturedsmp/fracturedsmp.db
+  mysql:
+    host: "${FRACTURED_MYSQL_HOST}"
+    port: 3306
+    database: "${FRACTURED_MYSQL_DATABASE}"
+    username: "${FRACTURED_MYSQL_USERNAME}"
+    password: "${FRACTURED_MYSQL_PASSWORD}"
+    ssl: false
+    allow-public-key-retrieval: true
 
-random-names:
-  - Sentinel
-  - Vanguard
-  - Warden
-  - Striker
-  - Paladin
-  - Ranger
-  - Knight
-  - Phantom
-  - Titan
-  - Nova
-  - Blaze
-  - Frost
+economy:
+  currency-symbol: "$"
+  starting-balance: "100"
+  pay:
+    minimum: "0.01"
+    maximum: "10000000"
+    # Percentage fee charged to the sender, in basis points (100 = 1%).
+    fee-basis-points: 0
+    fee-minimum: "0"
+  baltop:
+    page-size: 10
+  # Anti-alt: offline-mode alts get new starting money and kits. Limits new accounts per IP and
+  # requires playtime before /pay and kits. Disable max-accounts when players share an IP (proxy
+  # without IP forwarding).
+  anti-alt:
+    enabled: true
+    max-accounts-per-ip: 3
+    min-playtime-minutes: 10
+
+security:
+  rate-limit:
+    staff-bypass: true
+    commands:
+      limit: 8
+      window-seconds: 5
+    pay:
+      limit: 5
+      window-seconds: 10
+    auction:
+      limit: 6
+      window-seconds: 10
+    chat:
+      limit: 4
+      window-seconds: 5
+  freeze:
+    prevent-movement: true
+    allowed-commands:
+      - msg
+      - reply
+      - settings
+      - mailbox
+  dupe-detection:
+    high-value-threshold: "100000"
+    spike-window-seconds: 60
+    spike-count: 8
+  sanitize:
+    max-identifier-length: 24
+    max-search-length: 32
+    max-reason-length: 120
+
+homes:
+  default-limit: 3
+  teleport-warmup-seconds: 3
+
+warps:
+  teleport-warmup-seconds: 3
+  default-cost: "0"
+  default-cooldown-seconds: 30
+
+shards: {}
+
+auction:
+  duration-hours: 48
+  minimum-price: "0.01"
+  maximum-price: "100000000"
+  # Listing fee in basis points (50 = 0.5%). Charged to the seller on listing.
+  listing-fee-basis-points: 50
+  expiry-check-seconds: 60
+  max-listings-per-player: 15
+
+orders:
+  duration-hours: 72
+  minimum-price: "0.01"
+  maximum-price: "100000000"
+  expiry-check-seconds: 60
+  max-orders-per-player: 10
+
+settings:
+  # Chat line template. Placeholders: {team} (clan tag), {tag}, {player}, {message}.
+  chat-format: "{team}{tag}{player} <dark_gray>></dark_gray> {message}"
+  clan-format: "<gold>[{clan}]</gold> "
+  role-colors:
+    leader: gold
+    admin: red
+    member: white
+  message-colors:
+    leader: light_purple
+    admin: white
+    member: white
+  role-tags:
+    leader: "<gradient:#ffd700:#ff8c00>★ Leader</gradient>"
+    admin: "<red>✦ Admin</red>"
+    member: ""
+  custom-chat:
+    vsad_:
+      display-name: "Vsad"
+      tag: "<gradient:#000000:#ffffff>[Leader]</gradient>"
+      name-color: "gold"
+      message-color: "light_purple"
+  message-send-format: "<gray>[<white>{sender}</white> -> <white>{target}</white>]</gray> <white>{message}</white>"
+  message-receive-format: "<gray>[<white>{sender}</white> -> <white>you</white>]</gray> <white>{message}</white>"
+  tpa-expire-seconds: 60
+
+sounds:
+  # Vanilla sound keys only. Set enabled to false to turn off every plugin sound.
+  enabled: true
+  # Global volume multiplier applied to every event (0.0 = silent, 2.0 = loudest).
+  master-volume: 1.0
+  # Every event accepts key, volume (0.0-2.0), pitch (0.5-2.0) and enabled (true/false).
+  click:
+    key: "ui.button.click"
+    volume: 0.25
+    pitch: 1.1
+  page:
+    key: "item.book.page_turn"
+    volume: 0.3
+    pitch: 1.0
+  open:
+    key: "block.amethyst_block.chime"
+    volume: 0.4
+    pitch: 1.0
+  close:
+    key: ""
+    volume: 0.0
+    pitch: 1.0
+  success:
+    key: "block.note_block.bell"
+    volume: 0.45
+    pitch: 1.0
+  error:
+    key: "block.note_block.bass"
+    volume: 0.6
+    pitch: 0.7
+  purchase:
+    key: "entity.experience_orb.pickup"
+    volume: 0.6
+    pitch: 1.1
+  level_up:
+    key: "ui.toast.challenge_complete"
+    volume: 0.6
+    pitch: 1.0
+  teleport:
+    key: "block.amethyst_block.chime"
+    volume: 0.5
+    pitch: 1.2
+  countdown:
+    key: "block.note_block.hat"
+    volume: 0.35
+    pitch: 0.9
+  notification:
+    key: "block.note_block.pling"
+    volume: 0.4
+    pitch: 1.4
+  broadcast:
+    key: "block.bell.use"
+    volume: 0.7
+    pitch: 1.0
+  war_declare:
+    key: "entity.ender_dragon.growl"
+    volume: 0.9
+    pitch: 0.7
+  war_start:
+    key: "entity.lightning_bolt.thunder"
+    volume: 1.0
+    pitch: 1.0
+  war_victory:
+    key: "ui.toast.challenge_complete"
+    volume: 1.0
+    pitch: 1.0
+  war_lost:
+    key: "entity.wither.death"
+    volume: 0.8
+    pitch: 0.8
+  war_draw:
+    key: "block.anvil.land"
+    volume: 0.9
+    pitch: 0.7
+
+nametags:
+  # Role prefix, suffix and colour come from roles.yml.
+  enabled: true
+
+servercontrol:
+  maintenance:
+    allow-staff: true
+  admin-commands:
+    enabled: true
+
+chat:
+  max-length: 256
+  spam:
+    enabled: true
+    min-interval-millis: 1500
+  repeat:
+    enabled: true
+    history-size: 5
+    similarity-threshold: 0.85
+
+combat:
+  global-pvp: true
+  require-war-for-clan-combat: true
+  log:
+    enabled: true
+    duration-seconds: 10
+
+world-border:
+  overworld:
+    default-size: 6000
+  nether:
+    default-size: 6000
+  end:
+    default-size: 6000
+
+performance:
+  redstone:
+    enabled: true
+    max-events-per-second: 300
+    cooldown-seconds: 5
+  block-updates:
+    enabled: true
+    max-per-player-per-second: 40
+  entities:
+    enabled: true
+    max-per-chunk: 200
+  notifications:
+    staff-alert: true
+    console-log: true
+    log-cooldown-seconds: 30
+  bypass-permission: "fractured.performance.bypass"
+
+retention:
+  # Daily login streak reward in dollars, multiplied by the streak up to max-days.
+  streak:
+    reward: "25"
+    max-days: 7
+  # First join welcome with title, particles, starter kit and checklist.
+  first-join:
+    enabled: true
+  # First-day quests: sell an item, set a home, join a clan.
+  quests:
+    reward: "100"
+  # Playtime rewards: minutes -> dollars, paid once per player.
+  playtime-rewards:
+    "30": "50"
+    "120": "150"
+    "300": "400"
+
+animations:
+  # Shared ticker that runs only while something animates.
+  enabled: true
+  menu-open: true
+  teleport-particles: true
+  sell-count-up: true
+  first-join: true
+
+modules:
+  economy:
+    enabled: true
+  auctionhouse:
+    enabled: true
+  orders:
+    enabled: true
+  warps:
+    enabled: true
+  homes:
+    enabled: true
+  kits:
+    enabled: true
+  shards:
+    enabled: true
+  scoreboard:
+    enabled: true
+  settings:
+    enabled: true
+  auth:
+    enabled: true
+  clans:
+    enabled: true
+  lobby:
+    enabled: true
+  menu:
+    enabled: true
+  retention:
+    enabled: true
+  nametags:
+    enabled: true
+  servercontrol:
+    enabled: true

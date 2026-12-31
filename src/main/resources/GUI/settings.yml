@@ -1,0 +1,53 @@
+config-version: 1
+title: "<brand><bold>Settings</bold></brand>"
+size: 27
+filler: GRAY_STAINED_GLASS_PANE
+buttons:
+  scoreboard:
+    slot: 10
+    material: CLOCK
+    name: "Scoreboard"
+    lore:
+      - "<muted>Currently: {state}"
+      - ""
+      - "<muted>▶ Left-click to toggle"
+  sounds:
+    slot: 11
+    material: NOTE_BLOCK
+    name: "Sounds"
+    lore:
+      - "<muted>Currently: {state}"
+      - ""
+      - "<muted>▶ Left-click to toggle"
+  private-messages:
+    slot: 12
+    material: PAPER
+    name: "Private messages"
+    lore:
+      - "<muted>Currently: {state}"
+      - ""
+      - "<muted>▶ Left-click to toggle"
+  teleport-requests:
+    slot: 13
+    material: ENDER_PEARL
+    name: "Teleport requests"
+    lore:
+      - "<muted>Currently: {state}"
+      - ""
+      - "<muted>▶ Left-click to toggle"
+  auction-notifications:
+    slot: 14
+    material: GOLD_INGOT
+    name: "Auction notifications"
+    lore:
+      - "<muted>Currently: {state}"
+      - ""
+      - "<muted>▶ Left-click to toggle"
+  show-other-chat:
+    slot: 15
+    material: WRITABLE_BOOK
+    name: "Show other chat"
+    lore:
+      - "<muted>Currently: {state}"
+      - ""
+      - "<muted>▶ Left-click to toggle"

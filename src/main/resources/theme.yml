@@ -1,0 +1,17 @@
+config-version: 1
+# Fracture theme. Change a colour here to recolour the whole server.
+# Tags for messages.yml, scoreboard.yml and GUI files:
+#   <brand>...</brand>  gradient title / prefix text
+#   <accent>...</accent> clickable things
+#   <money>...</money>   balances and prices
+#   <good>...</good>     success
+#   <bad>...</bad>       errors
+#   <muted>...</muted>   explanations
+brand:
+  start: "#3FE0D0"
+  end: "#7C5CFF"
+accent: "#3FE0D0"
+money: "#FFD166"
+good: "#6EE7A0"
+bad: "#FF6B7A"
+muted: "#8A8FA3"

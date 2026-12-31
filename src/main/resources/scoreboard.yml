@@ -1,0 +1,19 @@
+config-version: 1
+scoreboard:
+  enabled: true
+  update-interval-seconds: 2
+  title: "<brand><bold>FRACTURED SMP</bold></brand>"
+  lines:
+    - "<muted>──────────────"
+    - "<accent>Player <muted>›</muted> <white>{player}"
+    - "<accent>Rank <muted>›</muted> <white>{rank}"
+    - "<accent>Clan <muted>›</muted> <white>{clan_tag}"
+    - "<accent>War <muted>›</muted> <white>{war}"
+    - ""
+    - "<money>Money <muted>›</muted> <money>{balance}</money>"
+    - "<accent>Online <muted>›</muted> <white>{online}/{max_players}"
+    - "<accent>Ping <muted>›</muted> <white>{ping}ms"
+    - "<accent>Kills <muted>›</muted> <white>{kills} <muted>|</muted> <accent>Deaths <muted>›</muted> <white>{deaths}"
+    - "<accent>Playtime <muted>›</muted> <white>{playtime}m"
+    - ""
+    - "<brand>play.fracturedsmp.net</brand>"

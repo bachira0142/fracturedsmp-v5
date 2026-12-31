@@ -1,0 +1,69 @@
+config-version: 1
+title: "<brand><bold>Menu</bold></brand>"
+size: 36
+filler: GRAY_STAINED_GLASS_PANE
+buttons:
+  shop:
+    slot: 11
+    material: GOLD_INGOT
+    name: "<money>Shop"
+    lore:
+      - "<muted>Buy, sell and collect items.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  sell:
+    slot: 12
+    material: CHEST
+    name: "<money>Sell Items"
+    lore:
+      - "<muted>Sell priced items for money.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  auction:
+    slot: 13
+    material: DIAMOND
+    name: "<money>Auction House"
+    lore:
+      - "<muted>Browse player listings.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  homes:
+    slot: 14
+    material: RED_BED
+    name: "<accent>Homes"
+    lore:
+      - "<muted>Teleport to your homes.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  warps:
+    slot: 15
+    material: ENDER_PEARL
+    name: "<accent>Warps"
+    lore:
+      - "<muted>Teleport to public warps.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  kits:
+    slot: 20
+    material: IRON_CHESTPLATE
+    name: "<good>Kits"
+    lore:
+      - "<muted>Claim a kit.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  clans:
+    slot: 21
+    material: NETHER_STAR
+    name: "<accent>Clans"
+    lore:
+      - "<muted>Clan menu, wars and homes.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  settings:
+    slot: 22
+    material: COMPARATOR
+    name: "<muted>Settings"
+    lore:
+      - "<muted>Change your preferences.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"

@@ -1,0 +1,19 @@
+config-version: 1
+title: "<brand><bold>Clan Teleport</bold></brand>"
+size: 27
+filler: GRAY_STAINED_GLASS_PANE
+buttons:
+  confirm:
+    slot: 11
+    material: ENDER_PEARL
+    name: "<good>Teleport to capital"
+    lore:
+      - "<muted>Teleport to your clan's capital."
+  cancel:
+    slot: 15
+    material: OAK_DOOR
+    name: "<money>Stay in lobby"
+    lore:
+      - "<muted>Stay in the lobby for now."
+  item:
+    slot: 13

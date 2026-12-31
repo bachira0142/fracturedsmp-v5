@@ -1,0 +1,21 @@
+config-version: 1
+title: "<brand><bold>Auction House</bold></brand>"
+size: 54
+filler: GRAY_STAINED_GLASS_PANE
+buttons:
+  search:
+    slot: 45
+    material: WRITABLE_BOOK
+    name: "<money>Search"
+  mine:
+    slot: 53
+    material: BOOK
+    name: "<money>My Listings"
+  sort:
+    slot: 50
+    material: HOPPER
+    name: "<accent>Sort: {sort}"
+    lore:
+      - "<muted>Current: {sort}</muted>"
+      - ""
+      - "<accent>▶ Left-click to change</accent>"

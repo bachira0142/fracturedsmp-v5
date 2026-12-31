@@ -1,0 +1,28 @@
+config-version: 1
+# Lobby world and protection settings.
+lobby:
+  world-path: "lobby"
+  difficulty: PEACEFUL
+  # Send first-time players to the lobby. Set teleport-on-rejoin to do it on every join.
+  teleport-on-join: true
+  teleport-on-rejoin: false
+  no-pvp: true
+  no-hunger: true
+  no-damage: true
+  no-block-break: true
+  no-block-place: true
+  no-item-drop: true
+  no-mob-spawning: true
+  no-interact: true
+  bypass:
+    permission: "fractured.lobby.bypass"
+    staff:
+      enabled: true
+      pvp: true
+      damage: true
+      hunger: true
+      block-break: true
+      block-place: true
+      item-drop: true
+      interact: true
+

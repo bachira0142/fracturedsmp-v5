@@ -1,0 +1,14 @@
+config-version: 1
+# Login and registration settings.
+auth:
+  # /register once, /login after that. Sessions are bound to the player IP.
+  enabled: true
+  # 0 = always ask for the password. Above 0, the same IP skips /login for that long.
+  session-timeout-minutes: 0
+  password:
+    min-length: 6
+    max-length: 32
+  max-login-attempts: 5
+  lockout-minutes: 5
+  animations: true
+
