@@ -119,8 +119,7 @@ class ConfigDefaultsTest {
         roles.getStringList("roles.co_owner.permissions").contains(PermissionNodes.ROLE_MANAGE));
     assertTrue(
         roles.getStringList("roles.co_owner.permissions").contains(PermissionNodes.KITS_CO_OWNER));
-    assertTrue(
-        roles.getStringList("roles.admin.permissions").contains(PermissionNodes.KITS_ADMIN));
+    assertTrue(roles.getStringList("roles.admin.permissions").contains(PermissionNodes.KITS_ADMIN));
     assertTrue(
         roles
             .getStringList("roles.moderator.permissions")

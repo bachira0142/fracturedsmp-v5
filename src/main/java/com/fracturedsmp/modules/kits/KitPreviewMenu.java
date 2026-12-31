@@ -28,9 +28,7 @@ public final class KitPreviewMenu extends Menu {
 
   public KitPreviewMenu(FracturedSMPPlugin plugin, KitService kits, Kit kit, Player viewer) {
     super(
-        plugin,
-        plugin.messages().get("kits.preview-title", "kit", Text.plain(kit.display())),
-        45);
+        plugin, plugin.messages().get("kits.preview-title", "kit", Text.plain(kit.display())), 45);
     this.kits = kits;
     this.kit = kit;
     this.unlocked = plugin.permissions().has(viewer, kit.permission());
@@ -42,10 +40,7 @@ public final class KitPreviewMenu extends Menu {
     set(
         HEADER_SLOT,
         GuiTheme.markDecorative(
-            new ItemBuilder(kit.icon())
-                .name(Text.parse(kit.display()))
-                .hideAll()
-                .build()));
+            new ItemBuilder(kit.icon()).name(Text.parse(kit.display())).hideAll().build()));
 
     List<ItemStack> items = kit.clonedItems();
     int limit = Math.min(items.size(), ITEM_SLOTS.length);
