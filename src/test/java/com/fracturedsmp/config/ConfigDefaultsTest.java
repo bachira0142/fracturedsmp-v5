@@ -27,21 +27,21 @@ class ConfigDefaultsTest {
   @Test
   void configHasDocumentedFeatureDefaults() {
     YamlConfiguration config = load("config.yml");
+    YamlConfiguration lobby = load("lobby.yml");
+    YamlConfiguration clans = load("clans.yml");
+    YamlConfiguration dimensions = load("dimensions.yml");
     assertTrue(config.getBoolean("combat.global-pvp"));
-    assertFalse(config.getBoolean("lobby.proxy.enabled"));
-    assertEquals("lobby", config.getString("lobby.proxy.server-name"));
-    assertFalse(config.getBoolean("vanish.hide-from-staff"));
-    assertEquals("lobby", config.getString("lobby.world-path"));
-    assertTrue(config.getBoolean("lobby.no-block-break"));
-    assertTrue(config.getBoolean("lobby.bypass.staff.enabled"));
-    assertEquals("fractured.lobby.bypass", config.getString("lobby.bypass.permission"));
-    assertEquals(3, config.getInt("clans.max-clans"));
-    assertEquals(0, config.getInt("clans.war.kills-to-win"));
-    assertEquals(1000, config.getInt("clans.leader-totem.max-uses"));
-    assertFalse(config.getBoolean("clans.cross-dimension.allow-army-travel"));
-    assertEquals("Vsaders", config.getString("clans.dimensions.overworld.clan"));
-    assertEquals("Arcs", config.getString("clans.dimensions.nether.clan"));
-    assertEquals("Voidborn", config.getString("clans.dimensions.end.clan"));
+    assertEquals("lobby", lobby.getString("lobby.world-path"));
+    assertTrue(lobby.getBoolean("lobby.no-block-break"));
+    assertTrue(lobby.getBoolean("lobby.bypass.staff.enabled"));
+    assertEquals("fractured.lobby.bypass", lobby.getString("lobby.bypass.permission"));
+    assertEquals(3, clans.getInt("clans.max-clans"));
+    assertEquals(0, clans.getInt("clans.war.kills-to-win"));
+    assertEquals(1000, clans.getInt("clans.leader-totem.max-uses"));
+    assertFalse(clans.getBoolean("clans.cross-dimension.allow-army-travel"));
+    assertEquals("Vsaders", dimensions.getString("dimensions.overworld.clan"));
+    assertEquals("Arcs", dimensions.getString("dimensions.nether.clan"));
+    assertEquals("Voidborn", dimensions.getString("dimensions.end.clan"));
     assertTrue(config.getInt("chat.max-length") > 0);
     assertTrue(config.getInt("chat.repeat.history-size") > 0);
     assertTrue(config.getDouble("chat.repeat.similarity-threshold") > 0.0);
@@ -63,7 +63,8 @@ class ConfigDefaultsTest {
         roles.getStringList("roles.clan_leader.permissions").contains("fractured.clan.create"));
     assertFalse(roles.getStringList("roles.member.permissions").contains("fractured.clan.create"));
     assertTrue(roles.getStringList("roles.admin.permissions").contains("fractured.border.admin"));
-    assertTrue(roles.getStringList("roles.admin.permissions").contains("fractured.chat.mute"));
+    assertTrue(roles.getStringList("roles.admin.permissions").contains("lightbans.mute"));
+    assertTrue(roles.getStringList("roles.admin.permissions").contains("lightbans.unmute"));
   }
 
   @Test
@@ -84,7 +85,32 @@ class ConfigDefaultsTest {
   }
 
   @Test
-  void newRolesAndRoleKitsAreConfigured() {
+  void messagesContainNewFeatureKeys() {
+    YamlConfiguration messages = load("messages.yml");
+    assertNotNull(messages.getString("lobby.set"));
+    assertNotNull(messages.getString("clan.selected"));
+    assertNotNull(messages.getString("clan.cannot-leave"));
+    assertNotNull(messages.getString("clan.teleport-yes"));
+    assertNotNull(messages.getString("clan.rtp-disabled"));
+    assertNotNull(messages.getString("clan.totem-given"));
+    assertNotNull(messages.getString("border.updated"));
+    assertNotNull(messages.getString("chat.too-long"));
+    assertNotNull(messages.getString("performance.redstone-log"));
+    assertNotNull(messages.getString("clan.menu.title"));
+    assertNotNull(messages.getString("clan.menu.select.name"));
+    assertFalse(messages.contains("lobbybeautify"));
+    assertFalse(load("config.yml").contains("modules.lobbybeautify"));
+  }
+
+  @Test
+  void lobbyProtectionDefaultsBlockInteraction() {
+    YamlConfiguration lobby = load("lobby.yml");
+    assertTrue(lobby.getBoolean("lobby.no-interact"));
+    assertTrue(lobby.getBoolean("lobby.bypass.staff.interact"));
+  }
+
+  @Test
+  void addedRolesRoleKitsAndPermissionsAreConfigured() {
     YamlConfiguration roles = load("roles.yml");
     for (String roleId : java.util.List.of("co_owner", "moderator", "helper", "media")) {
       assertNotNull(roles.getConfigurationSection("roles." + roleId), roleId);
@@ -93,6 +119,7 @@ class ConfigDefaultsTest {
         roles.getStringList("roles.co_owner.permissions").contains(PermissionNodes.ROLE_MANAGE));
     assertTrue(
         roles.getStringList("roles.co_owner.permissions").contains(PermissionNodes.KITS_CO_OWNER));
+    assertTrue(roles.getStringList("roles.admin.permissions").contains(PermissionNodes.KITS_ADMIN));
     assertTrue(
         roles
             .getStringList("roles.moderator.permissions")
@@ -105,24 +132,9 @@ class ConfigDefaultsTest {
     for (String kitId : java.util.List.of("co_owner", "admin", "moderator", "helper", "media")) {
       assertNotNull(kits.getConfigurationSection("kits." + kitId), kitId);
     }
-    assertTrue(PermissionNodes.PUBLIC.contains(PermissionNodes.SELL_USE));
-    assertTrue(PermissionNodes.ALL.contains(PermissionNodes.SELL_USE));
-  }
-
-  @Test
-  void messagesContainNewFeatureKeys() {
     YamlConfiguration messages = load("messages.yml");
-    assertNotNull(messages.getString("lobby.set"));
-    assertNotNull(messages.getString("lobby.connecting"));
-    assertNotNull(messages.getString("vanish.already-visible"));
     assertNotNull(messages.getString("kits.status-locked"));
-    assertNotNull(messages.getString("clan.selected"));
-    assertNotNull(messages.getString("clan.cannot-leave"));
-    assertNotNull(messages.getString("clan.teleport-yes"));
-    assertNotNull(messages.getString("clan.rtp-disabled"));
-    assertNotNull(messages.getString("clan.totem-given"));
-    assertNotNull(messages.getString("border.updated"));
-    assertNotNull(messages.getString("chat.too-long"));
-    assertNotNull(messages.getString("performance.redstone-log"));
+    assertNotNull(messages.getString("kits.preview-title"));
+    assertNotNull(messages.getString("kits.preview-hint"));
   }
 }

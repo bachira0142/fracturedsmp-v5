@@ -2,6 +2,7 @@ package com.fracturedsmp.core.mailbox;
 
 import com.fracturedsmp.FracturedSMPPlugin;
 import com.fracturedsmp.core.ui.GuiItems;
+import com.fracturedsmp.core.ui.GuiLayout;
 import com.fracturedsmp.core.ui.PaginatedMenu;
 import com.fracturedsmp.util.ItemBuilder;
 import com.fracturedsmp.util.TimeUtil;
@@ -14,7 +15,7 @@ import org.bukkit.inventory.ItemStack;
 
 public final class MailboxMenu extends PaginatedMenu<MailboxService.StoredItem> {
   public MailboxMenu(FracturedSMPPlugin plugin) {
-    super(plugin, plugin.messages().get("gui.mailbox.title"));
+    super(plugin, new GuiLayout(plugin, "mailbox"), plugin.messages().get("gui.mailbox.title"));
   }
 
   @Override
@@ -67,8 +68,28 @@ public final class MailboxMenu extends PaginatedMenu<MailboxService.StoredItem> 
                     .scheduler()
                     .sync(
                         () -> {
-                          if (result == MailboxService.ClaimResult.SUCCESS) {
-                            refresh(player);
+                          if (!player.isOnline()) {
+                            return;
+                          }
+                          MailboxService.ClaimResult outcome =
+                              result == null ? MailboxService.ClaimResult.ERROR : result;
+                          switch (outcome) {
+                            case SUCCESS -> {
+                              plugin.feedback().success(player, "mailbox.claimed");
+                              if (isViewing(player)) {
+                                refresh(player);
+                              }
+                            }
+                            case NO_SPACE ->
+                                plugin.feedback().error(player, "mailbox.inventory-full");
+                            case MISSING -> {
+                              plugin.feedback().error(player, "mailbox.missing");
+                              if (isViewing(player)) {
+                                refresh(player);
+                              }
+                            }
+                            case ERROR -> plugin.feedback().error(player, "general.error");
+                            default -> plugin.feedback().error(player, "general.error");
                           }
                         }));
   }

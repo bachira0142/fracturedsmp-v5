@@ -269,7 +269,15 @@ public final class OrdersService {
               if (item == null) {
                 throw new SQLException("Stored order item could not be deserialized");
               }
-              long gross = units * order.pricePerUnitCents();
+              long gross;
+              try {
+                gross = Math.multiplyExact((long) units, order.pricePerUnitCents());
+              } catch (ArithmeticException overflow) {
+                return new FillResult(Status.INVALID, order, 0, null, List.of());
+              }
+              if (gross <= 0 || gross > order.escrowCents()) {
+                return new FillResult(Status.INVALID, order, 0, null, List.of());
+              }
               LedgerService.Change credit =
                   plugin
                       .ledger()

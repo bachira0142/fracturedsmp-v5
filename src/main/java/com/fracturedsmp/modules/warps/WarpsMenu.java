@@ -1,6 +1,7 @@
 package com.fracturedsmp.modules.warps;
 
 import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.ui.GuiLayout;
 import com.fracturedsmp.core.ui.PaginatedMenu;
 import com.fracturedsmp.economy.EconomyMath;
 import com.fracturedsmp.util.ItemBuilder;
@@ -14,7 +15,7 @@ public final class WarpsMenu extends PaginatedMenu<WarpService.Warp> {
   private final WarpsModule module;
 
   public WarpsMenu(FracturedSMPPlugin plugin, WarpsModule module) {
-    super(plugin, plugin.messages().get("warps.menu-title"));
+    super(plugin, new GuiLayout(plugin, "warps"), plugin.messages().get("warps.menu-title"));
     this.module = module;
   }
 

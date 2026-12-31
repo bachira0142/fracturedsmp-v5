@@ -18,64 +18,56 @@ import java.util.Map;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 /**
- * Owns configuration. All settings live in config.yml; visible text lives in messages.yml and roles
- * and permissions live in roles.yml. Older split feature files are merged into config.yml once and
- * removed.
+ * Owns configuration. Shared settings live in config.yml, visible text in messages.yml, roles and
+ * permissions in roles.yml, and feature settings in their split files (kits.yml, auth.yml,
+ * lobby.yml, scoreboard.yml, clans.yml, dimensions.yml, sell.yml). Legacy single-section files are
+ * merged into config.yml once and removed after a verified save; legacy sections still present in
+ * config.yml are moved into their split files.
  */
 public final class ConfigManager {
-  private static final List<String> PLAIN_RESOURCES =
-      List.of("config.yml", "messages.yml", "roles.yml");
   private static final List<String> SPLIT_RESOURCES =
-      List.of("kits.yml", "auth.yml", "lobby.yml", "scoreboard.yml", "clans.yml", "dimensions.yml");
+      List.of(
+          "kits.yml",
+          "auth.yml",
+          "lobby.yml",
+          "scoreboard.yml",
+          "clans.yml",
+          "dimensions.yml",
+          "sell.yml",
+          "theme.yml");
 
   private final FracturedSMPPlugin plugin;
-  private YamlConfiguration effective;
-  private final java.util.Map<String, YamlConfiguration> splitConfigs =
-      new java.util.LinkedHashMap<>();
+  private YamlConfiguration effective = new YamlConfiguration();
+  private final Map<String, YamlConfiguration> splitConfigs = new LinkedHashMap<>();
   private final Messages messages;
   private final SoundProfile sounds;
   private final RoleConfig roles;
 
   public ConfigManager(FracturedSMPPlugin plugin) {
     this.plugin = plugin;
-    plugin.saveDefaultConfig();
-    plugin.reloadConfig();
-    boolean migrated = migrateLegacyFiles();
-    if (migrated) {
-      plugin.reloadConfig();
+    File folder = plugin.getDataFolder();
+    if (!folder.exists() && !folder.mkdirs()) {
+      plugin.getLogger().warning("Could not create plugin data folder " + folder);
     }
-    for (String resource : PLAIN_RESOURCES) {
-      if (resource.equals("config.yml")) {
-        continue;
-      }
-      if (!new File(plugin.getDataFolder(), resource).exists()) {
-        plugin.saveResource(resource, false);
-      }
-    }
-    for (String resource : SPLIT_RESOURCES) {
-      if (!new File(plugin.getDataFolder(), resource).exists()) {
-        plugin.saveResource(resource, false);
-      }
+    ensureConfigFile("config.yml", new File(folder, "config.yml"));
+    safeReloadBukkitConfig();
+    boolean legacyChanged = migrateLegacyFiles();
+    if (legacyChanged) {
+      safeReloadBukkitConfig();
     }
     migrateConfigToSplitFiles();
-    for (String resource : PLAIN_RESOURCES) {
-      File file = new File(plugin.getDataFolder(), resource);
-      if (file.exists() && !resource.equals("config.yml")) {
-        backfillMissingKeys(resource, file);
-      }
+    safeReloadBukkitConfig();
+    for (String resource : List.of("messages.yml", "roles.yml")) {
+      ensureConfigFile(resource, new File(folder, resource));
     }
     for (String resource : SPLIT_RESOURCES) {
-      File file = new File(plugin.getDataFolder(), resource);
-      if (file.exists()) {
-        backfillMissingKeys(resource, file);
-      }
+      ensureConfigFile(resource, new File(folder, resource));
     }
-    plugin.reloadConfig();
+    safeReloadBukkitConfig();
     ensureRolePermission();
     this.messages = new Messages(plugin);
     this.sounds = new SoundProfile(plugin);
@@ -84,32 +76,126 @@ public final class ConfigManager {
   }
 
   /**
-   * Adds keys that exist in the bundled resource but not yet in the server file. Existing values,
-   * unknown keys and comments are kept. Invalid files are left untouched.
+   * Creates missing files from bundled defaults and brings existing files up to date: strict YAML
+   * validation, schema migration, missing-key backfill, and backup + atomic save when changed.
+   * Existing values, unknown keys and comments are always kept; invalid files are left untouched.
    */
-  private void backfillMissingKeys(String resource, File file) {
+  private boolean ensureConfigFile(String resource, File file) {
+    YamlConfiguration bundled = null;
     try (InputStream stream = plugin.getResource(resource)) {
-      if (stream == null) {
-        return;
+      if (stream != null) {
+        bundled = YamlConfigFiles.loadDefaults(stream);
       }
-      YamlConfiguration bundled = YamlConfigFiles.loadDefaults(stream);
-      YamlConfiguration existing = YamlConfigFiles.loadStrict(file.toPath());
-      if (!YamlConfigFiles.mergeMissing(bundled, existing)) {
-        return;
-      }
-      if (YamlConfigFiles.writeAtomically(file.toPath(), existing, plugin.getLogger())) {
-        plugin.getLogger().info("Added new default keys to " + resource);
-      }
-    } catch (InvalidConfigurationException exception) {
+    } catch (Exception exception) {
       plugin
           .getLogger()
-          .warning(
-              "Could not read " + resource + "; file left unchanged: " + exception.getMessage());
+          .warning("Could not read bundled default " + resource + ": " + exception.getMessage());
+    }
+    if (bundled != null && resource.equals("config.yml")) {
+      // Split feature files own these sections. They exist in the bundled config.yml resource for
+      // reference and legacy migration, but must not be re-added to config.yml after being moved.
+      for (String splitKey : List.of("kits", "auth", "lobby", "scoreboard", "clans")) {
+        bundled.set(splitKey, null);
+      }
+    }
+    if (!file.exists()) {
+      if (bundled == null) {
+        return false;
+      }
+      YamlConfigFiles.migrateSchema(bundled, YamlConfigFiles.CURRENT_SCHEMA_VERSION, null);
+      if (YamlConfigFiles.writeAtomically(file.toPath(), bundled, plugin.getLogger(), false)) {
+        plugin.getLogger().info("Created " + resource + " from bundled defaults");
+        return true;
+      }
+      return false;
+    }
+    YamlConfiguration existing;
+    try {
+      existing = YamlConfigFiles.loadStrict(file.toPath());
     } catch (Exception exception) {
       plugin
           .getLogger()
           .warning(
-              "Could not update " + resource + "; file left unchanged: " + exception.getMessage());
+              "Could not read "
+                  + resource
+                  + "; file left unchanged and last valid values are used: "
+                  + exception.getMessage());
+      return false;
+    }
+    int version = YamlConfigFiles.schemaVersion(existing);
+    if (version > YamlConfigFiles.CURRENT_SCHEMA_VERSION) {
+      plugin
+          .getLogger()
+          .warning(
+              resource
+                  + " has newer config-version "
+                  + version
+                  + " (plugin supports "
+                  + YamlConfigFiles.CURRENT_SCHEMA_VERSION
+                  + "); file left unchanged.");
+      return false;
+    }
+    boolean changed =
+        YamlConfigFiles.migrateSchema(
+            existing, YamlConfigFiles.CURRENT_SCHEMA_VERSION, migrationsFor(resource));
+    if (bundled != null) {
+      changed |= YamlConfigFiles.mergeMissing(bundled, existing);
+    }
+    if (!changed) {
+      return false;
+    }
+    if (YamlConfigFiles.writeAtomically(file.toPath(), existing, plugin.getLogger())) {
+      plugin
+          .getLogger()
+          .info(
+              "Updated "
+                  + resource
+                  + " with new defaults/schema v"
+                  + YamlConfigFiles.schemaVersion(existing)
+                  + " (original backed up)");
+      return true;
+    }
+    return false;
+  }
+
+  /** Schema migrations keyed by target version. Version 1 is the baseline for all files. */
+  private Map<Integer, java.util.function.Consumer<YamlConfiguration>> migrationsFor(
+      String resource) {
+    return Map.of();
+  }
+
+  /**
+   * Reloads config.yml only when it is valid; otherwise the last valid in-memory config is kept.
+   */
+  private void safeReloadBukkitConfig() {
+    File configFile = new File(plugin.getDataFolder(), "config.yml");
+    if (!configFile.exists()) {
+      return;
+    }
+    try {
+      YamlConfigFiles.loadStrict(configFile.toPath());
+      plugin.reloadConfig();
+    } catch (Exception exception) {
+      plugin
+          .getLogger()
+          .warning(
+              "Could not read config.yml; file left unchanged and last valid/default values are "
+                  + "used: "
+                  + exception.getMessage());
+      if (plugin.getConfig().getKeys(false).isEmpty()) {
+        try (InputStream stream = plugin.getResource("config.yml")) {
+          if (stream != null) {
+            YamlConfiguration defaults = YamlConfigFiles.loadDefaults(stream);
+            for (String key : defaults.getKeys(true)) {
+              if (!defaults.isConfigurationSection(key)) {
+                plugin.getConfig().set(key, defaults.get(key));
+              }
+            }
+          }
+        } catch (Exception ignored) {
+          // Fallback defaults are best-effort; the user's invalid file stays untouched on disk.
+        }
+      }
     }
   }
 
@@ -126,7 +212,8 @@ public final class ConfigManager {
         return;
       }
       boolean changed = false;
-      for (String required : List.of("fractured.lobby.bypass", "fractured.clanglobal")) {
+      for (String required :
+          List.of("fractured.lobby.bypass", "fractured.clanglobal", "fractured.uuid.lookup")) {
         if (!admin.contains(required)) {
           admin.add(required);
           changed = true;
@@ -155,44 +242,77 @@ public final class ConfigManager {
     FileConfiguration config = plugin.getConfig();
     List<File> migrated = new ArrayList<>();
     boolean changed = false;
-    changed |= migrateSection(folder, config, "clans.yml", "clans", "clans", migrated);
-    changed |=
-        migrateSection(
-            folder, config, "dimensions.yml", "dimensions", "clans.dimensions", migrated);
-    changed |= migrateSection(folder, config, "lobby.yml", "lobby", "lobby", migrated);
+    // Only truly obsolete single-section files from older versions are merged into config.yml.
+    // Active split files (kits, auth, lobby, scoreboard, clans, dimensions, sell) stay in their own
+    // files; migrateConfigToSplitFiles moves legacy sections out of config.yml.
     changed |= migrateSection(folder, config, "chat.yml", "chat", "chat", migrated);
     changed |= migrateSection(folder, config, "combat.yml", "combat", "combat", migrated);
     changed |=
         migrateSection(folder, config, "borders.yml", "world-border", "world-border", migrated);
     changed |=
         migrateSection(folder, config, "performance.yml", "performance", "performance", migrated);
-    changed |= migrateSection(folder, config, "kits.yml", "kits", "kits", migrated);
-    changed |= migrateRoot(folder, config, "auth.yml", "auth", migrated);
-    changed |= migrateRoot(folder, config, "scoreboard.yml", "scoreboard", migrated);
     changed |= migrateSounds(folder, config, migrated);
     if (changed) {
-      try {
-        plugin.saveConfig();
-      } catch (RuntimeException exception) {
+      if (!writeConfigAtomically()) {
         plugin
             .getLogger()
-            .warning("Could not merge old config files into config.yml: " + exception.getMessage());
+            .warning(
+                "Could not safely merge old config files into config.yml; old files were kept.");
         return false;
       }
-    }
-    for (File file : migrated) {
-      if (!file.delete()) {
-        plugin.getLogger().warning("Could not delete old config file " + file.getName());
+      try {
+        YamlConfigFiles.loadStrict(new File(folder, "config.yml").toPath());
+      } catch (Exception exception) {
+        plugin
+            .getLogger()
+            .warning(
+                "Merged config.yml failed verification; old files were kept: "
+                    + exception.getMessage());
+        return false;
+      }
+      for (File file : migrated) {
+        String backup =
+            YamlConfigFiles.backupTimestamped(file.toPath(), plugin.getLogger())
+                .map(Path::getFileName)
+                .map(Path::toString)
+                .orElse("none");
+        if (!file.delete()) {
+          plugin.getLogger().warning("Could not delete migrated old config file " + file.getName());
+        } else {
+          plugin
+              .getLogger()
+              .info("Migrated " + file.getName() + " into config.yml (backup: " + backup + ")");
+        }
       }
     }
-    // Obsolete files that carry no settings used by the plugin.
-    for (String obsolete : List.of("colours.yml", "modules.yml")) {
+    // Obsolete files that carry no settings used by the plugin anymore.
+    for (String obsolete : List.of("colours.yml", "modules.yml", "lobbybeautify.yml")) {
       File file = new File(folder, obsolete);
-      if (file.exists() && !file.delete()) {
+      if (!file.exists()) {
+        continue;
+      }
+      String backup =
+          YamlConfigFiles.backupTimestamped(file.toPath(), plugin.getLogger())
+              .map(Path::getFileName)
+              .map(Path::toString)
+              .orElse("none");
+      if (file.delete()) {
+        plugin.getLogger().info("Removed obsolete " + obsolete + " (backup: " + backup + ")");
+      } else {
         plugin.getLogger().warning("Could not delete obsolete config file " + obsolete);
       }
     }
     return changed;
+  }
+
+  private boolean writeConfigAtomically() {
+    FileConfiguration config = plugin.getConfig();
+    if (config instanceof YamlConfiguration yaml) {
+      return YamlConfigFiles.writeAtomically(
+          new File(plugin.getDataFolder(), "config.yml").toPath(), yaml, plugin.getLogger());
+    }
+    plugin.getLogger().warning("Could not save config.yml atomically; file left unchanged.");
+    return false;
   }
 
   private boolean migrateSection(
@@ -215,7 +335,9 @@ public final class ConfigManager {
         target = config.createSection(targetBase);
       }
       boolean changed = copySection(sourceSection == null ? source : sourceSection, target);
-      migrated.add(file);
+      if (changed) {
+        migrated.add(file);
+      }
       return changed;
     } catch (Exception exception) {
       plugin
@@ -243,7 +365,9 @@ public final class ConfigManager {
         target = config.createSection(targetBase);
       }
       boolean changed = copySection(source, target);
-      migrated.add(file);
+      if (changed) {
+        migrated.add(file);
+      }
       return changed;
     } catch (Exception exception) {
       plugin
@@ -274,7 +398,9 @@ public final class ConfigManager {
       if (events != null) {
         changed |= copySection(events, target);
       }
-      migrated.add(file);
+      if (changed) {
+        migrated.add(file);
+      }
       return changed;
     } catch (Exception exception) {
       plugin
@@ -297,7 +423,17 @@ public final class ConfigManager {
   }
 
   public void reload() {
-    plugin.reloadConfig();
+    File folder = plugin.getDataFolder();
+    if (folder != null) {
+      ensureConfigFile("config.yml", new File(folder, "config.yml"));
+      for (String resource : List.of("messages.yml", "roles.yml")) {
+        ensureConfigFile(resource, new File(folder, resource));
+      }
+      for (String resource : SPLIT_RESOURCES) {
+        ensureConfigFile(resource, new File(folder, resource));
+      }
+    }
+    safeReloadBukkitConfig();
     loadSplitConfigs();
     effective = new YamlConfiguration();
     ConfigurationSection cfg = plugin.getConfig();
@@ -324,9 +460,18 @@ public final class ConfigManager {
         }
       }
     }
+    Theme.load(splitConfigs.get("theme.yml"));
     messages.reload();
     sounds.reload();
     roles.reload();
+    if (plugin.guiConfig() != null) {
+      plugin.guiConfig().reload();
+    }
+  }
+
+  /** Returns a read-only view of a loaded split config file such as sell.yml. */
+  public YamlConfiguration splitConfig(String fileName) {
+    return splitConfigs.get(fileName);
   }
 
   public Messages messages() {
@@ -411,24 +556,39 @@ public final class ConfigManager {
     }
   }
 
-  /** Saves config.yml. */
+  /** Saves the file owning {@code path} atomically without creating runtime backups. */
   public void saveFile(String path) {
+    if (path != null && SPLIT_RESOURCES.contains(path)) {
+      saveSplit(path);
+      return;
+    }
     SplitOwner owner = ownerOf(path);
     if (owner == null) {
-      try {
-        plugin.saveConfig();
-      } catch (RuntimeException exception) {
-        plugin.getLogger().warning("Could not save config.yml: " + exception.getMessage());
+      FileConfiguration config = plugin.getConfig();
+      if (config instanceof YamlConfiguration yaml) {
+        if (!YamlConfigFiles.writeAtomically(
+            new File(plugin.getDataFolder(), "config.yml").toPath(),
+            yaml,
+            plugin.getLogger(),
+            false)) {
+          plugin.getLogger().warning("Could not save config.yml; file left unchanged.");
+        }
+      } else {
+        plugin.getLogger().warning("Could not save config.yml atomically; file left unchanged.");
       }
       return;
     }
-    File file = new File(plugin.getDataFolder(), owner.file);
-    YamlConfiguration split = splitConfigs.get(owner.file);
+    saveSplit(owner.file);
+  }
+
+  private void saveSplit(String fileName) {
+    YamlConfiguration split = splitConfigs.get(fileName);
     if (split == null) {
       return;
     }
-    if (!YamlConfigFiles.writeAtomically(file.toPath(), split, plugin.getLogger())) {
-      plugin.getLogger().warning("Could not save " + owner.file + "; file left unchanged.");
+    File file = new File(plugin.getDataFolder(), fileName);
+    if (!YamlConfigFiles.writeAtomically(file.toPath(), split, plugin.getLogger(), false)) {
+      plugin.getLogger().warning("Could not save " + fileName + "; file left unchanged.");
     }
   }
 
@@ -446,13 +606,6 @@ public final class ConfigManager {
 
   /** Configures lobby world path validation: returns an error message or null when valid. */
   public String validateLobbyWorldPath() {
-    if (getBoolean("lobby.proxy.enabled", false)) {
-      String serverName = getString("lobby.proxy.server-name", "lobby");
-      if (serverName == null || serverName.isBlank()) {
-        return "lobby.proxy.server-name is empty. Set it to your Velocity lobby server name.";
-      }
-      return null;
-    }
     String raw = getString("lobby.world-path", "");
     if (raw == null || raw.isBlank()) {
       return "lobby.world-path is empty. Set it to the lobby world folder inside the server folder.";
@@ -554,7 +707,7 @@ public final class ConfigManager {
       }
       String color = getString("clans.dimensions." + dimension + ".color", "");
       if (hasClan && color != null && !color.isBlank()) {
-        if (com.fracturedsmp.modules.clans.ClanModule.ClanColor.parse(color, null) == null) {
+        if (com.fracturedsmp.modules.clans.ClanColor.parse(color, null) == null) {
           issues.add(
               "clans.dimensions." + dimension + ".color '" + color + "' is not a valid colour.");
         }
@@ -754,10 +907,10 @@ public final class ConfigManager {
   }
 
   private void loadSplitConfigs() {
-    splitConfigs.clear();
+    Map<String, YamlConfiguration> loaded = new LinkedHashMap<>();
     for (String resource : SPLIT_RESOURCES) {
       File file = new File(plugin.getDataFolder(), resource);
-      YamlConfiguration yaml = new YamlConfiguration();
+      YamlConfiguration yaml = null;
       if (file.exists()) {
         try {
           yaml = YamlConfigFiles.loadStrict(file.toPath());
@@ -765,22 +918,33 @@ public final class ConfigManager {
           plugin
               .getLogger()
               .warning(
-                  "Could not read " + resource + "; using defaults: " + exception.getMessage());
-          yaml = new YamlConfiguration();
-        }
-      } else {
-        try (InputStream stream = plugin.getResource(resource)) {
-          if (stream != null) {
-            yaml = YamlConfigFiles.loadDefaults(stream);
-          }
-        } catch (Exception exception) {
-          plugin
-              .getLogger()
-              .warning("Could not load default " + resource + ": " + exception.getMessage());
+                  "Could not read "
+                      + resource
+                      + "; file left unchanged, using last valid values/defaults: "
+                      + exception.getMessage());
         }
       }
-      splitConfigs.put(resource, yaml);
+      if (yaml == null) {
+        YamlConfiguration previous = splitConfigs.get(resource);
+        if (previous != null) {
+          yaml = previous;
+        } else {
+          yaml = new YamlConfiguration();
+          try (InputStream stream = plugin.getResource(resource)) {
+            if (stream != null) {
+              yaml = YamlConfigFiles.loadDefaults(stream);
+            }
+          } catch (Exception exception) {
+            plugin
+                .getLogger()
+                .warning("Could not load default " + resource + ": " + exception.getMessage());
+          }
+        }
+      }
+      loaded.put(resource, yaml);
     }
+    splitConfigs.clear();
+    splitConfigs.putAll(loaded);
   }
 
   private void overlaySplit(String file, String sourceTop, String targetTop) {
@@ -817,13 +981,23 @@ public final class ConfigManager {
         migrateTopSection(folder, config, "scoreboard", "scoreboard.yml", "scoreboard", null);
     changed |=
         migrateTopSection(folder, config, "clans", "clans.yml", "clans", List.of("dimensions"));
+    // lobbybeautify was removed from the plugin; drop its legacy toggle and settings section after
+    // config.yml is backed up below.
+    if (config.contains("lobbybeautify")) {
+      config.set("lobbybeautify", null);
+      changed = true;
+    }
+    if (config.contains("modules.lobbybeautify")) {
+      config.set("modules.lobbybeautify", null);
+      changed = true;
+    }
     if (changed) {
-      try {
-        plugin.saveConfig();
-      } catch (RuntimeException exception) {
+      if (!writeConfigAtomically()) {
         plugin
             .getLogger()
-            .warning("Could not save config.yml after split migration: " + exception.getMessage());
+            .warning(
+                "Could not save config.yml after split migration; remaining sections will migrate "
+                    + "on next start.");
       }
     }
   }
@@ -835,56 +1009,7 @@ public final class ConfigManager {
       String fileName,
       String topKey,
       List<String> skip) {
-    if (!config.contains(key)) {
-      return false;
-    }
-    File file = new File(folder, fileName);
-    if (!file.exists()) {
-      try {
-        plugin.saveResource(fileName, false);
-      } catch (RuntimeException ignored) {
-        // Resource may already exist.
-      }
-    }
-    try {
-      YamlConfiguration split = YamlConfigFiles.loadStrict(file.toPath());
-      ConfigurationSection source = config.getConfigurationSection(key);
-      if (source == null) {
-        return false;
-      }
-      ConfigurationSection target = split.getConfigurationSection(topKey);
-      if (target == null) {
-        target = split.createSection(topKey);
-      }
-      for (String leaf : source.getKeys(true)) {
-        if (source.isConfigurationSection(leaf)) {
-          continue;
-        }
-        if (skip != null) {
-          boolean skipped = false;
-          for (String prefix : skip) {
-            if (leaf.equals(prefix) || leaf.startsWith(prefix + ".")) {
-              skipped = true;
-              break;
-            }
-          }
-          if (skipped) {
-            continue;
-          }
-        }
-        target.set(leaf, source.get(leaf));
-      }
-      if (!YamlConfigFiles.writeAtomically(file.toPath(), split, plugin.getLogger())) {
-        return false;
-      }
-      config.set(key, null);
-      return true;
-    } catch (Exception exception) {
-      plugin
-          .getLogger()
-          .warning("Could not migrate " + key + " to " + fileName + ": " + exception.getMessage());
-      return false;
-    }
+    return migrateSectionToSplit(folder, config, key, fileName, topKey, skip);
   }
 
   private boolean migrateSectionToSplit(
@@ -898,15 +1023,16 @@ public final class ConfigManager {
       return false;
     }
     File file = new File(folder, fileName);
-    if (!file.exists()) {
-      try {
-        plugin.saveResource(fileName, false);
-      } catch (RuntimeException ignored) {
-        // Resource may already exist.
-      }
-    }
+    boolean created = !file.exists();
     try {
-      YamlConfiguration split = YamlConfigFiles.loadStrict(file.toPath());
+      YamlConfiguration split;
+      if (created) {
+        try (InputStream stream = plugin.getResource(fileName)) {
+          split = stream == null ? new YamlConfiguration() : YamlConfigFiles.loadDefaults(stream);
+        }
+      } else {
+        split = YamlConfigFiles.loadStrict(file.toPath());
+      }
       ConfigurationSection source = config.getConfigurationSection(path);
       if (source == null) {
         return false;
@@ -915,6 +1041,7 @@ public final class ConfigManager {
       if (target == null) {
         target = split.createSection(topKey);
       }
+      boolean changed = false;
       for (String leaf : source.getKeys(true)) {
         if (source.isConfigurationSection(leaf)) {
           continue;
@@ -931,12 +1058,29 @@ public final class ConfigManager {
             continue;
           }
         }
-        target.set(leaf, source.get(leaf));
+        // A freshly created split file takes the user's old config values over fresh defaults.
+        // An existing split file is server customization and is only filled with missing keys.
+        if (created || !target.contains(leaf)) {
+          target.set(leaf, source.get(leaf));
+          changed = true;
+        }
+      }
+      if (!changed) {
+        config.set(path, null);
+        return true;
       }
       if (!YamlConfigFiles.writeAtomically(file.toPath(), split, plugin.getLogger())) {
         return false;
       }
       config.set(path, null);
+      plugin
+          .getLogger()
+          .info(
+              "Moved "
+                  + path
+                  + " into "
+                  + fileName
+                  + (created ? " (new file)" : " (filled missing keys only)"));
       return true;
     } catch (Exception exception) {
       plugin
@@ -970,6 +1114,9 @@ public final class ConfigManager {
         return new SplitOwner("dimensions.yml", "dimensions" + rest);
       }
       return new SplitOwner("clans.yml", path);
+    }
+    if (path.equals("sell") || path.startsWith("sell.")) {
+      return new SplitOwner("sell.yml", path);
     }
     return null;
   }

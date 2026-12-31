@@ -6,9 +6,6 @@ import com.fracturedsmp.core.module.ModuleInfo;
 import com.fracturedsmp.core.role.Role;
 import com.fracturedsmp.core.role.RoleConfig;
 import com.fracturedsmp.util.Text;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.Locale;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -21,9 +18,9 @@ import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 
 /**
- * Scoreboard-team nametags and priority-sorted tab list names for all server roles. Prefix, suffix
- * and colour come from roles.yml (and config.yml -> nametags). Work is event driven: join, quit,
- * role change and reload. No per-tick scans.
+ * Scoreboard-team nametags and tab list names for the three roles. Prefix, suffix, colour and icon
+ * come from roles.yml (and config.yml -> nametags). Work is event driven: join, quit, role change
+ * and reload. No per-tick scans.
  */
 public final class NametagModule extends AbstractModule implements Listener {
   private final RoleConfig roleConfig;
@@ -63,7 +60,7 @@ public final class NametagModule extends AbstractModule implements Listener {
 
   @EventHandler
   public void onJoin(PlayerJoinEvent event) {
-    plugin.scheduler().syncLater(this::applyAll, 20L);
+    plugin.scheduler().syncLater(() -> applyAll(), 20L);
   }
 
   @EventHandler
@@ -161,10 +158,6 @@ public final class NametagModule extends AbstractModule implements Listener {
 
   private void ensureTeams(Scoreboard board) {
     for (Role role : Role.values()) {
-      Team legacy = board.getTeam("fs_" + role.id());
-      if (legacy != null) {
-        legacy.unregister();
-      }
       Team team = board.getTeam(teamName(role));
       if (team == null) {
         team = board.registerNewTeam(teamName(role));
@@ -196,27 +189,13 @@ public final class NametagModule extends AbstractModule implements Listener {
   }
 
   private String safeColor(String raw) {
-    String color = raw == null || raw.isBlank() ? "white" : raw.trim().toLowerCase(Locale.ROOT);
+    String color =
+        raw == null || raw.isBlank() ? "white" : raw.trim().toLowerCase(java.util.Locale.ROOT);
     return NamedTextColor.NAMES.value(color) == null ? "white" : color;
   }
 
-  /** Priority-prefixed team name (<= 16 chars) so Tab sorts Leader -> Co-Owner -> ... -> Member. */
-  public static String sortedTeamName(Role role, int rankIndex) {
-    String base = String.format(Locale.ROOT, "f%02d_%s", rankIndex, role.id());
-    return base.length() <= 16 ? base : base.substring(0, 16);
-  }
-
   private String teamName(Role role) {
-    Role[] ordered =
-        Arrays.stream(Role.values())
-            .sorted(Comparator.comparingInt(roleConfig::priority).reversed())
-            .toArray(Role[]::new);
-    for (int index = 0; index < ordered.length; index++) {
-      if (ordered[index] == role) {
-        return sortedTeamName(role, index + 1);
-      }
-    }
-    return sortedTeamName(role, 99);
+    return "fs_" + role.id();
   }
 
   private Scoreboard mainScoreboard() {
@@ -230,13 +209,9 @@ public final class NametagModule extends AbstractModule implements Listener {
       return;
     }
     for (Role role : Role.values()) {
-      Team current = board.getTeam(teamName(role));
-      if (current != null) {
-        current.unregister();
-      }
-      Team legacy = board.getTeam("fs_" + role.id());
-      if (legacy != null) {
-        legacy.unregister();
+      Team team = board.getTeam(teamName(role));
+      if (team != null) {
+        team.unregister();
       }
     }
   }

@@ -18,6 +18,7 @@ public final class ConfirmMenu extends Menu {
   private final int confirmSlot;
   private final int cancelSlot;
   private final int itemSlot;
+  private final SoundProfile.Event confirmSound;
   private boolean resolved;
   private boolean ready;
 
@@ -27,26 +28,50 @@ public final class ConfirmMenu extends Menu {
       ItemStack display,
       Runnable onConfirm,
       Runnable onCancel) {
+    this(plugin, titleKey, display, onConfirm, onCancel, SoundProfile.Event.SUCCESS);
+  }
+
+  public ConfirmMenu(
+      FracturedSMPPlugin plugin,
+      String titleKey,
+      ItemStack display,
+      Runnable onConfirm,
+      Runnable onCancel,
+      SoundProfile.Event confirmSound) {
     super(
         plugin,
-        new GuiLayout(plugin, "confirm").title("&cConfirm"),
+        new GuiLayout(plugin, "confirm").title(plugin.messages().raw("gui.confirm.title")),
         new GuiLayout(plugin, "confirm").size(27));
     this.display = display;
     this.onConfirm = onConfirm;
     this.onCancel = onCancel;
+    this.confirmSound = confirmSound == null ? SoundProfile.Event.SUCCESS : confirmSound;
     this.layout = new GuiLayout(plugin, "confirm");
+    useLayout(layout);
     GuiTheme.frame(this);
     ItemStack accent =
         new ItemBuilder(layout.filler(GuiTheme.ACCENT)).name(Component.empty()).build();
-    for (int slot = 10; slot < 17; slot++) {
+    for (int slot = 9; slot < 18; slot++) {
       set(slot, accent.clone());
     }
     this.itemSlot = layout.slot("item", 13);
     this.confirmSlot = layout.slot("confirm", 11);
     this.cancelSlot = layout.slot("cancel", 15);
     set(itemSlot, display);
-    set(confirmSlot, layout.button("confirm", GuiTheme.CONFIRM, "Confirm"));
-    set(cancelSlot, layout.button("cancel", GuiTheme.CANCEL, "Cancel"));
+    set(
+        confirmSlot,
+        layout.button(
+            "confirm",
+            GuiTheme.CONFIRM,
+            plugin.messages().get("gui.confirm.confirm.name"),
+            plugin.messages().getList("gui.confirm.confirm.lore")));
+    set(
+        cancelSlot,
+        layout.button(
+            "cancel",
+            GuiTheme.CANCEL,
+            plugin.messages().get("gui.confirm.cancel.name"),
+            plugin.messages().getList("gui.confirm.cancel.lore")));
     ready = true;
   }
 
@@ -62,19 +87,20 @@ public final class ConfirmMenu extends Menu {
     if (!ready) {
       return;
     }
-    if (slot == confirmSlot) {
+    if (slot == confirmSlot && layout.isButtonEnabled("confirm")) {
       resolved = true;
       player.closeInventory();
-      plugin.feedback().sound(player, SoundProfile.Event.PURCHASE);
-      plugin.scheduler().syncLater(onConfirm, 1L);
+      plugin.feedback().sound(player, confirmSound);
+      plugin.scheduler().sync(onConfirm);
       return;
     }
-    if (slot == cancelSlot || slot == GuiTheme.backSlot(this) || slot == GuiTheme.closeSlot(this)) {
+    if ((slot == cancelSlot && layout.isButtonEnabled("cancel"))
+        || slot == GuiTheme.backSlot(this)
+        || slot == GuiTheme.closeSlot(this)) {
       resolved = true;
       player.closeInventory();
-      plugin.feedback().sound(player, SoundProfile.Event.CLICK);
       if (onCancel != null) {
-        plugin.scheduler().syncLater(onCancel, 1L);
+        plugin.scheduler().sync(onCancel);
       }
     }
   }
@@ -84,7 +110,7 @@ public final class ConfirmMenu extends Menu {
     if (!resolved) {
       resolved = true;
       if (onCancel != null) {
-        plugin.scheduler().syncLater(onCancel, 1L);
+        plugin.scheduler().sync(onCancel);
       }
     }
   }

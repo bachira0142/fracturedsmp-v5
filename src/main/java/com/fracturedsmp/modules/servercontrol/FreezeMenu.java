@@ -2,6 +2,7 @@ package com.fracturedsmp.modules.servercontrol;
 
 import com.fracturedsmp.FracturedSMPPlugin;
 import com.fracturedsmp.core.ui.GuiItems;
+import com.fracturedsmp.core.ui.GuiLayout;
 import com.fracturedsmp.core.ui.PaginatedMenu;
 import com.fracturedsmp.util.ItemBuilder;
 import java.util.List;
@@ -16,7 +17,7 @@ public final class FreezeMenu extends PaginatedMenu<Player> {
   private final ServerControlModule module;
 
   public FreezeMenu(FracturedSMPPlugin plugin, ServerControlModule module) {
-    super(plugin, plugin.messages().get("gui.freeze.title"));
+    super(plugin, new GuiLayout(plugin, "freeze"), plugin.messages().get("gui.freeze.title"));
     this.module = module;
   }
 

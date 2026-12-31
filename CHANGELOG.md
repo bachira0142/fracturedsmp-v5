@@ -1,17 +1,27 @@
-## [4.0.0] - 2026-12-27
+## v4.0.0 - Fracture identity and retention
 
-### Added
-- **Full 8-Role Hierarchy (`roles.yml`)**: `leader`, `co_owner`, `admin`, `moderator`, `clan_leader`, `helper`, `media`, and `member` with priority-sorted Tab nametags (`f01_leader` through `f08_member`), Co-Owner role management with anti-escalation checks, and role-filtered `/role add|remove` tab completion.
-- **Role-Gated Kits (`kits.yml`)**: Dedicated kits for `co_owner`, `admin`, `moderator`, `helper`, and `media`, locked status display in `/kit`, and permission-filtered `/kit` tab completion.
-- **Velocity Proxy Lobby Bridge (`lobby.yml`, `LobbyModule`)**: `lobby.proxy.enabled` + `lobby.proxy.server-name` with `/lobby` and `/hub` transferring players directly to the companion `FracturedLobby v4.0.0` server over the `BungeeCord` plugin channel.
-- **Bundled MySQL Connector (`mysql-connector-j:9.1.0`)**: Explicit driver loading in `MySqlStorageProvider` for plug-and-play shared MySQL with `FracturedLobby v4.0.0`.
-- **Scoreboard Placeholders**: Added `{role}`, `{kdr}`, and `{shards}` alongside vanish-aware `{online}`.
+- Theme: new `theme.yml` defines the Fracture palette (`brand`, `accent`, `money`, `good`, `bad`, `muted`). Messages, scoreboard and GUI files use these tags, and all bundled GUI files use MiniMessage.
+- Sound cues: quieter defaults (click, amethyst chime on open, silent close, two rising bell notes on success, bass on error, rising hat on teleport countdown, orb pickup on purchase). Confirm menus play a sound by action.
+- Menu frame: back is always bottom left, close is always bottom centre. First open of a menu fills the border from the centre outward over 4 ticks.
+- `/menu` hub with Shop, Sell, Auction, Homes, Warps, Kits, Clans and Settings, plus a locked hotbar item in the lobby.
+- Auction: default sort is newest first, with a sort button for newest, price high to low and price low to high.
+- Animations: shared ticker that runs only while something animates; teleport particles; sell total count-up; first-join title, firework particles, starter kit and checklist.
+- Retention: daily login streak reward, first-day quests (sell, sethome, join clan), playtime rewards, `/top kills|playtime` leaderboards, auction sold summary on join. New `retention` module and tables `player_retention`, `player_quests`.
+- Config cleanup: duplicate auth, kits, lobby, scoreboard and clan sections removed from `config.yml`; each setting now lives in one split file. Removed `docs/RELEASE_PLAN_v3.md`.
+- Code: combat tagging moved to `CombatService`; totem cleanup reacts to pickup, click and drag events instead of scanning every inventory each second; sell GUI extends the shared menu base; nested clan types split into their own files; added sell filter tests.
 
-### Fixed
-- **`/clan rank <player> <role>` & `/delhome` Tab Completion**: Fixed multi-argument subcommand prefix matching in `CommandService`, normalized empty-arg root suggestions from Paper `BasicCommand`, sorted `/delhome` suggestions, and added identifier validation in `HomesMenu`.
-- **`/sell` GUI Buttons & Item Swapping**: Rebuilt `/sell` with a 45-slot deposit area (`0-44`) and strictly locked bottom control bar (`45-53`) driven by `GUI/sell.yml`, blocking taking, placing, dragging, shift-clicking, hotbar number-key swaps, offhand swaps, and double-click `COLLECT_TO_CURSOR`, with live payout preview, overflow-safe math, and mailbox refund on DB error.
-- **Vanish System Overhaul**: Instant main-thread state/visibility sync with async persistence, zero-flash join hiding, staff priority visibility (`vanish.hide-from-staff`), hidden join/quit/death messages, mob/pickup/pressure-plate protection, action-bar indicator, vanish-aware tab completion and `/msg`/`/tpa`/`/tpahere` visibility filtering, and fixed `/vanish off` messaging.
-- **`StaffMenu`, `ConfirmMenu` & Reload Polish**: Expanded `StaffMenu` to 36 slots (fixing border overlap on slots 17-18 and wiring `Server Status`), preserved side borders + tick-safe callbacks in `ConfirmMenu`, and added `guiConfig().reload()` + `vanish().applyAll()` to `/corereload` and `/fs reload`.
+## v3.9.12 - launch fixes
+
+- Offline mode: refuse different-case copies of existing or staff names, and a second connection to an online name from another IP. roles.yml names are now case-sensitive.
+- Keep /login and /register out of the server log.
+- Sell: items are sold only with the Sell button; modified items are never sold; open menus are closed safely on shutdown.
+- Auth: block entity, armor stand, inventory and mount interaction before login; lockout per account and IP; IP sessions off and minimum length 6 by default.
+- Combat tag applies to all PvP and blocks player teleports.
+- Mutes are stored in the database and apply to /msg, /reply and clan chat; /unmute works offline.
+- Lobby teleport happens on first join only. Fixed the doubled currency symbol on the scoreboard.
+- Anti-alt: new accounts per IP are limited, and /pay and kits require playtime (economy.anti-alt).
+- A second connection with an online name is refused from any address.
+- Removed report.md, the unused AnimationService, and duplicate admin-command config keys.
 
 ## v3.1.0
 
@@ -28,7 +38,78 @@
 
 # Changelog
 
-## [Unreleased]
+## v3.9.9
+
+### Lobby beautify removed
+- Removed the `lobbybeautify` module completely: module code, commands and `/lb` alias,
+  resources, config sections, messages, permissions, tests, docs and cross-module hooks.
+- Existing `plugins/FracturedSMP/lobbybeautify.yml` files and legacy `lobbybeautify` /
+  `modules.lobbybeautify` config entries are backed up and cleaned up automatically on startup.
+
+### Backups folder
+- Timestamped config backups now go to `plugins/FracturedSMP/backups/`, with GUI config backups
+  in `backups/GUI/`, so backup files no longer clutter active config folders.
+
+### Player UX, menus and sounds
+- Homes menu validates and sanitizes home names before saving and gives error feedback/sounds for
+  invalid names, limits, failed deletes and missing worlds.
+- Mailbox claims report success and all failure outcomes with messages and sounds, refreshing the
+  menu when appropriate.
+- Clan selection supports more than three clans with grid pagination, uses the configured
+  `clanselection` layout/title, and gives feedback when a player is already in a clan.
+- Kits give consistent success/error feedback and sounds across the menu and `/kit`.
+- Settings menu shows a loading item and sends feedback when player data is not ready yet.
+- Auction and orders menus keep border slots when optional buttons are disabled and show a proper
+  empty state.
+- Menu clicks only play the shared click sound on non-empty slots instead of every border click.
+
+## v3.9.8
+
+### Configuration safety and migrations
+- Added per-file `config-version` schema markers with ordered schema migration, missing-key
+  backfill, unknown-key/comment preservation and strict YAML validation for `config.yml`,
+  `messages.yml`, `roles.yml`, all split files and every `GUI/*.yml` file.
+- Added timestamped backups (`*.bak-yyyyMMdd-HHmmss`) before config updates and legacy migrations,
+  plus temp-file validation and atomic replacement. Invalid YAML is left untouched and reported.
+- Fixed legacy migration churn: active split files (`kits.yml`, `auth.yml`, `lobby.yml`,
+  `scoreboard.yml`, `clans.yml`, `dimensions.yml`, `lobbybeautify.yml`, `sell.yml`) are no longer
+  merged into `config.yml` and recreated each start. Only obsolete single-section files migrate.
+- Added `sell.yml` to managed split configs and made `/fs reload` safely reload config, GUI,
+  messages, roles and sounds.
+
+### GUI framework and menus
+- Editable `GUI/*.yml` layouts now drive title, size, filler/frame, button slots, materials,
+  names, lore and enabled states across homes, auction, orders, kits, warps, settings, mailbox,
+  sell, confirm, freeze, server status, staff, clan selection, clan teleport and clan wars.
+- Added configurable shared frame/navigation/pagination helpers, dark/cyan theme defaults,
+  `GUI/clanteleport.yml`, `GUI/settings.yml`, `GUI/staff.yml`, `GUI/serverstatus.yml` and
+  `GUI/clanselection.yml` button definitions.
+- Fixed item safety and UX in `/sell`: configured Sell/Close buttons, frame/button click
+  protection, blocked unsafe transfers and drags, cursor guard, safe return of unsold items and
+  mailbox overflow, and restoration of sold items if an async payout fails.
+- Fixed GUI clicks/sounds/error guards in auction and order menus; removed duplicate click sounds.
+- Staff and server status menus now support configured buttons, live refresh, and safe shutdown.
+
+### Sounds
+- Central sound manager now validates identifiers with safe per-event fallbacks, clamps
+  volume/pitch, supports per-event `enabled`, global `enabled`, `master-volume`, and per-player
+  `/settings` sound preference. Documented all sound settings under `config.yml -> sounds`.
+
+### Reported v3.9.7 fixes
+- `/clan` with no arguments now opens a configurable clan menu (`GUI/clan.yml`) with info,
+  selection, list, home, stats, capital, `/rtp` and clan wars buttons.
+- The clan selector hotbar item now reliably opens the clan selection UI. After selecting a clan
+  the selector is removed from the hotbar and inventory, members no longer receive it, and
+  `/lb selector` refuses players who already have a clan.
+- `/lb npc` and `/lb hologram` tab-complete `create`, `remove` and `list`; `/lb toggle`
+  tab-completes features (including the `return` alias) and `on`/`off`.
+- `/lb toggle return` works as an alias for `void-return`, supports explicit `on|off` and
+  one-argument flipping, persists to `lobbybeautify.yml`, and applies immediately.
+- `/lb status` now prints formatted, coloured enabled/disabled entries from `messages.yml`.
+- Lobby `no-interact` protection now blocks doors, trapdoors, fence gates, buttons and levers for
+  all players without bypass (pressure plates stay usable for launchpads).
+- Replacing the JAR or restarting no longer rewrites complete config files; only missing files,
+  missing defaults and schema/legacy migrations trigger a backed-up atomic update.
 
 ## v3.8.0
 

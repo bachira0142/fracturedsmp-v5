@@ -3,6 +3,7 @@ package com.fracturedsmp.modules.orders;
 import com.fracturedsmp.FracturedSMPPlugin;
 import com.fracturedsmp.core.ui.GuiItems;
 import com.fracturedsmp.core.ui.GuiLayout;
+import com.fracturedsmp.core.ui.GuiTheme;
 import com.fracturedsmp.core.ui.PaginatedMenu;
 import com.fracturedsmp.util.InventoryUtil;
 import com.fracturedsmp.util.TimeUtil;
@@ -16,6 +17,7 @@ import org.bukkit.inventory.ItemStack;
 
 /** Browse and fill escrowed buy orders. */
 public final class OrdersMenu extends PaginatedMenu<OrdersService.Order> {
+  private final GuiLayout layout;
   private final int searchSlot;
   private final int mineSlot;
   private final OrdersService orders;
@@ -38,10 +40,10 @@ public final class OrdersMenu extends PaginatedMenu<OrdersService.Order> {
 
   private OrdersMenu(
       FracturedSMPPlugin plugin, OrdersService orders, UUID owner, String status, String search) {
-    super(plugin, new GuiLayout(plugin, "orders").title(plugin.messages().raw("orders.title")));
-    GuiLayout layout = new GuiLayout(plugin, "orders");
-    this.searchSlot = layout.slot("search", 46);
-    this.mineSlot = layout.slot("mine", 47);
+    super(plugin, new GuiLayout(plugin, "orders"), plugin.messages().get("orders.title"));
+    this.layout = layout();
+    this.searchSlot = layout.slot("search", 45);
+    this.mineSlot = layout.slot("mine", 53);
     this.orders = orders;
     this.owner = owner;
     this.status = (status == null || status.isBlank()) ? "ACTIVE" : status;
@@ -86,31 +88,35 @@ public final class OrdersMenu extends PaginatedMenu<OrdersService.Order> {
   }
 
   @Override
+  protected ItemStack emptyItem(Player player) {
+    return GuiItems.item(plugin, Material.PAPER, "orders.empty");
+  }
+
+  @Override
   protected void decoratePage(Player player) {
-    set(
+    setButton(
         searchSlot,
-        new com.fracturedsmp.util.ItemBuilder(
-                com.fracturedsmp.core.ui.GuiConfig.material(
-                    plugin, "orders.gui.search-material", org.bukkit.Material.WRITABLE_BOOK))
-            .name(plugin.messages().get("orders.search-name"))
-            .lore(plugin.messages().getList("orders.search-lore"))
-            .hideAll()
-            .build());
-    set(
+        layout.button(
+            "search",
+            Material.WRITABLE_BOOK,
+            plugin.messages().get("orders.search-name"),
+            plugin.messages().getList("orders.search-lore")));
+    setButton(
         mineSlot,
-        new com.fracturedsmp.util.ItemBuilder(
-                com.fracturedsmp.core.ui.GuiConfig.material(
-                    plugin, "orders.gui.mine-material", org.bukkit.Material.BOOK))
-            .name(plugin.messages().get("orders.mine-name"))
-            .lore(plugin.messages().getList("orders.mine-lore"))
-            .hideAll()
-            .build());
+        layout.button(
+            "mine",
+            Material.BOOK,
+            plugin.messages().get("orders.mine-name"),
+            plugin.messages().getList("orders.mine-lore")));
+  }
+
+  private void setButton(int slot, ItemStack button) {
+    set(slot, button == null ? GuiTheme.border(GuiTheme.borderMaterial(this)).clone() : button);
   }
 
   @Override
   protected void onCustomClick(Player player, int slot, ClickType clickType) {
-    if (slot == searchSlot) {
-      plugin.feedback().sound(player, com.fracturedsmp.core.config.SoundProfile.Event.CLICK);
+    if (slot == searchSlot && layout.isButtonEnabled("search")) {
       player.closeInventory();
       plugin
           .chatInput()
@@ -121,8 +127,7 @@ public final class OrdersMenu extends PaginatedMenu<OrdersService.Order> {
               query -> new OrdersMenu(plugin, orders, query).open(player));
       return;
     }
-    if (slot == mineSlot) {
-      plugin.feedback().sound(player, com.fracturedsmp.core.config.SoundProfile.Event.CLICK);
+    if (slot == mineSlot && layout.isButtonEnabled("mine")) {
       new OrdersMenu(plugin, orders, player.getUniqueId(), "ACTIVE").open(player);
     }
   }
@@ -131,7 +136,7 @@ public final class OrdersMenu extends PaginatedMenu<OrdersService.Order> {
   protected void onEntryClick(Player player, OrdersService.Order order) {
     if (ownerView) {
       if (!"ACTIVE".equalsIgnoreCase(status)) {
-        plugin.messages().send(player, "orders.not-found");
+        plugin.feedback().error(player, "orders.not-found");
         return;
       }
       plugin.confirmations().confirm(player, renderEntry(order), () -> cancelOrder(player, order));
@@ -139,14 +144,14 @@ public final class OrdersMenu extends PaginatedMenu<OrdersService.Order> {
     }
     ItemStack template = order.item();
     if (template == null) {
-      plugin.messages().send(player, "orders.not-found");
+      plugin.feedback().error(player, "orders.not-found");
       return;
     }
     template.setAmount(1);
     int available = InventoryUtil.countSimilar(player.getInventory(), template);
     int units = Math.min(Math.min(64, order.remaining()), available);
     if (units <= 0) {
-      plugin.messages().send(player, "orders.no-items");
+      plugin.feedback().error(player, "orders.no-items");
       return;
     }
     ItemStack display = template.clone();
@@ -159,7 +164,7 @@ public final class OrdersMenu extends PaginatedMenu<OrdersService.Order> {
   private void fillOrder(Player player, OrdersService.Order order, ItemStack template, int units) {
     int removed = InventoryUtil.removeSimilar(player.getInventory(), template, units);
     if (removed <= 0) {
-      plugin.messages().send(player, "orders.no-items");
+      plugin.feedback().error(player, "orders.no-items");
       return;
     }
     orders
@@ -170,10 +175,10 @@ public final class OrdersMenu extends PaginatedMenu<OrdersService.Order> {
                     .scheduler()
                     .sync(
                         () -> {
-                          if (error != null) {
+                          if (error != null || result == null) {
                             restore(player, template, removed);
                             if (player.isOnline()) {
-                              plugin.messages().send(player, "general.error");
+                              plugin.feedback().error(player, "general.error");
                             }
                             return;
                           }
@@ -181,13 +186,15 @@ public final class OrdersMenu extends PaginatedMenu<OrdersService.Order> {
                             restore(player, template, removed);
                             if (player.isOnline()) {
                               plugin
-                                  .messages()
-                                  .send(
+                                  .feedback()
+                                  .error(
                                       player,
                                       result.status() == OrdersService.Status.OWN_ORDER
                                           ? "orders.own-order"
                                           : "orders.not-found");
-                              refresh(player);
+                              if (isViewing(player)) {
+                                refresh(player);
+                              }
                             }
                             return;
                           }
@@ -197,8 +204,8 @@ public final class OrdersMenu extends PaginatedMenu<OrdersService.Order> {
                           }
                           if (player.isOnline()) {
                             plugin
-                                .messages()
-                                .send(
+                                .feedback()
+                                .purchase(
                                     player,
                                     "orders.filled",
                                     "amount",
@@ -209,11 +216,6 @@ public final class OrdersMenu extends PaginatedMenu<OrdersService.Order> {
                                     plugin
                                         .config()
                                         .formatMoney(result.units() * order.pricePerUnitCents()));
-                            plugin
-                                .feedback()
-                                .sound(
-                                    player,
-                                    com.fracturedsmp.core.config.SoundProfile.Event.PURCHASE);
                           }
                           Player owner = org.bukkit.Bukkit.getPlayer(order.ownerUuid());
                           if (owner != null) {
@@ -243,15 +245,15 @@ public final class OrdersMenu extends PaginatedMenu<OrdersService.Order> {
                     .scheduler()
                     .sync(
                         () -> {
-                          if (error != null) {
+                          if (error != null || result == null) {
                             if (player.isOnline()) {
-                              plugin.messages().send(player, "general.error");
+                              plugin.feedback().error(player, "general.error");
                             }
                             return;
                           }
                           if (result.status() != OrdersService.Status.SUCCESS) {
                             if (player.isOnline()) {
-                              plugin.messages().send(player, "orders.not-found");
+                              plugin.feedback().error(player, "orders.not-found");
                             }
                             return;
                           }
@@ -273,18 +275,15 @@ public final class OrdersMenu extends PaginatedMenu<OrdersService.Order> {
                           }
                           if (player.isOnline()) {
                             plugin
-                                .messages()
-                                .send(
+                                .feedback()
+                                .success(
                                     player,
                                     "orders.cancelled",
                                     "refund",
                                     plugin.config().formatMoney(result.refund()));
-                            plugin
-                                .feedback()
-                                .sound(
-                                    player,
-                                    com.fracturedsmp.core.config.SoundProfile.Event.SUCCESS);
-                            refresh(player);
+                            if (isViewing(player)) {
+                              refresh(player);
+                            }
                           }
                         }));
   }

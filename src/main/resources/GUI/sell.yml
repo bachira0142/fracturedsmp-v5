@@ -1,22 +1,4 @@
-title: "&6Sell Items"
+config-version: 1
+title: "<brand><bold>Sell Items</bold></brand>"
 size: 54
-filler: BLACK_STAINED_GLASS_PANE
-buttons:
-  sell:
-    slot: 48
-    material: LIME_CONCRETE
-    name: "&a&lConfirm Sale"
-    lore:
-      - "&7Sell all priced items placed above."
-  summary:
-    slot: 49
-    material: GOLD_INGOT
-    name: "&6&lSale Summary"
-    lore:
-      - "&7Drop items in the top 5 rows."
-  close:
-    slot: 50
-    material: RED_CONCRETE
-    name: "&c&lCancel & Return"
-    lore:
-      - "&7Returns all items and closes."
+filler: GRAY_STAINED_GLASS_PANE

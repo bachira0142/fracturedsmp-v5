@@ -1,7 +1,10 @@
+config-version: 1
 # FracturedSMP configuration
-# Every setting lives in this file, roles.yml (roles and permissions) and messages.yml (all text).
-# Reload with /corereload or /fs reload. Invalid values are reported on reload and at startup.
-# Old split config files (clans.yml, lobby.yml, chat.yml, ...) are merged into this file once.
+# Global switches live here. Module settings live in one file each:
+# auth.yml, kits.yml, lobby.yml, clans.yml, scoreboard.yml, dimensions.yml, sell.yml,
+# and GUI/*.yml for menu layouts. Roles are in roles.yml and all text is in messages.yml.
+# Theme colours are in theme.yml. Reload with /corereload or /fs reload.
+# Invalid values are reported on reload and at startup.
 
 debug: false
 
@@ -32,6 +35,13 @@ economy:
     fee-minimum: "0"
   baltop:
     page-size: 10
+  # Anti-alt: offline-mode alts get new starting money and kits. Limits new accounts per IP and
+  # requires playtime before /pay and kits. Disable max-accounts when players share an IP (proxy
+  # without IP forwarding).
+  anti-alt:
+    enabled: true
+    max-accounts-per-ip: 3
+    min-playtime-minutes: 10
 
 security:
   rate-limit:
@@ -97,30 +107,15 @@ settings:
   clan-format: "<gold>[{clan}]</gold> "
   role-colors:
     leader: gold
-    co_owner: light_purple
     admin: red
-    moderator: blue
-    clan_leader: aqua
-    helper: green
-    media: light_purple
     member: white
   message-colors:
     leader: light_purple
-    co_owner: gold
     admin: white
-    moderator: white
-    clan_leader: white
-    helper: white
-    media: white
     member: white
   role-tags:
     leader: "<gradient:#ffd700:#ff8c00>★ Leader</gradient>"
-    co_owner: "<gradient:#ff4d4d:#ffd700>★ Co-Owner</gradient>"
     admin: "<red>✦ Admin</red>"
-    moderator: "<blue>🛡 Mod</blue>"
-    clan_leader: "<aqua>⚔ Clan Leader</aqua>"
-    helper: "<green>✦ Helper</green>"
-    media: "<light_purple>▶ Media</light_purple>"
     member: ""
   custom-chat:
     vsad_:
@@ -132,147 +127,56 @@ settings:
   message-receive-format: "<gray>[<white>{sender}</white> -> <white>you</white>]</gray> <white>{message}</white>"
   tpa-expire-seconds: 60
 
-kits:
-  # Cooldowns accept s/m/h/d suffixes. Costs use the economy parser ("1.5K").
-  # Items support material, amount, name (MiniMessage), lore (list) and enchantments.
-  starter:
-    display: "<green>Starter Kit</green>"
-    icon: CHEST
-    cooldown: 24h
-    cost: "0"
-    permission: "fractured.kits.use"
-    one-time: true
-    items:
-      - material: STONE_SWORD
-        amount: 1
-      - material: STONE_PICKAXE
-        amount: 1
-      - material: BREAD
-        amount: 16
-      - material: OAK_LOG
-        amount: 16
-  tools:
-    display: "<aqua>Toolsmith Kit</aqua>"
-    icon: DIAMOND_PICKAXE
-    cooldown: 12h
-    cost: "250"
-    permission: "fractured.kits.use"
-    one-time: false
-    items:
-      - material: IRON_PICKAXE
-        amount: 1
-        name: "<aqua>Fractured Pickaxe</aqua>"
-        enchantments:
-          efficiency: 3
-          unbreaking: 2
-      - material: IRON_AXE
-        amount: 1
-        enchantments:
-          efficiency: 3
-      - material: IRON_SHOVEL
-        amount: 1
-        enchantments:
-          efficiency: 3
-  combat:
-    display: "<red>Combat Kit</red>"
-    icon: DIAMOND_SWORD
-    cooldown: 6h
-    cost: "500"
-    permission: "fractured.kits.use"
-    one-time: false
-    items:
-      - material: IRON_SWORD
-        amount: 1
-        enchantments:
-          sharpness: 3
-          unbreaking: 2
-      - material: IRON_HELMET
-        amount: 1
-      - material: IRON_CHESTPLATE
-        amount: 1
-      - material: IRON_LEGGINGS
-        amount: 1
-      - material: IRON_BOOTS
-        amount: 1
-      - material: GOLDEN_APPLE
-        amount: 4
-
-auth:
-  # /register once, /login after that. Sessions are bound to the player IP.
-  enabled: true
-  session-timeout-minutes: 5
-  password:
-    min-length: 4
-    max-length: 32
-  max-login-attempts: 5
-  lockout-minutes: 5
-  animations: true
-
-scoreboard:
-  # Placeholders: {player} {balance} {online} {max_players} {ping} {team} {clan} {clan_tag}
-  #               {rank} {dimension} {war} {world} {kills} {deaths} {playtime}
-  enabled: true
-  update-interval-seconds: 1
-  title: "<gradient:#00E5FF:#8A2BE2><bold>FRACTURED SMP</bold></gradient>"
-  lines:
-    - "<dark_gray>──────────────────"
-    - "<#00E5FF>Player <dark_gray>·</dark_gray> <white>{player}</white>"
-    - "<#00E5FF>Clan <dark_gray>·</dark_gray> {clan_tag} <gray>{clan}</gray>"
-    - "<#00E5FF>Rank <dark_gray>·</dark_gray> <#FFBF00>{rank}</#FFBF00>"
-    - "<#00E5FF>Home <dark_gray>·</dark_gray> <#7FFFD4>{dimension}</#7FFFD4>"
-    - "<#00E5FF>War <dark_gray>·</dark_gray> <#FF4D6D>{war}</#FF4D6D>"
-    - "<dark_gray>──────────────────"
-    - "<#B6FF00>Money <dark_gray>·</dark_gray> <#B6FF00>{balance}</#B6FF00>"
-    - "<#FF8C00>Online <dark_gray>·</dark_gray> <white>{online}</white><dark_gray>/</dark_gray><gray>{max_players}</gray>"
-    - "<#FF69B4>Ping <dark_gray>·</dark_gray> <white>{ping}ms</white>"
-    - "<#87CEEB>Kills <dark_gray>·</dark_gray> <white>{kills}</white> <dark_gray>·</dark_gray> <#87CEEB>Deaths <dark_gray>·</dark_gray> <white>{deaths}</white>"
-    - "<#B57EDC>Playtime <dark_gray>·</dark_gray> <white>{playtime}m</white>"
-    - "<dark_gray>──────────────────"
-    - "<gradient:#00E5FF:#8A2BE2>play.fracturedsmp.net</gradient>"
-
 sounds:
   # Vanilla sound keys only. Set enabled to false to turn off every plugin sound.
   enabled: true
+  # Global volume multiplier applied to every event (0.0 = silent, 2.0 = loudest).
+  master-volume: 1.0
+  # Every event accepts key, volume (0.0-2.0), pitch (0.5-2.0) and enabled (true/false).
   click:
     key: "ui.button.click"
-    volume: 0.5
-    pitch: 1.2
+    volume: 0.25
+    pitch: 1.1
   page:
     key: "item.book.page_turn"
-    volume: 0.7
+    volume: 0.3
     pitch: 1.0
   open:
-    key: "block.chest.open"
-    volume: 0.6
-    pitch: 1.1
+    key: "block.amethyst_block.chime"
+    volume: 0.4
+    pitch: 1.0
   close:
-    key: "block.chest.close"
-    volume: 0.5
+    key: ""
+    volume: 0.0
     pitch: 1.0
   success:
-    key: "entity.player.levelup"
-    volume: 0.5
-    pitch: 1.4
-  error:
-    key: "entity.villager.no"
-    volume: 0.7
+    key: "block.note_block.bell"
+    volume: 0.45
     pitch: 1.0
+  error:
+    key: "block.note_block.bass"
+    volume: 0.6
+    pitch: 0.7
   purchase:
     key: "entity.experience_orb.pickup"
-    volume: 0.8
+    volume: 0.6
     pitch: 1.1
   level_up:
     key: "ui.toast.challenge_complete"
-    volume: 0.8
+    volume: 0.6
     pitch: 1.0
   teleport:
-    key: "entity.enderman.teleport"
-    volume: 0.6
+    key: "block.amethyst_block.chime"
+    volume: 0.5
     pitch: 1.2
+  countdown:
+    key: "block.note_block.hat"
+    volume: 0.35
+    pitch: 0.9
   notification:
     key: "block.note_block.pling"
-    volume: 0.6
-    pitch: 1.6
+    volume: 0.4
+    pitch: 1.4
   broadcast:
     key: "block.bell.use"
     volume: 0.7
@@ -302,101 +206,11 @@ nametags:
   # Role prefix, suffix and colour come from roles.yml.
   enabled: true
 
-vanish:
-  # When true, vanished staff are also hidden from other staff (except Leader / fractured.staff.vanish.see).
-  hide-from-staff: false
-
 servercontrol:
   maintenance:
     allow-staff: true
-
-clans:
-  # Default colour for new clans. See docs/CONFIGURATION.md for valid colour names.
-  default-colour: "gold"
-  # How long a /clan recruit invitation stays valid.
-  invite-expire-minutes: 5
-  # Maximum number of clans on the server (one per dimension).
-  max-clans: 3
-  # Extra usernames allowed to create clans, in addition to the Clan Leader role.
-  # When this list is not empty, only these names may create a clan.
-  eligible-usernames:
-    - vsad_
-    - _Ryftt_
-    - Voidwalkerz7
-  # Remove clans that are not listed in clans.dimensions. The 3 dimension clans are the server clans.
-  prune-unconfigured: true
-  # Clan selection UI shown after a player registers or logs in.
-  selection:
+  admin-commands:
     enabled: true
-  rank-permissions:
-    commander-can-promote: true
-  leader-totem:
-    enabled: true
-    max-uses: 1000
-  leader-armor:
-    enabled: true
-  cross-dimension:
-    allow-army-travel: false
-  rtp:
-    enabled: true
-    min-radius: 100
-    max-radius: 1000
-    attempts: 12
-    require-clan: false
-    warmup-seconds: 3
-    cooldown-seconds: 0
-  war:
-    enabled: true
-    kills-to-win: 0
-    duration-minutes: 30
-    declare-expire-minutes: 5
-  chat:
-    civilians: true
-    soldiers: true
-    commanders: true
-  # The three server clans. Leader names must be exact Minecraft names.
-  dimensions:
-    overworld:
-      clan: "Vsaders"
-      leader: "vsad_"
-      color: "black"
-      world: ""
-    nether:
-      clan: "Arcs"
-      leader: "_Ryftt_"
-      color: "red"
-      world: ""
-    end:
-      clan: "Voidborn"
-      leader: "Voidwalkerz7"
-      color: "pale_yellow"
-      world: ""
-
-lobby:
-  # Set proxy.enabled to true when running a separate Velocity/BungeeCord Lobby server.
-  proxy:
-    enabled: false
-    server-name: "lobby"
-  world-path: "lobby"
-  difficulty: PEACEFUL
-  teleport-on-join: true
-  no-pvp: true
-  no-hunger: true
-  no-damage: true
-  no-block-break: true
-  no-block-place: true
-  no-item-drop: true
-  no-mob-spawning: true
-  bypass:
-    permission: "fractured.lobby.bypass"
-    staff:
-      enabled: true
-      pvp: true
-      damage: true
-      hunger: true
-      block-break: true
-      block-place: true
-      item-drop: true
 
 chat:
   max-length: 256
@@ -407,9 +221,6 @@ chat:
     enabled: true
     history-size: 5
     similarity-threshold: 0.85
-  mute:
-    default-minutes: 30
-    notify: true
 
 combat:
   global-pvp: true
@@ -443,7 +254,30 @@ performance:
     log-cooldown-seconds: 30
   bypass-permission: "fractured.performance.bypass"
 
+retention:
+  # Daily login streak reward in dollars, multiplied by the streak up to max-days.
+  streak:
+    reward: "25"
+    max-days: 7
+  # First join welcome with title, particles, starter kit and checklist.
+  first-join:
+    enabled: true
+  # First-day quests: sell an item, set a home, join a clan.
+  quests:
+    reward: "100"
+  # Playtime rewards: minutes -> dollars, paid once per player.
+  playtime-rewards:
+    "30": "50"
+    "120": "150"
+    "300": "400"
 
+animations:
+  # Shared ticker that runs only while something animates.
+  enabled: true
+  menu-open: true
+  teleport-particles: true
+  sell-count-up: true
+  first-join: true
 
 modules:
   economy:
@@ -470,11 +304,11 @@ modules:
     enabled: true
   lobby:
     enabled: true
+  menu:
+    enabled: true
+  retention:
+    enabled: true
   nametags:
     enabled: true
-  vanish:
-  # When true, vanished staff are also hidden from other staff (except Leader / fractured.staff.vanish.see).
-  hide-from-staff: false
-
-servercontrol:
+  servercontrol:
     enabled: true

@@ -61,7 +61,6 @@ public final class CommandService {
           Map.entry("msg", List.of("tell", "whisper", "w")),
           Map.entry("reply", List.of("r")),
           Map.entry("mailbox", List.of("collect", "claims")),
-          Map.entry("lobby", List.of("hub")),
           Map.entry("fs", List.of("fractured")));
 
   private boolean dispatchInstalled;
@@ -192,6 +191,14 @@ public final class CommandService {
       plugin.messages().send(sender, "command.rate-limited");
       return;
     }
+    if (player != null && isCombatBlocked(spec.name()) && isInCombat(player)) {
+      plugin.messages().send(sender, "command.combat-blocked");
+      return;
+    }
+    if (player != null && isAdminCommandDisabledFor(player, spec.name())) {
+      plugin.messages().send(sender, "command.admin-disabled");
+      return;
+    }
 
     long start = System.nanoTime();
     try {
@@ -276,6 +283,91 @@ public final class CommandService {
     return player != null && players.isFrozen(player.getUniqueId());
   }
 
+  private boolean isInCombat(Player player) {
+    if (player == null || plugin.moduleManager() == null) {
+      return false;
+    }
+    return plugin
+        .moduleManager()
+        .module("clans")
+        .filter(com.fracturedsmp.modules.clans.ClanModule.class::isInstance)
+        .map(com.fracturedsmp.modules.clans.ClanModule.class::cast)
+        .map(module -> module.isInCombat(player.getUniqueId()))
+        .orElse(false);
+  }
+
+  private boolean isCombatBlocked(String command) {
+    String name = command.toLowerCase(Locale.ROOT);
+    return name.equals("ah")
+        || name.equals("auction")
+        || name.equals("auctionhouse")
+        || name.equals("orders")
+        || name.equals("order");
+  }
+
+  private boolean isAdminCommandDisabledFor(Player player, String command) {
+    if (plugin.config().getBoolean("servercontrol.admin-commands.enabled", true)) {
+      return false;
+    }
+    boolean privileged =
+        plugin.roles().isLeader(player.getUniqueId())
+            || plugin.roles().isCoOwner(player.getUniqueId())
+            || plugin.roles().hasRole(player.getUniqueId(), com.fracturedsmp.core.role.Role.ADMIN);
+    if (!privileged) {
+      return false;
+    }
+    String name = command.toLowerCase(Locale.ROOT);
+    if (name.equals("staffmenu") || name.equals("sm")) {
+      return false;
+    }
+    return isAdminCommandName(name);
+  }
+
+  private boolean isAdminCommandName(String name) {
+    return Set.of(
+            "fs",
+            "fractured",
+            "corereload",
+            "fsreload",
+            "role",
+            "freeze",
+            "unfreeze",
+            "vanish",
+            "v",
+            "gm",
+            "gamemode",
+            "broadcast",
+            "bc",
+            "alert",
+            "tp",
+            "tphere",
+            "fly",
+            "heal",
+            "feed",
+            "tps",
+            "mspt",
+            "lagreport",
+            "serverstatus",
+            "status",
+            "maintenance",
+            "setlobby",
+            "border",
+            "chatmute",
+            "unmute",
+            "give",
+            "eco",
+            "shards",
+            "leader",
+            "clanglobal",
+            "tpend",
+            "tpnether",
+            "pvp",
+            "invsee",
+            "inventorysee",
+            "enderchest")
+        .contains(name);
+  }
+
   private boolean isFreezeAllowed(String commandPath) {
     String normalized = commandPath.toLowerCase(Locale.ROOT);
     for (String allowed : plugin.config().freezeAllowedCommands()) {
@@ -323,7 +415,6 @@ public final class CommandService {
     List<String> arguments = List.of(args);
     String current = arguments.isEmpty() ? "" : arguments.getLast();
     List<String> suggestions = new ArrayList<>();
-    boolean hasSubcommands = !spec.subcommands().isEmpty();
     if (arguments.isEmpty()) {
       for (SubCommand sub : spec.subcommands().values()) {
         if (!canUse(sender, sub)) {
@@ -331,12 +422,9 @@ public final class CommandService {
         }
         suggestions.add(sub.name().split(" ")[0]);
       }
-      if (hasSubcommands) {
-        suggestions.add("help");
-      }
+      suggestions.add("help");
       if (spec.completer() != null) {
-        // Paper BasicCommand passes an empty array on "/cmd "; normalize to a 1-arg empty prefix.
-        suggestions.addAll(spec.completer().complete(sender, List.of("")));
+        suggestions.addAll(spec.completer().complete(sender, arguments));
       }
     } else {
       int position = arguments.size() - 1;
@@ -347,7 +435,14 @@ public final class CommandService {
           continue;
         }
         String[] tokens = sub.name().toLowerCase(Locale.ROOT).split(" ");
-        if (!subcommandPrefixMatches(tokens, arguments, position)) {
+        boolean prefixMatches = true;
+        for (int index = 0; index < Math.min(position, tokens.length); index++) {
+          if (!tokens[index].equalsIgnoreCase(arguments.get(index))) {
+            prefixMatches = false;
+            break;
+          }
+        }
+        if (!prefixMatches) {
           continue;
         }
         if (position < tokens.length) {
@@ -357,7 +452,7 @@ public final class CommandService {
           completionConsumed = tokens.length;
         }
       }
-      if (arguments.size() == 1 && hasSubcommands) {
+      if (arguments.size() == 1) {
         suggestions.add("help");
       }
       if (completionSub != null) {
@@ -371,16 +466,6 @@ public final class CommandService {
       }
     }
     return filter(current, suggestions);
-  }
-
-  static boolean subcommandPrefixMatches(String[] tokens, List<String> arguments, int position) {
-    int checkLength = Math.min(position, tokens.length);
-    for (int index = 0; index < checkLength; index++) {
-      if (!tokens[index].equalsIgnoreCase(arguments.get(index))) {
-        return false;
-      }
-    }
-    return true;
   }
 
   private boolean canUse(CommandSender sender, SubCommand sub) {

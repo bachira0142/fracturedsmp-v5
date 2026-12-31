@@ -1,5 +1,6 @@
 package com.fracturedsmp;
 
+import com.fracturedsmp.core.combat.CombatService;
 import com.fracturedsmp.core.command.CommandService;
 import com.fracturedsmp.core.command.CoreCommands;
 import com.fracturedsmp.core.config.ConfigManager;
@@ -8,6 +9,7 @@ import com.fracturedsmp.core.config.SoundProfile;
 import com.fracturedsmp.core.event.EventBus;
 import com.fracturedsmp.core.hook.LuckPermsHook;
 import com.fracturedsmp.core.mailbox.MailboxService;
+import com.fracturedsmp.core.moderation.LightBansMutes;
 import com.fracturedsmp.core.module.ModuleManager;
 import com.fracturedsmp.core.permission.PermissionRegistry;
 import com.fracturedsmp.core.player.FeedbackService;
@@ -17,9 +19,11 @@ import com.fracturedsmp.core.role.RoleService;
 import com.fracturedsmp.core.security.AlertService;
 import com.fracturedsmp.core.security.AuditService;
 import com.fracturedsmp.core.security.FreezeService;
+import com.fracturedsmp.core.security.PasswordLogFilter;
 import com.fracturedsmp.core.security.SecurityMonitor;
 import com.fracturedsmp.core.security.VanishService;
 import com.fracturedsmp.core.teleport.TeleportService;
+import com.fracturedsmp.core.ui.AnimationTicker;
 import com.fracturedsmp.core.ui.ChatInputService;
 import com.fracturedsmp.core.ui.ConfirmationService;
 import com.fracturedsmp.core.ui.GuiConfigStore;
@@ -72,6 +76,7 @@ public final class FracturedSMPPlugin extends JavaPlugin {
   private FreezeService freeze;
   private VanishService vanish;
   private MailboxService mailbox;
+  private CombatService combat;
   private TeleportService teleport;
   private FeedbackService feedback;
   private ConfirmationService confirmations;
@@ -79,12 +84,16 @@ public final class FracturedSMPPlugin extends JavaPlugin {
   private GuiConfigStore guiConfig;
   private SecurityMonitor securityMonitor;
   private EconomyService economy;
+  private LightBansMutes lightBansMutes;
+  private AnimationTicker animations;
+  private Runnable removeLogFilter;
 
   @Override
   public void onEnable() {
-    PluginLog.banner(getLogger(), "FracturedSMP " + getPluginMeta().getVersion() + " starting");
+    PluginLog.banner(getLogger(), "FracturedSMP " + getDescription().getVersion() + " starting");
     timings = new TimingRegistry();
     scheduler = new Scheduler(this);
+    animations = new AnimationTicker(this);
     rateLimiter = new RateLimiter();
     eventBus = new EventBus(this);
     async = new AsyncExecutor(this, 2);
@@ -107,6 +116,8 @@ public final class FracturedSMPPlugin extends JavaPlugin {
       return;
     }
 
+    removeLogFilter = PasswordLogFilter.install();
+    lightBansMutes = new LightBansMutes(this);
     playerService = new PlayerService(this, storage);
     ledger = new LedgerService();
     roles = new RoleService(this, storage, config.roles(), playerService);
@@ -120,6 +131,7 @@ public final class FracturedSMPPlugin extends JavaPlugin {
     freeze = new FreezeService(this, playerService, audit, alerts);
     vanish = new VanishService(this, playerService, permissions, audit, alerts);
     mailbox = new MailboxService(this, storage);
+    combat = new CombatService(this);
     teleport = new TeleportService(this);
     feedback = new FeedbackService(this, playerService);
     confirmations = new ConfirmationService(this);
@@ -149,6 +161,9 @@ public final class FracturedSMPPlugin extends JavaPlugin {
     moduleManager.register(new ServerControlModule(this));
     moduleManager.register(new ClanModule(this));
     moduleManager.register(new LobbyModule(this));
+    moduleManager.register(new com.fracturedsmp.modules.lobby.LobbyDecorModule(this));
+    moduleManager.register(new com.fracturedsmp.modules.menu.MenuHubModule(this));
+    moduleManager.register(new com.fracturedsmp.modules.retention.RetentionModule(this));
     moduleManager.register(new NametagModule(this));
     moduleManager.startAll();
     // Register Paper command bridges after every module has registered its CommandSpec.
@@ -199,6 +214,8 @@ public final class FracturedSMPPlugin extends JavaPlugin {
     if (getLogger() != null) {
       PluginLog.info(getLogger(), "Stopping modules and flushing player data...");
     }
+    // Listeners no longer fire once disabling starts, so menus are closed by hand first.
+    MenuManager.closeAll();
     if (moduleManager != null) {
       moduleManager.disableAll();
     }
@@ -218,6 +235,9 @@ public final class FracturedSMPPlugin extends JavaPlugin {
     }
     if (async != null) {
       async.close();
+    }
+    if (removeLogFilter != null) {
+      removeLogFilter.run();
     }
     if (getLogger() != null) {
       PluginLog.info(getLogger(), "Shutdown complete");
@@ -304,12 +324,24 @@ public final class FracturedSMPPlugin extends JavaPlugin {
     return mailbox;
   }
 
+  public LightBansMutes lightBansMutes() {
+    return lightBansMutes;
+  }
+
+  public CombatService combat() {
+    return combat;
+  }
+
   public TeleportService teleport() {
     return teleport;
   }
 
   public FeedbackService feedback() {
     return feedback;
+  }
+
+  public AnimationTicker animations() {
+    return animations;
   }
 
   public ConfirmationService confirmations() {

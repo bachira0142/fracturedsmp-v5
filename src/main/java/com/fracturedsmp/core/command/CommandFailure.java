@@ -4,9 +4,8 @@ import net.kyori.adventure.text.Component;
 
 /** Flow-control exception carrying a messages.yml key and placeholder pairs. */
 public final class CommandFailure extends RuntimeException {
-  private static final long serialVersionUID = 1L;
   private final String key;
-  private final transient Object[] placeholders;
+  private final Object[] placeholders;
 
   public CommandFailure(String key, Object... placeholders) {
     super(key, null, false, false);

@@ -1,12 +1,15 @@
 package com.fracturedsmp.modules.settings;
 
 import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.config.SoundProfile;
 import com.fracturedsmp.core.player.PlayerData;
 import com.fracturedsmp.core.player.PlayerSettings;
+import com.fracturedsmp.core.ui.GuiLayout;
 import com.fracturedsmp.core.ui.GuiTheme;
 import com.fracturedsmp.core.ui.Menu;
 import com.fracturedsmp.util.ItemBuilder;
 import java.util.List;
+import java.util.Locale;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -24,8 +27,15 @@ public final class SettingsMenu extends Menu {
     PlayerSettings.Toggle.SHOW_OTHER_CHAT
   };
 
+  private final GuiLayout layout;
+
   public SettingsMenu(FracturedSMPPlugin plugin) {
-    super(plugin, plugin.messages().get("settings.title"), 27);
+    super(
+        plugin,
+        new GuiLayout(plugin, "settings").title(plugin.messages().raw("settings.title")),
+        new GuiLayout(plugin, "settings").size(27));
+    this.layout = new GuiLayout(plugin, "settings");
+    useLayout(layout);
     GuiTheme.frame(this);
     GuiTheme.fillBackground(this);
     GuiTheme.simpleNavigation(this, plugin);
@@ -35,29 +45,39 @@ public final class SettingsMenu extends Menu {
   public void open(Player player) {
     render(player);
     super.open(player);
+    if (plugin.playerService().get(player.getUniqueId()).isEmpty()) {
+      plugin.feedback().error(player, "general.data-loading");
+    }
   }
 
   private void render(Player player) {
     PlayerData data = plugin.playerService().get(player.getUniqueId()).orElse(null);
     if (data == null) {
+      set(
+          13,
+          GuiTheme.markDecorative(
+              new ItemBuilder(Material.CLOCK)
+                  .name(plugin.messages().get("general.data-loading"))
+                  .lore(plugin.messages().getList("gui.common.error.lore"))
+                  .hideAll()
+                  .build()));
       return;
     }
     PlayerSettings settings = data.settings();
     for (int index = 0; index < TOGGLES.length; index++) {
       PlayerSettings.Toggle toggle = TOGGLES[index];
+      String id = toggle.name().toLowerCase(Locale.ROOT).replace('_', '-');
+      if (!layout.isButtonEnabled(id)) {
+        continue;
+      }
       boolean enabled = settings.get(toggle);
-      String id = toggle.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
       Component state =
           plugin.messages().get(enabled ? "settings.toggle-on" : "settings.toggle-off");
       List<Component> lore = plugin.messages().getList("settings.entry-lore", "state", state);
       set(
-          10 + index,
-          new ItemBuilder(material(toggle))
-              .name(plugin.messages().get("settings." + id))
-              .lore(lore)
-              .glow(enabled)
-              .hideAll()
-              .build());
+          layout.slot(id, 10 + index),
+          layout.button(
+              id, material(toggle), plugin.messages().get("settings." + id), lore, "state", state));
     }
   }
 
@@ -78,19 +98,26 @@ public final class SettingsMenu extends Menu {
       player.closeInventory();
       return;
     }
-    int index = slot - 10;
-    if (index < 0 || index >= TOGGLES.length) {
+    PlayerSettings.Toggle toggle = null;
+    for (int index = 0; index < TOGGLES.length; index++) {
+      String id = TOGGLES[index].name().toLowerCase(Locale.ROOT).replace('_', '-');
+      if (layout.isButtonEnabled(id) && layout.slot(id, 10 + index) == slot) {
+        toggle = TOGGLES[index];
+        break;
+      }
+    }
+    if (toggle == null) {
       return;
     }
     PlayerData data = plugin.playerService().get(player.getUniqueId()).orElse(null);
     if (data == null) {
-      plugin.messages().send(player, "general.data-loading");
+      plugin.feedback().error(player, "general.data-loading");
+      render(player);
       return;
     }
-    PlayerSettings.Toggle toggle = TOGGLES[index];
     PlayerSettings next = data.settings().with(toggle, !data.settings().get(toggle));
     plugin.playerService().updateSettings(player.getUniqueId(), next);
-    String id = toggle.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
+    String id = toggle.name().toLowerCase(Locale.ROOT).replace('_', '-');
     plugin
         .messages()
         .send(
@@ -104,9 +131,7 @@ public final class SettingsMenu extends Menu {
         .feedback()
         .sound(
             player,
-            next.get(toggle)
-                ? com.fracturedsmp.core.config.SoundProfile.Event.SUCCESS
-                : com.fracturedsmp.core.config.SoundProfile.Event.CLICK);
+            next.get(toggle) ? SoundProfile.Event.SUCCESS : SoundProfile.Event.NOTIFICATION);
     render(player);
   }
 }

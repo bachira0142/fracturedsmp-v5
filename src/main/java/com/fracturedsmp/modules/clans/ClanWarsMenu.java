@@ -1,6 +1,7 @@
 package com.fracturedsmp.modules.clans;
 
 import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.ui.GuiLayout;
 import com.fracturedsmp.core.ui.PaginatedMenu;
 import com.fracturedsmp.util.ItemBuilder;
 import com.fracturedsmp.util.TimeUtil;
@@ -11,17 +12,17 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /** /clanwars menu: lists active clan wars and pending declarations between clan leaders. */
-public final class ClanWarsMenu extends PaginatedMenu<ClanModule.WarEntry> {
+public final class ClanWarsMenu extends PaginatedMenu<WarEntry> {
   private final ClanModule clans;
 
   public ClanWarsMenu(FracturedSMPPlugin plugin, ClanModule clans) {
-    super(plugin, plugin.messages().get("clan.wars-menu.title"));
+    super(plugin, new GuiLayout(plugin, "clanwars"), plugin.messages().get("clan.wars-menu.title"));
     this.clans = clans;
   }
 
   @Override
-  protected CompletableFuture<PageData<ClanModule.WarEntry>> loadPage(Player player, int page) {
-    List<ClanModule.WarEntry> entries = clans.warEntries();
+  protected CompletableFuture<PageData<WarEntry>> loadPage(Player player, int page) {
+    List<WarEntry> entries = clans.warEntries();
     int pageSize = CONTENT_SLOTS.length;
     int from = Math.min(entries.size(), (page - 1) * pageSize);
     int to = Math.min(entries.size(), from + pageSize);
@@ -30,7 +31,7 @@ public final class ClanWarsMenu extends PaginatedMenu<ClanModule.WarEntry> {
   }
 
   @Override
-  protected ItemStack renderEntry(ClanModule.WarEntry entry) {
+  protected ItemStack renderEntry(WarEntry entry) {
     String time =
         TimeUtil.formatDuration(Math.max(0L, entry.endsAt() - System.currentTimeMillis()));
     if (entry.pending()) {
@@ -91,7 +92,7 @@ public final class ClanWarsMenu extends PaginatedMenu<ClanModule.WarEntry> {
   }
 
   @Override
-  protected void onEntryClick(Player player, ClanModule.WarEntry entry) {
+  protected void onEntryClick(Player player, WarEntry entry) {
     if (!entry.pending()) {
       return;
     }
@@ -116,7 +117,7 @@ public final class ClanWarsMenu extends PaginatedMenu<ClanModule.WarEntry> {
 
   @Override
   protected void onEntryClick(
-      Player player, ClanModule.WarEntry entry, org.bukkit.event.inventory.ClickType clickType) {
+      Player player, WarEntry entry, org.bukkit.event.inventory.ClickType clickType) {
     onEntryClick(player, entry);
   }
 }

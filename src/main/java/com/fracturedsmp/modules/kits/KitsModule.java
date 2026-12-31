@@ -7,6 +7,8 @@ import com.fracturedsmp.core.module.AbstractModule;
 import com.fracturedsmp.core.module.ModuleInfo;
 import com.fracturedsmp.core.permission.PermissionNodes;
 import com.fracturedsmp.util.TimeUtil;
+import java.util.List;
+import org.bukkit.entity.Player;
 
 /** /kit and the kit browser. */
 public final class KitsModule extends AbstractModule {
@@ -27,16 +29,7 @@ public final class KitsModule extends AbstractModule {
             .usage("kit [name]")
             .fallbackToRoot()
             .root(this::root)
-            .completer(
-                (sender, args) -> {
-                  String prefix =
-                      args.isEmpty() ? "" : args.getFirst().toLowerCase(java.util.Locale.ROOT);
-                  return catalog.kits().values().stream()
-                      .filter(kit -> plugin.permissions().has(sender, kit.permission()))
-                      .map(Kit::id)
-                      .filter(id -> id.startsWith(prefix))
-                      .toList();
-                })
+            .completer((sender, args) -> List.copyOf(catalog.kits().keySet()))
             .build());
   }
 
@@ -45,60 +38,81 @@ public final class KitsModule extends AbstractModule {
     catalog.reload();
   }
 
+  public KitService service() {
+    return kits;
+  }
+
   private void root(CommandContext context) {
+    Player player = context.playerOrFail();
     if (context.argCount() == 0) {
-      new KitsMenu(plugin, kits).open(context.player());
+      new KitsMenu(plugin, kits).open(player);
       return;
     }
     String id = context.arg(0).toLowerCase(java.util.Locale.ROOT);
     Kit kit = catalog.find(id);
     if (kit == null) {
-      context.send("kits.not-found", "kit", id);
+      plugin.feedback().error(player, "kits.not-found", "kit", id);
       return;
     }
-    kits.claim(context.player(), id)
+    kits.claim(player, id)
         .whenComplete(
             (result, error) ->
                 plugin
                     .scheduler()
                     .sync(
                         () -> {
-                          if (error != null) {
-                            plugin.messages().send(context.player(), "general.error");
+                          if (!player.isOnline()) {
+                            return;
+                          }
+                          if (error != null || result == null) {
+                            plugin.feedback().error(player, "general.error");
                             return;
                           }
                           switch (result.status()) {
                             case SUCCESS -> {
-                              context.send("kits.claimed", "kit", id);
-                              plugin
-                                  .feedback()
-                                  .sound(
-                                      context.player(),
-                                      com.fracturedsmp.core.config.SoundProfile.Event.SUCCESS);
-                              kits.deliver(context.player(), result);
+                              plugin.feedback().success(player, "kits.claimed", "kit", id);
+                              kits.deliver(player, result);
                             }
-                            case NO_PERMISSION -> context.send("kits.no-permission");
-                            case ONE_TIME -> context.send("kits.one-time", "kit", id);
+                            case NO_PERMISSION ->
+                                plugin.feedback().error(player, "kits.no-permission");
+                            case ONE_TIME ->
+                                plugin.feedback().error(player, "kits.one-time", "kit", id);
                             case COOLDOWN ->
-                                context.send(
-                                    "kits.cooldown",
-                                    "kit",
-                                    id,
-                                    "time",
-                                    TimeUtil.formatDuration(result.remainingMillis()));
+                                plugin
+                                    .feedback()
+                                    .error(
+                                        player,
+                                        "kits.cooldown",
+                                        "kit",
+                                        id,
+                                        "time",
+                                        TimeUtil.formatDuration(result.remainingMillis()));
                             case INSUFFICIENT_FUNDS ->
-                                context.send(
-                                    "general.not-enough-money",
-                                    "amount",
-                                    plugin.config().formatMoney(kit.costCents()),
-                                    "balance",
-                                    plugin
-                                        .config()
-                                        .formatMoney(
-                                            plugin
-                                                .economy()
-                                                .cachedBalance(context.player().getUniqueId())));
-                            default -> context.send("general.error");
+                                plugin
+                                    .feedback()
+                                    .error(
+                                        player,
+                                        "general.not-enough-money",
+                                        "amount",
+                                        plugin.config().formatMoney(kit.costCents()),
+                                        "balance",
+                                        plugin
+                                            .config()
+                                            .formatMoney(
+                                                plugin
+                                                    .economy()
+                                                    .cachedBalance(player.getUniqueId())));
+                            case PLAYTIME ->
+                                plugin
+                                    .feedback()
+                                    .error(
+                                        player,
+                                        "general.playtime-required",
+                                        "minutes",
+                                        plugin
+                                            .config()
+                                            .getInt("economy.anti-alt.min-playtime-minutes", 10));
+                            default -> plugin.feedback().error(player, "general.error");
                           }
                         }));
   }

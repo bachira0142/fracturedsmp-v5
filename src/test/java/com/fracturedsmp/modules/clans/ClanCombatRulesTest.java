@@ -3,7 +3,6 @@ package com.fracturedsmp.modules.clans;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fracturedsmp.modules.clans.ClanModule.ClanRank;
 import org.junit.jupiter.api.Test;
 
 class ClanCombatRulesTest {

@@ -207,7 +207,7 @@ public final class ShardsModule extends AbstractModule {
 
   private List<String> complete(org.bukkit.command.CommandSender sender, List<String> args) {
     if (args.size() == 1) {
-      return plugin.vanish().visibleOnlineNames(sender);
+      return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
     }
     if (args.size() == 2) {
       return List.of("10", "100", "1000");

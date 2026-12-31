@@ -1,60 +1,95 @@
 package com.fracturedsmp.modules.kits;
 
+import com.fracturedsmp.FracturedSMPPlugin;
 import com.fracturedsmp.core.ui.GuiTheme;
-import com.fracturedsmp.core.ui.MenuManager;
-import com.fracturedsmp.core.ui.ReactiveMenu;
-import com.fracturedsmp.economy.EconomyService;
-import com.fracturedsmp.economy.MoneyUtil;
+import com.fracturedsmp.core.ui.Menu;
+import com.fracturedsmp.util.ItemBuilder;
+import com.fracturedsmp.util.Text;
+import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.List;
+/** Read-only kit preview showing every item, custom name and enchantment before claiming. */
+public final class KitPreviewMenu extends Menu {
+  private static final int[] ITEM_SLOTS = {
+    10, 11, 12, 13, 14, 15, 16,
+    19, 20, 21, 22, 23, 24, 25,
+    28, 29, 30, 31, 32, 33, 34
+  };
+  private static final int HEADER_SLOT = 4;
+  private static final int CLAIM_SLOT = 44;
 
-public final class KitPreviewMenu extends ReactiveMenu {
-    private final KitsModule kits;
-    private final EconomyService economy;
-    private final KitsModule.KitDef kit;
+  private final KitService kits;
+  private final Kit kit;
+  private final boolean unlocked;
 
-    public KitPreviewMenu(MenuManager manager, KitsModule kits, EconomyService economy, KitsModule.KitDef kit) {
-        super(manager, 4, GuiTheme.mm(GuiTheme.GOLD + "<bold>Kit Preview: </bold>" + kit.display()));
-        this.kits = kits;
-        this.economy = economy;
-        this.kit = kit;
+  public KitPreviewMenu(FracturedSMPPlugin plugin, KitService kits, Kit kit, Player viewer) {
+    super(
+        plugin, plugin.messages().get("kits.preview-title", "kit", Text.plain(kit.display())), 45);
+    this.kits = kits;
+    this.kit = kit;
+    this.unlocked = plugin.permissions().has(viewer, kit.permission());
+    render();
+  }
+
+  private void render() {
+    GuiTheme.frame(this);
+    set(
+        HEADER_SLOT,
+        GuiTheme.markDecorative(
+            new ItemBuilder(kit.icon()).name(Text.parse(kit.display())).hideAll().build()));
+
+    List<ItemStack> items = kit.clonedItems();
+    int limit = Math.min(items.size(), ITEM_SLOTS.length);
+    for (int i = 0; i < limit; i++) {
+      set(ITEM_SLOTS[i], items.get(i));
     }
 
-    @Override
-    public void render(Player viewer) {
-        fillBorder(GuiTheme.borderDark());
-        List<ItemStack> items = kit.items();
-        int[] contentSlots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
-        for (int i = 0; i < Math.min(contentSlots.length, items.size()); i++) {
-            setSlot(contentSlots[i], items.get(i).clone());
-        }
-
-        long rem = kits.remainingCooldownSec(viewer.getUniqueId(), kit);
-        String cost = kit.costCents() == 0 ? GuiTheme.SUCCESS + "FREE" : GuiTheme.GOLD + MoneyUtil.format(economy.symbol(), kit.costCents());
-        setSlot(31, GuiTheme.button(
-                rem == 0L ? Material.LIME_WOOL : Material.GRAY_WOOL,
-                rem == 0L ? GuiTheme.SUCCESS + "<bold>✔ Claim This Kit</bold>" : GuiTheme.MUTED + "On Cooldown / Claimed",
-                rem == 0L,
-                GuiTheme.MUTED + "Cost: " + cost,
-                GuiTheme.MUTED + "Exact items & enchants shown above (read-only)."
-        ), e -> {
-            String err = kits.claim(viewer, kit);
-            if (err == null) {
-                playSuccess(viewer);
-                viewer.sendActionBar(GuiTheme.mm(GuiTheme.SUCCESS + "✔ Claimed kit " + kit.display() + GuiTheme.SUCCESS + "!"));
-                refresh(viewer);
-            } else {
-                playError(viewer);
-                viewer.sendActionBar(GuiTheme.mm(GuiTheme.DANGER + err));
-            }
-        });
-
-        setSlot(27, GuiTheme.backButton(true), e -> {
-            playClick(viewer);
-            manager.back(viewer);
-        });
+    GuiTheme.simpleNavigation(this, plugin);
+    if (unlocked) {
+      set(
+          CLAIM_SLOT,
+          new ItemBuilder(Material.LIME_CONCRETE)
+              .name(plugin.messages().get("kits.preview-claim-name"))
+              .lore(
+                  plugin
+                      .messages()
+                      .getList(
+                          "kits.preview-claim-lore",
+                          "cost",
+                          plugin.config().formatMoney(kit.costCents()),
+                          "cooldown",
+                          KitsMenu.formatCooldown(kit.cooldownMillis())))
+              .hideAll()
+              .build());
+    } else {
+      set(
+          CLAIM_SLOT,
+          GuiTheme.markDecorative(
+              new ItemBuilder(Material.RED_CONCRETE)
+                  .name(plugin.messages().get("kits.preview-locked-name"))
+                  .lore(plugin.messages().getList("kits.preview-locked-lore"))
+                  .hideAll()
+                  .build()));
     }
+    GuiTheme.fillBackground(this);
+  }
+
+  @Override
+  public void handleClick(Player player, int slot, ClickType clickType, InventoryClickEvent event) {
+    if (slot == GuiTheme.backSlot(this)) {
+      new KitsMenu(plugin, kits).open(player);
+      return;
+    }
+    if (slot == GuiTheme.closeSlot(this)) {
+      player.closeInventory();
+      return;
+    }
+    if (slot == CLAIM_SLOT && unlocked) {
+      KitsMenu.claimKit(plugin, kits, player, kit, player::closeInventory);
+    }
+  }
 }

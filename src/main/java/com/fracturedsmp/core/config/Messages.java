@@ -2,6 +2,7 @@ package com.fracturedsmp.core.config;
 
 import com.fracturedsmp.FracturedSMPPlugin;
 import java.io.File;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -17,7 +18,7 @@ import org.bukkit.entity.Player;
 public final class Messages {
   private final FracturedSMPPlugin plugin;
   private final File file;
-  private YamlConfiguration configuration;
+  private YamlConfiguration configuration = new YamlConfiguration();
   private final Set<String> warnedKeys = new HashSet<>();
 
   public Messages(FracturedSMPPlugin plugin) {
@@ -27,7 +28,61 @@ public final class Messages {
   }
 
   public void reload() {
-    this.configuration = YamlConfiguration.loadConfiguration(file);
+    YamlConfiguration bundled = null;
+    try (InputStream stream = plugin.getResource("messages.yml")) {
+      if (stream != null) {
+        bundled = YamlConfigFiles.loadDefaults(stream);
+      }
+    } catch (Exception exception) {
+      plugin.getLogger().warning("Could not load default messages.yml: " + exception.getMessage());
+    }
+    if (file.exists()) {
+      try {
+        YamlConfiguration loaded = YamlConfigFiles.loadStrict(file.toPath());
+        int version = YamlConfigFiles.schemaVersion(loaded);
+        if (version > YamlConfigFiles.CURRENT_SCHEMA_VERSION) {
+          plugin
+              .getLogger()
+              .warning(
+                  "messages.yml has newer config-version "
+                      + version
+                      + " (plugin supports "
+                      + YamlConfigFiles.CURRENT_SCHEMA_VERSION
+                      + "); file left unchanged.");
+          this.configuration = loaded;
+          this.warnedKeys.clear();
+          return;
+        }
+        boolean changed =
+            YamlConfigFiles.migrateSchema(loaded, YamlConfigFiles.CURRENT_SCHEMA_VERSION, null);
+        if (bundled != null) {
+          changed |= YamlConfigFiles.mergeMissing(bundled, loaded);
+        }
+        if (changed
+            && !YamlConfigFiles.writeAtomically(file.toPath(), loaded, plugin.getLogger())) {
+          plugin
+              .getLogger()
+              .warning("Could not update messages.yml; using in-memory values for this run.");
+        }
+        this.configuration = loaded;
+        this.warnedKeys.clear();
+        return;
+      } catch (Exception exception) {
+        plugin
+            .getLogger()
+            .warning(
+                "Could not read messages.yml; file left unchanged and the last valid messages are "
+                    + "kept: "
+                    + exception.getMessage());
+        if (!this.configuration.getKeys(false).isEmpty()) {
+          return;
+        }
+      }
+    }
+    if (bundled != null) {
+      YamlConfigFiles.migrateSchema(bundled, YamlConfigFiles.CURRENT_SCHEMA_VERSION, null);
+      this.configuration = bundled;
+    }
     this.warnedKeys.clear();
   }
 
@@ -98,10 +153,10 @@ public final class Messages {
   }
 
   private String apply(String template, Object... placeholders) {
+    String result = Theme.apply(template);
     if (placeholders == null || placeholders.length == 0) {
-      return template;
+      return result;
     }
-    String result = template;
     for (int index = 0; index + 1 < placeholders.length; index += 2) {
       String placeholder = String.valueOf(placeholders[index]);
       Object value = placeholders[index + 1];

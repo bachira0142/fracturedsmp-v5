@@ -1,7 +1,5 @@
 package com.fracturedsmp.modules.clans;
 
-import com.fracturedsmp.modules.clans.ClanModule.ClanRank;
-
 /** Pure combat rules for clan ranks, global PvP, clan wars and the leader totem. */
 public final class ClanCombatRules {
   public record Decision(boolean allowed, String messageKey) {

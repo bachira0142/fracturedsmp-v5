@@ -1,8 +1,9 @@
+config-version: 1
 # All visible plugin text. MiniMessage formatting only; no legacy section signs.
 # Placeholders use {name}. User-supplied values are escaped before insertion.
 # The prefix is added by Messages.send and must not end with a space.
 
-prefix: "<gradient:#3fe0d0:#7c5cff><bold>Fractured</bold></gradient> <dark_gray>»</dark_gray>"
+prefix: "<brand><bold>Fractured</bold></brand> <dark_gray>»</dark_gray>"
 
 general:
   data-loading: "<gray>Your data is still loading. Try again in a moment.</gray>"
@@ -18,6 +19,7 @@ general:
   inventory-empty: "<red>You are not holding anything.</red>"
   cancelled: "<gray>Cancelled.</gray>"
   done: "<green>Done.</green>"
+  playtime-required: "<red>You can use this after <white>{minutes}</white> minute(s) of playtime.</red>"
   no-permission: "<red>You do not have permission to do that.</red>"
 
 command:
@@ -26,6 +28,8 @@ command:
   no-permission: "<red>You do not have permission to do that.</red>"
   module-disabled: "<red>The <white>{module}</white> module is disabled on this server.</red>"
   rate-limited: "<red>Slow down! Try again in a moment.</red>"
+  combat-blocked: "<red>You cannot use this command during combat.</red>"
+  admin-disabled: "<red>Admin commands are disabled on this server.</red>"
   unavailable: "<red>That command is not available.</red>"
   error: "<red>That command failed. Check the console for details.</red>"
   help:
@@ -70,9 +74,10 @@ mailbox:
     name: "<red>Corrupted entry</red>"
     lore:
       - "<gray>This mailbox entry cannot be delivered.</gray>"
-  pending: "<yellow>You have <white>{count}</white> item(s) waiting in <white>/mailbox</white>.</yellow>"
+  pending: "<money>You have <white>{count}</white> item(s) waiting in <white>/mailbox</white>.</money> <accent><click:run_command:'/mailbox'>[Collect]</click></accent>"
   claimed: "<green>Item collected.</green>"
   inventory-full: "<red>Your inventory is full; the item is still in your mailbox.</red>"
+  missing: "<red>That item is no longer in your mailbox.</red>"
   corrupt: "<red>This mailbox entry is corrupted and cannot be delivered.</red>"
 
 input:
@@ -114,6 +119,26 @@ gui:
       name: "<red>Close</red>"
       lore:
         - "<gray>Close this menu</gray>"
+  menu:
+    item:
+      name: "<brand><bold>Menu</bold></brand>"
+      lore:
+        - "<muted>Your server menu.</muted>"
+        - ""
+        - "<accent>▶ Right-click to open</accent>"
+  sell:
+    total:
+      name: "<money>Total: <white>{amount}</white></money>"
+      lore:
+        - "<gray>Only unmodified items with a price count.</gray>"
+    sell:
+      name: "<green><bold>Sell</bold></green>"
+      lore:
+        - "<gray>Sell everything that has a price.</gray>"
+    cancel:
+      name: "<red>Cancel</red>"
+      lore:
+        - "<gray>Take your items back.</gray>"
   confirm:
     title: "<dark_gray>Confirm action"
     confirm:
@@ -252,7 +277,6 @@ vanish:
   enabled: "<green>You are now vanished.</green>"
   disabled: "<green>You are now visible.</green>"
   still-vanished: "<gray>You are still vanished.</gray>"
-  already-visible: "<gray>You are already visible.</gray>"
   staff-enabled: "<gray>{staff} vanished.</gray>"
   staff-disabled: "<gray>{staff} is now visible.</gray>"
 
@@ -286,6 +310,8 @@ economy:
   eco-take: "<green>Took <white>{amount}</white> from <white>{player}</white>.</green>"
   eco-set: "<green>Set <white>{player}</white>'s balance to <white>{amount}</white>.</green>"
   eco-insufficient: "<red><white>{player}</white> only has <white>{balance}</white>.</red>"
+  eco-clear: "<green>Cleared <white>{player}</white>'s balance.</green>"
+  eco-clear-all: "<green>Cleared balances for all players.</green>"
   pay-limits: "<red>Payments must be between <white>{min}</white> and <white>{max}</white>.</red>"
 
 homes:
@@ -342,11 +368,23 @@ kits:
     - "<gray>Cooldown: <white>{cooldown}</white></gray>"
     - ""
     - "{status}"
-  status-ready: "<green>Click to claim</green>"
+  status-ready: "<green>Left-click to claim</green>"
   status-cooldown: "<red>Available in {time}</red>"
   status-one-time: "<red>Already claimed</red>"
-  status-locked: "<red>Locked (Role required)</red>"
+  status-locked: "<red>Locked (requires role)</red>"
+  preview-hint: "<gray>Right-click to preview items</gray>"
   menu-title: "<dark_gray>Kits"
+  preview-title: "<dark_gray>Kit Preview: {kit}"
+  preview-claim-name: "<green><bold>Claim Kit</bold></green>"
+  preview-claim-lore:
+    - "<gray>Cost: <white>{cost}</white></gray>"
+    - "<gray>Cooldown: <white>{cooldown}</white></gray>"
+    - ""
+    - "<green>Click to claim this kit</green>"
+  preview-locked-name: "<red><bold>Kit Locked</bold></red>"
+  preview-locked-lore:
+    - "<gray>You do not have the required role</gray>"
+    - "<gray>to claim this kit.</gray>"
 
 shards:
   balance: "<gray>Shards: <aqua>{shards}</aqua></gray>"
@@ -408,11 +446,19 @@ auction:
   cancelled: "<gray>Your listing of <white>{item}</white> was cancelled; the item is in your mailbox.</gray>"
   invalid-price: "<red>Price must be between <white>{min}</white> and <white>{max}</white>.</red>"
   entry-lore:
-    - "<gray>Seller: <white>{seller}</white></gray>"
-    - "<gray>Price: <green>{price}</green></gray>"
-    - "<gray>Expires: <white>{expires}</white></gray>"
+    - "<muted>Seller: <white>{seller}</white></muted>"
+    - "<muted>Price: <good>{price}</good></muted>"
+    - "<muted>Expires: <white>{expires}</white></muted>"
     - ""
-    - "<green>Click to buy</green>"
+    - "<accent>▶ Left-click to buy</accent>"
+  sort-name: "<accent>Sort: {sort}"
+  sort-lore:
+    - "<muted>Current: {sort}</muted>"
+    - ""
+    - "<accent>▶ Left-click to change</accent>"
+  sort-newest: "Newest"
+  sort-price-high: "Price: high to low"
+  sort-price-low: "Price: low to high"
   empty:
     name: "<gray>No listings found</gray>"
     lore:
@@ -578,6 +624,53 @@ clan:
   created-limit: "<red>All <white>{max}</white> clan slots are taken.</red>"
   not-eligible: "<red>Only players with the Clan Leader role may create clans.</red>"
   selected: "<green>You joined clan <white>{clan}</white> as a Civilian.</green>"
+  menu:
+    title: "<dark_gray>Clan"
+    info:
+      name-in-clan: "<gold><bold>{clan}</bold></gold>"
+      name-no-clan: "<gray><bold>No Clan</bold></gray>"
+      in-clan-lore:
+        - "<gray>Dimension: <white>{dimension}</white></gray>"
+        - "<gray>Rank: <white>{rank}</white></gray>"
+        - "<gray>Members: <white>{members}</white></gray>"
+        - "<gray>Leader: <white>{leader}</white></gray>"
+        - "<gray>Capital: <white>{capital}</white></gray>"
+        - "<gray>War: <white>{war}</white></gray>"
+      no-clan-lore:
+        - "<gray>Choose a clan to begin your journey.</gray>"
+        - "<gray>Use the buttons below or <white>/clan list</white>.</gray>"
+    select:
+      name: "<green><bold>Choose a Clan</bold></green>"
+      lore:
+        - "<gray>Open the clan selection menu.</gray>"
+    list:
+      name: "<yellow><bold>Clan List</bold></yellow>"
+      lore:
+        - "<gray>Show all clans in chat.</gray>"
+    home:
+      name: "<aqua><bold>Clan Home</bold></aqua>"
+      lore:
+        - "<gray>Teleport to your clan's first home.</gray>"
+        - "<gray>Homes: <white>{homes}</white></gray>"
+    capital:
+      name: "<light_purple><bold>Clan Capital</bold></light_purple>"
+      lore:
+        - "<gray>Teleport to your clan capital.</gray>"
+    stats:
+      name: "<white><bold>Clan Stats</bold></white>"
+      lore:
+        - "<gray>Show members, ranks and leader.</gray>"
+    wars:
+      name: "<red><bold>Clan Wars</bold></red>"
+      lore:
+        - "<gray>View active wars and declarations.</gray>"
+    rtp:
+      name: "<green><bold>Clan RTP</bold></green>"
+      lore:
+        - "<gray>Random teleport into your clan dimension.</gray>"
+    capital-set: "<green>Set</green>"
+    capital-unset: "<gray>Not set</gray>"
+    no-home: "<gray>Your clan has no home set yet. Ask your leader to use <white>/clan sethome <name></white>.</gray>"
   selection-title: "<dark_gray>Select a clan"
   selection-name: "<white>{clan}</white>"
   selection-lore:
@@ -630,6 +723,8 @@ clan:
   stay-lobby: "<gray>You stay in the lobby.</gray>"
   cross-dimension-blocked: "<red>Your clan army may not leave <white>{dimension}</white> while cross-dimension travel is disabled.</red>"
   totem-given: "<green>Gave the clan leader totem to <white>{player}</white>.</green>"
+  totem-already-received: "<red>That player already received the clan leader totem.</red>"
+  leader-cooldown: "<red>Leader command on cooldown. Try again in <white>{time}</white>.</red>"
   totem-item-name: "<gradient:#ffd700:#ff8c00><bold>Leader Totem</bold></gradient>"
   totem-item-lore:
     - "<gray>Works only for a clan Leader.</gray>"
@@ -653,6 +748,9 @@ clan:
 
 
 auth:
+  name-case: "<red>This account is spelled <white>{name}</white>. Join with exactly that name.</red>"
+  already-online: "<red>That name is already online.</red>"
+  too-many-accounts: "<red>Too many accounts joined from your address (max <white>{max}</white>).</red>"
   register-prompt: "<yellow>Type <white>/register <password> <password></white> to secure your account.</yellow>"
   login-prompt: "<yellow>Type <white>/login <password></white> to continue.</yellow>"
   register-prompt-title: "<gradient:#3fe0d0:#7c5cff><bold>REGISTER</bold></gradient>"
@@ -684,11 +782,11 @@ lobby:
   set: "<green>Lobby spawn set to <white>{x}, {y}, {z}</white> in <white>{world}</white>.</green>"
   set-not-in-lobby: "<red>You must stand in the lobby world to set the lobby spawn.</red>"
   teleported: "<green>Teleported to the lobby.</green>"
-  connecting: "<green>Sending you to <white>{server}</white>...</green>"
   unavailable: "<red>The lobby world is not loaded or not configured. Check lobby.world-path.</red>"
   protected: "<red>You cannot do that in the lobby.</red>"
   no-pvp: "<red>PvP is disabled in the lobby.</red>"
   join: "<gray>Welcome to the lobby. Register or log in to continue.</gray>"
+
 
 
 combat:
@@ -710,15 +808,10 @@ border:
 chat:
   muted: "<red>You are muted and cannot chat.</red>"
   muted-until: "<red>You are muted for another <white>{minutes}</white> minute(s).</red>"
+  muted-permanent: "<red>You are permanently muted.</red>"
   too-long: "<red>Your message is too long (max <white>{max}</white> characters).</red>"
   spam: "<red>Slow down! Wait before sending another message.</red>"
   repeat: "<red>Please do not repeat or send similar messages.</red>"
-  mute-confirm: "<green>Muted <white>{player}</white> for <white>{minutes}</white> minute(s).</green>"
-  unmute-confirm: "<green>Unmuted <white>{player}</white>.</green>"
-  not-muted: "<gray><white>{player}</white> is not muted.</gray>"
-  muted-notify: "<red>You have been muted by staff for <white>{minutes}</white> minute(s).</red>"
-  unmuted-notify: "<green>You have been unmuted.</green>"
-  cannot-mute: "<red>That player cannot be muted.</red>"
   list: "<gray>Muted players: <white>{players}</white></gray>"
   list-empty: "<gray>No players are muted.</gray>"
 
@@ -742,5 +835,95 @@ npc:
 
 sell:
   sold: "<green>Sold <white>{count}</white> item(s) for <white>{amount}</white>.</green>"
-  no-value: "<red>No items with a sell price were found. Unsellable items were returned.</red>"
+  no-value: "<red>Nothing there can be sold. Your items were returned.</red>"
   failed: "<red>Could not sell items right now. Try again.</red>"
+  cursor-empty: "<red>Put the item on your cursor back in your inventory first.</red>"
+
+
+hub:
+  title: "<brand><bold>Menu</bold></brand>"
+  shop:
+    title: "<brand><bold>Shop</bold></brand>"
+    name: "<money>Shop"
+    lore:
+      - "<muted>Buy, sell and collect items.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  sell:
+    name: "<money>Sell Items"
+    lore:
+      - "<muted>Sell priced items for money.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  auction:
+    name: "<money>Auction House"
+    lore:
+      - "<muted>Browse player listings.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  homes:
+    name: "<accent>Homes"
+    lore:
+      - "<muted>Teleport to your homes.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  warps:
+    name: "<accent>Warps"
+    lore:
+      - "<muted>Teleport to public warps.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  kits:
+    name: "<good>Kits"
+    lore:
+      - "<muted>Claim a kit.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  clans:
+    name: "<accent>Clans"
+    lore:
+      - "<muted>Clan menu, wars and homes.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  settings:
+    name: "<muted>Settings"
+    lore:
+      - "<muted>Change your preferences.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  orders:
+    name: "<money>Buy Orders"
+    lore:
+      - "<muted>Request items from other players.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  mailbox:
+    name: "<accent>Mailbox"
+    lore:
+      - "<muted>Collect deliveries.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+
+retention:
+  welcome-title: "<brand><bold>Welcome to FracturedSMP</bold></brand>"
+  welcome-subtitle: "<muted>Your adventure starts now.</muted>"
+  streak: "<good>Daily streak: <white>{days}</white> day(s).</good> <money>+{reward}</money>"
+  auction-sold: "<good>{count}</good> <muted>of your auction listings sold.</muted> <accent><click:run_command:'/ah collect'>[Collect]</click></accent>"
+  checklist-header: "<brand>Your first-day checklist</brand>"
+  checklist-sell: "<muted>1.</muted> <accent><click:run_command:'/sell'>[Sell items]</click></accent> <muted>Use /sell to earn money.</muted>"
+  checklist-home: "<muted>2.</muted> <accent><click:run_command:'/sethome'>[Set a home]</click></accent> <muted>Use /sethome.</muted>"
+  checklist-clan: "<muted>3.</muted> <accent><click:run_command:'/clan'>[Join a clan]</click></accent> <muted>Use /clan.</muted>"
+  quest-complete: "<good>Quest complete: {quest}</good> <money>+{reward}</money>"
+  playtime-reward: "<good>Playtime reward: <white>{minutes}</white> minutes.</good> <money>+{reward}</money>"
+  top-usage: "<muted>Usage: <white>/top &lt;kills|playtime&gt;</white></muted>"
+  top-header-kills: "<brand><bold>Top kills</bold></brand>"
+  top-header-playtime: "<brand><bold>Top playtime</bold></brand>"
+  top-empty: "<muted>No records yet.</muted>"
+  top-entry: "<muted>#{rank}</muted> <white>{player}</white> <muted>·</muted> <accent>{value}</accent>"
+
+uuid:
+  usage: "<red>Usage: /uuid <player></red>"
+  invalid-name: "<red>That is not a valid player name.</red>"
+  result: "<muted>Player <white>{player}</white> <dark_gray>·</dark_gray> UUID: <white><click:copy_to_clipboard:'{uuid}'>{uuid}</click></white></muted>"
+  offline-derived: "<muted>Player <white>{player}</white> (not joined yet, offline mode) <dark_gray>·</dark_gray> UUID: <white><click:copy_to_clipboard:'{uuid}'>{uuid}</click></white></muted>"
+  unknown-online-mode: "<red>No UUID found for <white>{player}</white>. In online mode the player must join once first.</red>"

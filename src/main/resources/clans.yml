@@ -1,3 +1,4 @@
+config-version: 1
 # Clan settings and the three dimension clans.
 clans:
   # Default colour for new clans. See docs/CONFIGURATION.md for valid colour names.
@@ -22,6 +23,7 @@ clans:
   leader-totem:
     enabled: true
     max-uses: 1000
+    staff-obtainable: true
   leader-armor:
     enabled: true
   cross-dimension:

@@ -1,13 +1,11 @@
+config-version: 1
 # Lobby world and protection settings.
 lobby:
-  # Set proxy.enabled to true when running a separate Velocity/BungeeCord Lobby server.
-  # /lobby and /hub will transfer players directly to proxy.server-name.
-  proxy:
-    enabled: false
-    server-name: "lobby"
   world-path: "lobby"
   difficulty: PEACEFUL
+  # Send first-time players to the lobby. Set teleport-on-rejoin to do it on every join.
   teleport-on-join: true
+  teleport-on-rejoin: false
   no-pvp: true
   no-hunger: true
   no-damage: true
@@ -15,6 +13,7 @@ lobby:
   no-block-place: true
   no-item-drop: true
   no-mob-spawning: true
+  no-interact: true
   bypass:
     permission: "fractured.lobby.bypass"
     staff:
@@ -25,4 +24,5 @@ lobby:
       block-break: true
       block-place: true
       item-drop: true
+      interact: true
 

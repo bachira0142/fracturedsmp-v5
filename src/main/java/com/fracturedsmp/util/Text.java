@@ -1,5 +1,6 @@
 package com.fracturedsmp.util;
 
+import com.fracturedsmp.core.config.Theme;
 import java.util.Locale;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -21,7 +22,7 @@ public final class Text {
     if (input == null || input.isEmpty()) {
       return Component.empty();
     }
-    return MINI.deserialize(input);
+    return MINI.deserialize(Theme.apply(input));
   }
 
   /** Escapes MiniMessage tags in untrusted user input before inserting it into a template. */

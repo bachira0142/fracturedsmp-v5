@@ -36,6 +36,31 @@ public final class AuctionService {
 
   public record Page(List<Listing> entries, int page, int totalPages) {}
 
+  /** Sort orders for browsing. Default is newest first. */
+  public enum Sort {
+    NEWEST("created_at DESC"),
+    PRICE_HIGH("price_cents DESC, created_at DESC"),
+    PRICE_LOW("price_cents ASC, created_at DESC");
+
+    private final String orderBy;
+
+    Sort(String orderBy) {
+      this.orderBy = orderBy;
+    }
+
+    public String orderBy() {
+      return orderBy;
+    }
+
+    public Sort next() {
+      return switch (this) {
+        case NEWEST -> PRICE_HIGH;
+        case PRICE_HIGH -> PRICE_LOW;
+        case PRICE_LOW -> NEWEST;
+      };
+    }
+  }
+
   public enum Status {
     SUCCESS,
     OWN_LISTING,
@@ -129,6 +154,11 @@ public final class AuctionService {
   }
 
   public CompletableFuture<Page> browse(String search, int page, int pageSize) {
+    return browse(search, page, pageSize, Sort.NEWEST);
+  }
+
+  public CompletableFuture<Page> browse(String search, int page, int pageSize, Sort sort) {
+    String orderBy = (sort == null ? Sort.NEWEST : sort).orderBy();
     int safePage = Math.max(1, page);
     int safeSize = Math.max(1, Math.min(45, pageSize));
     int offset = (safePage - 1) * safeSize;
@@ -160,7 +190,9 @@ public final class AuctionService {
                   "SELECT id, seller_uuid, seller_name, item_data, item_name, "
                       + "price_cents, created_at, expires_at FROM auction_listings "
                       + where
-                      + " ORDER BY price_cents DESC, created_at DESC LIMIT ? OFFSET ?")) {
+                      + " ORDER BY "
+                      + orderBy
+                      + " LIMIT ? OFFSET ?")) {
             int index = bindFilters(statement, tokens);
             statement.setInt(index++, safeSize);
             statement.setInt(index, offset);

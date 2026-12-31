@@ -131,7 +131,7 @@ public final class AdminCli {
     header(sender, "FracturedSMP CLI");
     send(
         sender,
-        "<gray>Version: <white>" + plugin.getPluginMeta().getVersion() + "</white></gray>");
+        "<gray>Version: <white>" + plugin.getDescription().getVersion() + "</white></gray>");
     send(
         sender,
         "<white>/fs status</white> <dark_gray>·</dark_gray> <gray>Server and plugin health</gray>");
@@ -155,6 +155,9 @@ public final class AdminCli {
         "<white>/fs roles</white> <dark_gray>·</dark_gray> <gray>Show role lists from roles.yml</gray>");
     send(
         sender,
+        "<white>/uuid &lt;player&gt;</white> <dark_gray>·</dark_gray> <gray>Look up a player UUID</gray>");
+    send(
+        sender,
         "<white>/fs storage</white> <dark_gray>·</dark_gray> <gray>Storage backend and health</gray>");
     send(
         sender,
@@ -167,7 +170,7 @@ public final class AdminCli {
     send(
         sender,
         "<gray>Plugin: <white>FracturedSMP "
-            + plugin.getPluginMeta().getVersion()
+            + plugin.getDescription().getVersion()
             + "</white></gray>");
     send(sender, "<gray>Server: <white>" + Bukkit.getVersion() + "</white></gray>");
     send(sender, "<gray>Storage: <white>" + plugin.storage().type().id() + "</white></gray>");
@@ -250,12 +253,10 @@ public final class AdminCli {
     send(sender, "<yellow>Reloading configurations, roles and modules...</yellow>");
     try {
       plugin.config().reload();
-      plugin.guiConfig().reload();
       java.util.List<String> issues = plugin.config().validate();
       plugin.roles().syncFromConfig();
       plugin.permissions().refreshAll();
       plugin.moduleManager().reloadAll();
-      plugin.vanish().applyAll();
       plugin.refreshNametags();
       plugin.audit().record(sender, "core_reload", "plugin", "CLI reload");
       for (String issue : issues) {
@@ -315,8 +316,8 @@ public final class AdminCli {
     }
     switch (action) {
       case "enable" -> {
-        plugin.getConfig().set("modules." + id + ".enabled", true);
-        plugin.saveConfig();
+        plugin.config().set("modules." + id + ".enabled", true);
+        plugin.config().saveFile("modules." + id + ".enabled");
         boolean changed = plugin.moduleManager().enableModule(id);
         send(
             sender,
@@ -327,8 +328,8 @@ public final class AdminCli {
                     + "</white> was already enabled or failed to start.</gray>");
       }
       case "disable" -> {
-        plugin.getConfig().set("modules." + id + ".enabled", false);
-        plugin.saveConfig();
+        plugin.config().set("modules." + id + ".enabled", false);
+        plugin.config().saveFile("modules." + id + ".enabled");
         boolean changed = plugin.moduleManager().disableModule(id);
         send(
             sender,
@@ -389,17 +390,27 @@ public final class AdminCli {
     header(sender, "Roles (roles.yml)");
     for (Role role : Role.values()) {
       List<String> players = config.players(role);
+      List<java.util.UUID> uuids = config.uuids(role);
       send(
           sender,
           "<white>"
               + role.id()
               + "</white> <gray>· "
               + config.display(role)
-              + " · players: <white>"
+              + " · uuids: <white>"
+              + (uuids.isEmpty()
+                  ? "none"
+                  : Text.escape(
+                      uuids.stream()
+                          .map(java.util.UUID::toString)
+                          .collect(java.util.stream.Collectors.joining(", "))))
+              + "</white> · players: <white>"
               + (players.isEmpty() ? "none" : Text.escape(String.join(", ", players)))
               + "</white></gray>");
     }
-    send(sender, "<gray>Edit roles.yml, then run <white>/fs reload</white>.</gray>");
+    send(
+        sender,
+        "<gray>Add staff UUIDs with <white>/uuid &lt;player&gt;</white>, edit roles.yml, then run <white>/fs reload</white>.</gray>");
   }
 
   private void storage(CommandContext context) {

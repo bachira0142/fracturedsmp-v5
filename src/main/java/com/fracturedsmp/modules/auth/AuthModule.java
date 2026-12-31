@@ -20,6 +20,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -27,11 +28,16 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityMountEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -54,12 +60,12 @@ public final class AuthModule extends AbstractModule implements Listener {
   private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
   private final Map<UUID, AuthRecord> records = new ConcurrentHashMap<>();
   private final Set<UUID> loading = ConcurrentHashMap.newKeySet();
-  private final Map<UUID, Integer> attempts = new ConcurrentHashMap<>();
-  private final Map<UUID, Long> lockedUntil = new ConcurrentHashMap<>();
+  private final Map<String, Integer> attempts = new ConcurrentHashMap<>();
+  private final Map<String, Long> lockedUntil = new ConcurrentHashMap<>();
 
   private boolean enabled;
-  private long sessionTimeoutMillis = 5L * 60L * 1000L;
-  private int minLength = 4;
+  private long sessionTimeoutMillis;
+  private int minLength = 6;
   private int maxLength = 32;
   private int maxAttempts = 5;
   private long lockoutMillis = 5L * 60L * 1000L;
@@ -74,8 +80,8 @@ public final class AuthModule extends AbstractModule implements Listener {
   private void load() {
     enabled = plugin.config().getBoolean("auth.enabled", true);
     sessionTimeoutMillis =
-        Math.max(1, plugin.config().getInt("auth.session-timeout-minutes", 5)) * 60_000L;
-    minLength = Math.max(1, plugin.config().getInt("auth.password.min-length", 4));
+        Math.max(0, plugin.config().getInt("auth.session-timeout-minutes", 0)) * 60_000L;
+    minLength = Math.max(1, plugin.config().getInt("auth.password.min-length", 6));
     maxLength = Math.max(minLength, plugin.config().getInt("auth.password.max-length", 32));
     maxAttempts = Math.max(1, plugin.config().getInt("auth.max-login-attempts", 5));
     lockoutMillis = Math.max(1, plugin.config().getInt("auth.lockout-minutes", 5)) * 60_000L;
@@ -177,7 +183,8 @@ public final class AuthModule extends AbstractModule implements Listener {
                           }
                           AuthRecord value = record.get();
                           String ip = ipOf(player);
-                          if (ip.equals(value.lastIp())
+                          if (sessionTimeoutMillis > 0
+                              && ip.equals(value.lastIp())
                               && System.currentTimeMillis() - value.lastLoginAt()
                                   <= sessionTimeoutMillis) {
                             sessions.put(uuid, new Session(ip, System.currentTimeMillis()));
@@ -348,6 +355,41 @@ public final class AuthModule extends AbstractModule implements Listener {
     }
   }
 
+  @EventHandler(priority = EventPriority.LOWEST)
+  public void onInteractEntity(PlayerInteractEntityEvent event) {
+    block(event.getPlayer(), event);
+  }
+
+  @EventHandler(priority = EventPriority.LOWEST)
+  public void onInteractAtEntity(PlayerInteractAtEntityEvent event) {
+    block(event.getPlayer(), event);
+  }
+
+  @EventHandler(priority = EventPriority.LOWEST)
+  public void onArmorStand(PlayerArmorStandManipulateEvent event) {
+    block(event.getPlayer(), event);
+  }
+
+  @EventHandler(priority = EventPriority.LOWEST)
+  public void onInventoryOpen(InventoryOpenEvent event) {
+    if (event.getPlayer() instanceof Player player) {
+      block(player, event);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.LOWEST)
+  public void onMount(EntityMountEvent event) {
+    if (event.getEntity() instanceof Player player) {
+      block(player, event);
+    }
+  }
+
+  private void block(Player player, Cancellable event) {
+    if (enabled && !isAuthenticated(player)) {
+      event.setCancelled(true);
+    }
+  }
+
   private void register(CommandContext context) {
     Player player = context.player();
     if (!enabled || isAuthenticated(player)) {
@@ -423,7 +465,8 @@ public final class AuthModule extends AbstractModule implements Listener {
       context.send("general.data-loading");
       return;
     }
-    long locked = lockedUntil.getOrDefault(uuid, 0L);
+    String lockKey = uuid + "|" + ipOf(player);
+    long locked = lockedUntil.getOrDefault(lockKey, 0L);
     if (locked > System.currentTimeMillis()) {
       long minutes = (locked - System.currentTimeMillis() + 59_999L) / 60_000L;
       context.send("auth.locked", "minutes", minutes);
@@ -451,10 +494,10 @@ public final class AuthModule extends AbstractModule implements Listener {
                             return;
                           }
                           if (!Boolean.TRUE.equals(valid)) {
-                            int count = attempts.merge(uuid, 1, Integer::sum);
+                            int count = attempts.merge(lockKey, 1, Integer::sum);
                             if (count >= maxAttempts) {
-                              lockedUntil.put(uuid, System.currentTimeMillis() + lockoutMillis);
-                              attempts.remove(uuid);
+                              lockedUntil.put(lockKey, System.currentTimeMillis() + lockoutMillis);
+                              attempts.remove(lockKey);
                               plugin
                                   .messages()
                                   .send(player, "auth.lockout", "attempts", maxAttempts);
@@ -469,8 +512,8 @@ public final class AuthModule extends AbstractModule implements Listener {
                             }
                             return;
                           }
-                          attempts.remove(uuid);
-                          lockedUntil.remove(uuid);
+                          attempts.remove(lockKey);
+                          lockedUntil.remove(lockKey);
                           String ip = ipOf(player);
                           sessions.put(uuid, new Session(ip, System.currentTimeMillis()));
                           auth.recordLogin(uuid, ip);

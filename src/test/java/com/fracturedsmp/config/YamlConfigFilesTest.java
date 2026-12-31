@@ -38,7 +38,7 @@ class YamlConfigFilesTest {
     Path target = tempDir.resolve("lobby.yml");
     assertFalse(Files.exists(target));
 
-    YamlConfiguration lobby = bundled("config.yml");
+    YamlConfiguration lobby = bundled("lobby.yml");
     assertTrue(YamlConfigFiles.writeAtomically(target, lobby, LOGGER));
     assertTrue(Files.exists(target));
 
@@ -179,6 +179,126 @@ class YamlConfigFilesTest {
     try (var files = Files.list(tempDir)) {
       assertFalse(files.anyMatch(path -> path.getFileName().toString().endsWith(".tmp")));
     }
+    assertEquals(original, Files.readString(target));
+  }
+
+  @Test
+  void schemaMigrationRunsOrderedMigrationsAndStampsVersion() throws Exception {
+    YamlConfiguration yaml = defaults("config-version: 0\nvalue: 1\n");
+    java.util.List<String> order = new java.util.ArrayList<>();
+    java.util.Map<Integer, java.util.function.Consumer<YamlConfiguration>> migrations =
+        new java.util.LinkedHashMap<>();
+    migrations.put(
+        1,
+        config -> {
+          order.add("v1");
+          config.set("value", config.getInt("value") + 10);
+        });
+    migrations.put(
+        2,
+        config -> {
+          order.add("v2");
+          config.set("value", config.getInt("value") * 2);
+        });
+
+    assertTrue(YamlConfigFiles.migrateSchema(yaml, 2, migrations));
+    assertEquals(java.util.List.of("v1", "v2"), order);
+    assertEquals(22, yaml.getInt("value"));
+    assertEquals(2, YamlConfigFiles.schemaVersion(yaml));
+    // Running again is a no-op.
+    assertFalse(YamlConfigFiles.migrateSchema(yaml, 2, migrations));
+  }
+
+  @Test
+  void newerSchemaIsNeverDowngradedOrMigrated() throws Exception {
+    YamlConfiguration yaml = defaults("config-version: 5\nvalue: keep\n");
+    assertFalse(
+        YamlConfigFiles.migrateSchema(
+            yaml,
+            2,
+            java.util.Map.of(
+                2,
+                ignored -> {
+                  throw new AssertionError("should not run");
+                })));
+    assertEquals(5, YamlConfigFiles.schemaVersion(yaml));
+    assertEquals("keep", yaml.getString("value"));
+  }
+
+  @Test
+  void atomicWriteBackupsExistingFileInsideBackupsFolderBeforeReplacing() throws Exception {
+    Path target = tempDir.resolve("sell.yml");
+    String original = "prices:\n  DIRT: \"1\"\n";
+    Files.writeString(target, original);
+
+    YamlConfiguration updated = YamlConfigFiles.loadStrict(target);
+    updated.set("prices.STONE", "2");
+    assertTrue(YamlConfigFiles.writeAtomically(target, updated, LOGGER));
+
+    assertEquals("2", YamlConfigFiles.loadStrict(target).getString("prices.STONE"));
+    // Backups live in the dedicated folder, not next to the live config file.
+    try (var files = Files.list(tempDir)) {
+      assertFalse(files.anyMatch(path -> path.getFileName().toString().contains(".bak-")));
+    }
+    try (var files = Files.list(tempDir.resolve("backups").resolve("sell"))) {
+      Path backup =
+          files
+              .filter(path -> path.getFileName().toString().startsWith("sell.yml.bak-"))
+              .findFirst()
+              .orElseThrow();
+      assertEquals("prices:\n  DIRT: \"1\"\n", Files.readString(backup));
+    }
+  }
+
+  @Test
+  void guiConfigBackupsGoIntoBackupsGuiFolder() throws Exception {
+    Path guiFolder = tempDir.resolve("GUI");
+    Files.createDirectories(guiFolder);
+    Path target = guiFolder.resolve("homes.yml");
+    Files.writeString(target, "title: \"&6Homes\"\n");
+    YamlConfiguration updated = YamlConfigFiles.loadStrict(target);
+    updated.set("title", "&6My Homes");
+    assertTrue(YamlConfigFiles.writeAtomically(target, updated, LOGGER));
+
+    try (var files = Files.list(guiFolder)) {
+      assertFalse(files.anyMatch(path -> path.getFileName().toString().contains(".bak-")));
+    }
+    try (var files = Files.list(tempDir.resolve("backups").resolve("GUI"))) {
+      Path backup =
+          files
+              .filter(path -> path.getFileName().toString().startsWith("homes.yml.bak-"))
+              .findFirst()
+              .orElseThrow();
+      assertEquals("title: \"&6Homes\"\n", Files.readString(backup));
+    }
+  }
+
+  @Test
+  void runtimeWriteCanSkipBackup() throws Exception {
+    Path target = tempDir.resolve("roles.yml");
+    Files.writeString(target, "roles:\n  member:\n    permissions: []\n");
+    YamlConfiguration yaml = YamlConfigFiles.loadStrict(target);
+    yaml.set("roles.member.nickname", "Member");
+    assertTrue(YamlConfigFiles.writeAtomically(target, yaml, LOGGER, false));
+    assertFalse(Files.exists(tempDir.resolve("backups")));
+  }
+
+  @Test
+  void completeExistingConfigNeedsNoMigrationOrBackfill() throws Exception {
+    Path target = tempDir.resolve("lobby.yml");
+    String original;
+    try (InputStream stream = getClass().getResourceAsStream("/lobby.yml")) {
+      assertTrue(stream != null);
+      original = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+    }
+    Files.writeString(target, original);
+    YamlConfiguration existing = YamlConfigFiles.loadStrict(target);
+    YamlConfiguration defaults = bundled("lobby.yml");
+
+    assertFalse(
+        YamlConfigFiles.migrateSchema(
+            existing, YamlConfigFiles.CURRENT_SCHEMA_VERSION, java.util.Map.of()));
+    assertFalse(YamlConfigFiles.mergeMissing(defaults, existing));
     assertEquals(original, Files.readString(target));
   }
 }

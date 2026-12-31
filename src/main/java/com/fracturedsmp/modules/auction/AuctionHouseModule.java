@@ -189,7 +189,13 @@ public final class AuctionHouseModule extends AbstractModule {
       return;
     }
     ItemStack listed = held.clone();
-    plugin.confirmations().confirm(player, listed, () -> doSell(player, listed, price));
+    plugin
+        .confirmations()
+        .confirm(
+            player,
+            listed,
+            () -> doSell(player, listed, price),
+            com.fracturedsmp.core.config.SoundProfile.Event.PURCHASE);
   }
 
   private void doSell(Player player, ItemStack listed, long price) {

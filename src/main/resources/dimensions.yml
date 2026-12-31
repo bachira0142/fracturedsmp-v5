@@ -1,3 +1,4 @@
+config-version: 1
 # The three server clans, one per dimension. Leader names must be exact Minecraft names.
 dimensions:
   overworld:

@@ -8,6 +8,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.InventoryHolder;
 
 /** Central menu listener. Cancels item movement and dispatches clicks to the owning Menu. */
@@ -19,18 +20,35 @@ public final class MenuManager implements Listener {
     plugin.getServer().getPluginManager().registerEvents(this, plugin);
   }
 
-  @EventHandler(priority = EventPriority.HIGHEST)
+  /** Closes every plugin menu so its icons cannot be taken once listeners are gone. */
+  public static void closeAll() {
+    for (Player player : org.bukkit.Bukkit.getOnlinePlayers()) {
+      if (player.getOpenInventory().getTopInventory().getHolder() instanceof Menu) {
+        player.closeInventory();
+      }
+    }
+  }
+
+  @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void onClick(InventoryClickEvent event) {
     InventoryHolder holder = event.getView().getTopInventory().getHolder();
     if (!(holder instanceof Menu menu)) {
+      return;
+    }
+    if (menu.allowsItemMovement()) {
+      // Item-placement menus handle their own clicks (see SellModule).
       return;
     }
     event.setCancelled(true);
     if (!(event.getWhoClicked() instanceof Player player)) {
       return;
     }
-    plugin.feedback().sound(player, com.fracturedsmp.core.config.SoundProfile.Event.CLICK);
     if (event.getRawSlot() >= 0 && event.getRawSlot() < menu.size()) {
+      if (event.getCurrentItem() != null
+          && !event.getCurrentItem().getType().isAir()
+          && !GuiTheme.isDecorative(event.getCurrentItem())) {
+        plugin.feedback().sound(player, com.fracturedsmp.core.config.SoundProfile.Event.CLICK);
+      }
       try {
         menu.handleClick(player, event.getRawSlot(), event.getClick(), event);
       } catch (RuntimeException exception) {
@@ -44,10 +62,10 @@ public final class MenuManager implements Listener {
     }
   }
 
-  @EventHandler(priority = EventPriority.HIGHEST)
+  @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void onDrag(InventoryDragEvent event) {
     InventoryHolder holder = event.getView().getTopInventory().getHolder();
-    if (!(holder instanceof Menu menu)) {
+    if (!(holder instanceof Menu menu) || menu.allowsItemMovement()) {
       return;
     }
     for (int rawSlot : event.getRawSlots()) {
@@ -56,6 +74,11 @@ public final class MenuManager implements Listener {
         return;
       }
     }
+  }
+
+  @EventHandler
+  public void onQuit(PlayerQuitEvent event) {
+    Menu.clearSession(event.getPlayer().getUniqueId());
   }
 
   @EventHandler

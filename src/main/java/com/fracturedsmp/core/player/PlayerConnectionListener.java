@@ -1,8 +1,14 @@
 package com.fracturedsmp.core.player;
 
 import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.security.NameGuard;
 import com.fracturedsmp.util.PluginLog;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -16,14 +22,23 @@ import org.bukkit.event.player.PlayerQuitEvent;
 public final class PlayerConnectionListener implements Listener {
   private final FracturedSMPPlugin plugin;
 
+  private final boolean offlineMode;
+  private final Set<String> onlineNames = ConcurrentHashMap.newKeySet();
+
   public PlayerConnectionListener(FracturedSMPPlugin plugin) {
     this.plugin = plugin;
+    this.offlineMode = !plugin.getServer().getOnlineMode();
   }
 
   @EventHandler(priority = EventPriority.LOWEST)
   public void onPreLogin(AsyncPlayerPreLoginEvent event) {
     long start = System.nanoTime();
     try {
+      Component refusal = offlineMode ? refusalFor(event) : null;
+      if (refusal != null) {
+        event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, refusal);
+        return;
+      }
       plugin
           .playerService()
           .preload(event.getUniqueId(), event.getName())
@@ -40,9 +55,41 @@ public final class PlayerConnectionListener implements Listener {
     }
   }
 
-  @EventHandler(priority = EventPriority.LOW)
+  /** Must run before preload, which creates the account row. */
+  private Component refusalFor(AsyncPlayerPreLoginEvent event) throws Exception {
+    String name = event.getName();
+    String ip = event.getAddress().getHostAddress();
+    if (onlineNames.contains(name.toLowerCase(Locale.ROOT))) {
+      return plugin.messages().get("auth.already-online");
+    }
+    boolean knownAccount =
+        plugin.playerService().findName(event.getUniqueId()).get(5, TimeUnit.SECONDS).isPresent();
+    if (!knownAccount) {
+      Optional<String> required =
+          NameGuard.requiredSpelling(
+              name,
+              plugin.playerService().findNamesIgnoringCase(name).get(5, TimeUnit.SECONDS),
+              plugin.config().roles().configuredAssignments().keySet());
+      if (required.isPresent()) {
+        return plugin.messages().get("auth.name-case", "name", required.get());
+      }
+      if (plugin.config().getBoolean("economy.anti-alt.enabled", true)) {
+        int max = Math.max(1, plugin.config().getInt("economy.anti-alt.max-accounts-per-ip", 3));
+        int accounts =
+            plugin.playerService().accountsOnIp(ip, event.getUniqueId()).get(5, TimeUnit.SECONDS);
+        if (accounts >= max) {
+          return plugin.messages().get("auth.too-many-accounts", "max", max);
+        }
+      }
+    }
+    plugin.playerService().recordIp(event.getUniqueId(), ip).get(5, TimeUnit.SECONDS);
+    return null;
+  }
+
+  @EventHandler
   public void onJoin(PlayerJoinEvent event) {
     Player player = event.getPlayer();
+    onlineNames.add(player.getName().toLowerCase(Locale.ROOT));
     plugin.permissions().refresh(player);
     plugin
         .scheduler()
@@ -58,6 +105,7 @@ public final class PlayerConnectionListener implements Listener {
 
   @EventHandler
   public void onQuit(PlayerQuitEvent event) {
+    onlineNames.remove(event.getPlayer().getName().toLowerCase(Locale.ROOT));
     plugin.permissions().clear(event.getPlayer());
     plugin.playerService().handleQuit(event.getPlayer().getUniqueId());
   }

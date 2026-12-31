@@ -1,7 +1,6 @@
 package com.fracturedsmp.core.effect;
 
 import com.fracturedsmp.FracturedSMPPlugin;
-import com.fracturedsmp.util.Text;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,7 +28,7 @@ public final class HologramService {
     }
     ArmorStand stand =
         (ArmorStand) location.getWorld().spawnEntity(location, EntityType.ARMOR_STAND);
-    stand.setCustomName(Text.plain(text));
+    stand.customName(text);
     stand.setCustomNameVisible(true);
     stand.setGravity(false);
     stand.setCollidable(false);

@@ -112,3 +112,43 @@ bank, homes and warps.
 
 Playtime is tracked in memory per online player and flushed to `players.playtime_seconds` on
 a 60-second timer and at shutdown, so it survives restarts.
+
+## v3.9.7: Current state notes
+
+- Config is split into `config.yml` plus `kits.yml`, `auth.yml`, `lobby.yml`, `scoreboard.yml`, `clans.yml`, `dimensions.yml`, and `sell.yml`.
+- `modules.yml`, `colours.yml` and `lobbybeautify.yml` are obsolete and removed automatically with backups; legacy `lobbybeautify` config sections are also stripped with a backup.
+- The sell module has no confirmation system. Priced items are sold when the sell GUI closes.
+- `/home` with no name opens the homes menu.
+- Version is 3.9.9 and targets Paper 1.21.11.
+
+## v3.9.7: Safe YAML persistence
+
+### Decision: schema-versioned YAML with merge-only defaults, backups and atomic writes
+
+Each config and GUI YAML file carries `config-version`. On load the plugin validates YAML strictly
+before applying or saving it, runs ordered schema migrations, merges only missing default keys,
+and keeps all user values, unknown keys and comments. Existing files are backed up into
+`backups/` (GUI files in `backups/GUI/`) with their original name and timestamp before
+migrations/updates; writes go to a validated temporary file and are atomically moved into place.
+Invalid or newer-version files are left untouched and reported.
+
+### Decision: split-file ownership
+
+Active feature files (`kits.yml`, `auth.yml`, `lobby.yml`, `scoreboard.yml`, `clans.yml`,
+`dimensions.yml`, `sell.yml`) own their sections and are never migrated back into `config.yml`.
+Only obsolete single-section files are merged into `config.yml`, and legacy sections still inside
+`config.yml` are moved once into their split file.
+
+### Decision: configurable GUI layouts over hardcoded items
+
+Menus read title, size, frame/filler and buttons from `GUI/*.yml` through `GuiLayout`/`GuiTheme`
+with safe fallbacks. Buttons support slot (including relative negative slots), material, name,
+lore and enabled flags; navigation and pagination share the same helpers. Invalid values fall
+back safely and never crash menu opening.
+
+### Decision: one central sound profile
+
+All plugin sounds go through `SoundProfile` (configured at `config.yml -> sounds`). Identifiers
+are validated with per-event fallback keys, volume/pitch are clamped, and per-event/global/
+per-player switches are honoured. Event code should call `FeedbackService`/`SoundProfile` rather
+than playing ad-hoc sounds.

@@ -8,9 +8,6 @@ import com.fracturedsmp.core.module.ModuleInfo;
 import com.fracturedsmp.core.permission.PermissionNodes;
 import com.fracturedsmp.util.PluginLog;
 import java.nio.file.Files;
-import java.io.ByteArrayOutputStream;
-import java.io.DataOutputStream;
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Locale;
 import org.bukkit.Bukkit;
@@ -23,6 +20,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
@@ -30,6 +28,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 
 /**
@@ -37,14 +36,11 @@ import org.bukkit.event.player.PlayerJoinEvent;
  * Minecraft world folder inside the server folder.
  */
 public final class LobbyModule extends AbstractModule implements Listener {
-  private static final String PROXY_CHANNEL = "BungeeCord";
-
   private World lobbyWorld;
   private Location lobbySpawn;
-  private boolean proxyEnabled;
-  private String proxyServerName = "lobby";
-  private boolean proxyChannelRegistered;
+  private volatile boolean spawnLoaded = false;
   private boolean teleportOnJoin = true;
+  private boolean teleportOnRejoin;
   private boolean noPvp = true;
   private boolean noHunger = true;
   private boolean noDamage = true;
@@ -52,6 +48,7 @@ public final class LobbyModule extends AbstractModule implements Listener {
   private boolean noBlockPlace = true;
   private boolean noItemDrop = true;
   private boolean noMobSpawning = true;
+  private boolean noInteract = true;
 
   public LobbyModule(FracturedSMPPlugin plugin) {
     super(plugin, new ModuleInfo("lobby", "Lobby", "Lobby world, spawn and protections", true));
@@ -60,11 +57,8 @@ public final class LobbyModule extends AbstractModule implements Listener {
   @Override
   protected void onEnable() {
     loadSettings();
-    syncProxyChannel();
-    if (!proxyEnabled) {
-      loadWorld();
-      loadSpawnFromDatabase();
-    }
+    loadWorld();
+    loadSpawnFromDatabase();
     listen(this);
     command(
         CommandSpec.builder("setlobby")
@@ -83,51 +77,19 @@ public final class LobbyModule extends AbstractModule implements Listener {
   @Override
   protected void onReload() {
     loadSettings();
-    syncProxyChannel();
-    if (proxyEnabled) {
-      lobbyWorld = null;
-      lobbySpawn = null;
-    } else {
-      loadWorld();
-      loadSpawnFromDatabase();
-    }
+    loadWorld();
+    loadSpawnFromDatabase();
   }
 
   @Override
   protected void onDisable() {
-    unregisterProxyChannel();
     lobbyWorld = null;
     lobbySpawn = null;
   }
 
-  private void syncProxyChannel() {
-    if (proxyEnabled && !proxyChannelRegistered) {
-      plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, PROXY_CHANNEL);
-      proxyChannelRegistered = true;
-      PluginLog.info(
-          plugin.getLogger(),
-          "Lobby proxy mode active: /lobby and /hub will transfer players to '"
-              + proxyServerName
-              + "'.");
-    } else if (!proxyEnabled && proxyChannelRegistered) {
-      unregisterProxyChannel();
-    }
-  }
-
-  private void unregisterProxyChannel() {
-    if (!proxyChannelRegistered) {
-      return;
-    }
-    plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, PROXY_CHANNEL);
-    proxyChannelRegistered = false;
-  }
-
   private void loadSettings() {
-    proxyEnabled = plugin.config().getBoolean("lobby.proxy.enabled", false);
-    String configuredServer = plugin.config().getString("lobby.proxy.server-name", "lobby");
-    proxyServerName =
-        configuredServer == null || configuredServer.isBlank() ? "lobby" : configuredServer.trim();
     teleportOnJoin = plugin.config().getBoolean("lobby.teleport-on-join", true);
+    teleportOnRejoin = plugin.config().getBoolean("lobby.teleport-on-rejoin", false);
     noPvp = plugin.config().getBoolean("lobby.no-pvp", true);
     noHunger = plugin.config().getBoolean("lobby.no-hunger", true);
     noDamage = plugin.config().getBoolean("lobby.no-damage", true);
@@ -135,6 +97,7 @@ public final class LobbyModule extends AbstractModule implements Listener {
     noBlockPlace = plugin.config().getBoolean("lobby.no-block-place", true);
     noItemDrop = plugin.config().getBoolean("lobby.no-item-drop", true);
     noMobSpawning = plugin.config().getBoolean("lobby.no-mob-spawning", true);
+    noInteract = plugin.config().getBoolean("lobby.no-interact", true);
   }
 
   private void loadWorld() {
@@ -194,9 +157,12 @@ public final class LobbyModule extends AbstractModule implements Listener {
     }
     lobbyWorld = world;
     applyWorldRules(world);
-    if (lobbySpawn == null) {
+    if (lobbySpawn == null
+        || lobbySpawn.getWorld() == null
+        || !lobbySpawn.getWorld().getName().equals(world.getName())) {
       lobbySpawn = world.getSpawnLocation();
     }
+    spawnLoaded = true;
     PluginLog.info(plugin.getLogger(), "Lobby world loaded: " + world.getName());
   }
 
@@ -211,75 +177,113 @@ public final class LobbyModule extends AbstractModule implements Listener {
           "Lobby: lobby.difficulty '" + difficultyRaw + "' is invalid; using PEACEFUL.");
       world.setDifficulty(Difficulty.PEACEFUL);
     }
-    if (noMobSpawning) {
-      world.setGameRule(org.bukkit.GameRule.DO_MOB_SPAWNING, false);
-    }
+    world.setGameRule(org.bukkit.GameRule.DO_MOB_SPAWNING, !noMobSpawning);
   }
 
-  /** Loads the saved lobby spawn from the database. Old config.yml spawn values move once. */
+  private record StoredSpawn(String world, double x, double y, double z, float yaw, float pitch) {}
+
+  /** Loads the saved lobby spawn from the database without blocking the main thread. */
   private void loadSpawnFromDatabase() {
-    if (lobbyWorld == null) {
+    World target = lobbyWorld;
+    if (target == null) {
       return;
     }
-    Location stored = null;
-    try {
-      stored =
-          plugin
-              .storage()
-              .query(
-                  connection -> {
-                    try (java.sql.PreparedStatement statement =
-                            connection.prepareStatement(
-                                "SELECT world, x, y, z, yaw, pitch FROM lobby_spawn "
-                                    + "WHERE id = 1");
-                        java.sql.ResultSet result = statement.executeQuery()) {
-                      if (!result.next()) {
-                        return null;
-                      }
-                      World world = Bukkit.getWorld(result.getString("world"));
-                      if (world == null) {
-                        return null;
-                      }
-                      return new Location(
-                          world,
-                          result.getDouble("x"),
-                          result.getDouble("y"),
-                          result.getDouble("z"),
-                          result.getFloat("yaw"),
-                          result.getFloat("pitch"));
-                    }
-                  })
-              .join();
-    } catch (RuntimeException exception) {
-      PluginLog.warn(
-          plugin.getLogger(), "Lobby: could not load saved spawn: " + exception.getMessage());
+    spawnLoaded = false;
+    plugin
+        .storage()
+        .query(
+            connection -> {
+              try (java.sql.PreparedStatement statement =
+                      connection.prepareStatement(
+                          "SELECT world, x, y, z, yaw, pitch FROM lobby_spawn WHERE id = 1");
+                  java.sql.ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                  return null;
+                }
+                return new StoredSpawn(
+                    result.getString("world"),
+                    result.getDouble("x"),
+                    result.getDouble("y"),
+                    result.getDouble("z"),
+                    result.getFloat("yaw"),
+                    result.getFloat("pitch"));
+              }
+            })
+        .whenComplete(
+            (stored, error) ->
+                plugin
+                    .scheduler()
+                    .sync(
+                        () -> {
+                          if (lobbyWorld == null
+                              || !lobbyWorld.getName().equals(target.getName())) {
+                            spawnLoaded = true;
+                            return;
+                          }
+                          if (error != null) {
+                            PluginLog.warn(
+                                plugin.getLogger(),
+                                "Lobby: could not load saved spawn: " + error.getMessage());
+                            loadLegacySpawn(target);
+                            spawnLoaded = true;
+                            return;
+                          }
+                          if (stored == null) {
+                            loadLegacySpawn(target);
+                            spawnLoaded = true;
+                            return;
+                          }
+                          World world = Bukkit.getWorld(stored.world());
+                          if (world != null && world.getName().equals(target.getName())) {
+                            applySpawn(
+                                new Location(
+                                    world,
+                                    stored.x(),
+                                    stored.y(),
+                                    stored.z(),
+                                    stored.yaw(),
+                                    stored.pitch()));
+                            return;
+                          }
+                          // Saved spawn belongs to another world (for example after a world-path
+                          // change); ignore it and use the new world's fallback.
+                          loadLegacySpawn(target);
+                          spawnLoaded = true;
+                        }));
+  }
+
+  private void applySpawn(Location location) {
+    lobbySpawn = location.clone();
+    World world = location.getWorld();
+    if (world != null) {
+      try {
+        world.setSpawnLocation(location.clone());
+      } catch (RuntimeException ignored) {
+        world.setSpawnLocation(location.getBlockX(), location.getBlockY(), location.getBlockZ());
+      }
     }
-    if (stored != null) {
-      lobbySpawn = stored;
-      return;
-    }
-    // One-time migration of old config.yml -> lobby.spawn.
+    spawnLoaded = true;
+  }
+
+  /** One-time migration of old config.yml -> lobby.spawn. */
+  private void loadLegacySpawn(World target) {
     ConfigurationSection section = plugin.config().getSection("lobby.spawn");
     if (section == null) {
       return;
     }
     String worldName = section.getString("world");
-    if (worldName == null || worldName.isBlank()) {
-      return;
-    }
-    World world = Bukkit.getWorld(worldName);
-    if (world == null) {
+    if (worldName == null || worldName.isBlank() || !worldName.equals(target.getName())) {
       return;
     }
     Location legacy =
         new Location(
-            world,
+            target,
             section.getDouble("x"),
             section.getDouble("y"),
             section.getDouble("z"),
             (float) section.getDouble("yaw"),
             (float) section.getDouble("pitch"));
-    lobbySpawn = legacy;
+    applySpawn(legacy);
     saveLobbySpawn(legacy);
   }
 
@@ -393,7 +397,7 @@ public final class LobbyModule extends AbstractModule implements Listener {
     }
     Location location = player.getLocation();
     lobbySpawn = location.clone();
-    lobbyWorld.setSpawnLocation(location.getBlockX(), location.getBlockY(), location.getBlockZ());
+    applySpawn(lobbySpawn);
     saveLobbySpawn(lobbySpawn);
     plugin.audit().record(player, "setlobby", lobbyWorld.getName(), location.toString());
     context.send(
@@ -410,10 +414,6 @@ public final class LobbyModule extends AbstractModule implements Listener {
 
   private void goLobby(CommandContext context) {
     Player player = context.playerOrFail();
-    if (proxyEnabled) {
-      sendToProxyLobby(player, context);
-      return;
-    }
     Location spawn = lobbySpawn();
     if (spawn == null) {
       context.fail("lobby.unavailable");
@@ -434,50 +434,54 @@ public final class LobbyModule extends AbstractModule implements Listener {
             null);
   }
 
-  private void sendToProxyLobby(Player player, CommandContext context) {
-    try (ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        DataOutputStream out = new DataOutputStream(bytes)) {
-      out.writeUTF("Connect");
-      out.writeUTF(proxyServerName);
-      player.sendPluginMessage(plugin, PROXY_CHANNEL, bytes.toByteArray());
-      plugin
-          .feedback()
-          .sound(player, com.fracturedsmp.core.config.SoundProfile.Event.TELEPORT);
-      context.send("lobby.connecting", "server", proxyServerName);
-    } catch (IOException exception) {
-      PluginLog.warn(
-          plugin.getLogger(),
-          "Lobby: could not send player "
-              + player.getName()
-              + " to proxy server '"
-              + proxyServerName
-              + "': "
-              + exception.getMessage());
-      context.fail("teleport.failed");
-    }
-  }
-
   // ---------------------------------------------------------------- listeners
 
   @EventHandler(priority = EventPriority.MONITOR)
   public void onJoin(PlayerJoinEvent event) {
-    if (proxyEnabled || !teleportOnJoin) {
-      return;
-    }
-    Location spawn = lobbySpawn();
-    if (spawn == null) {
+    if (!teleportOnJoin && !(event.getPlayer().hasPlayedBefore() && teleportOnRejoin)) {
       return;
     }
     Player player = event.getPlayer();
-    plugin
-        .scheduler()
-        .syncLater(
+    Runnable teleport =
+        () -> {
+          if (!player.isOnline()) {
+            return;
+          }
+          Location spawn = lobbySpawn();
+          if (spawn != null) {
+            player.teleport(spawn);
+          }
+        };
+    if (spawnLoaded) {
+      plugin.scheduler().syncLater(teleport, 1L);
+      return;
+    }
+    org.bukkit.scheduler.BukkitTask[] handle = new org.bukkit.scheduler.BukkitTask[1];
+    handle[0] =
+        Bukkit.getScheduler()
+            .runTaskTimer(
+                plugin,
+                () -> {
+                  if (!player.isOnline()) {
+                    handle[0].cancel();
+                    return;
+                  }
+                  if (spawnLoaded) {
+                    handle[0].cancel();
+                    plugin.scheduler().syncLater(teleport, 1L);
+                  }
+                },
+                1L,
+                1L);
+    Bukkit.getScheduler()
+        .runTaskLater(
+            plugin,
             () -> {
-              if (player.isOnline()) {
-                player.teleport(spawn);
+              if (handle[0] != null) {
+                handle[0].cancel();
               }
             },
-            1L);
+            40L);
   }
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -488,13 +492,10 @@ public final class LobbyModule extends AbstractModule implements Listener {
     if (!isLobby(player.getLocation())) {
       return;
     }
-    if (noPvp && event instanceof EntityDamageByEntityEvent) {
-      if (protectedAction(player, "pvp")) {
-        event.setCancelled(true);
-      }
-      return;
-    }
-    if (noDamage && protectedAction(player, "damage")) {
+    boolean byEntity = event instanceof EntityDamageByEntityEvent;
+    String action = byEntity ? "pvp" : "damage";
+    if (LobbyProtectionRules.shouldBlockDamage(
+        noPvp, noDamage, byEntity, !protectedAction(player, action))) {
       event.setCancelled(true);
     }
   }
@@ -544,7 +545,32 @@ public final class LobbyModule extends AbstractModule implements Listener {
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
   public void onSpawn(CreatureSpawnEvent event) {
     if (noMobSpawning && isLobby(event.getLocation())) {
+      if (event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.CUSTOM) {
+        return;
+      }
       event.setCancelled(true);
     }
+  }
+
+  @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+  public void onInteract(PlayerInteractEvent event) {
+    if (!noInteract || event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+      return;
+    }
+    if (event.getClickedBlock() == null) {
+      return;
+    }
+    if (!LobbyProtectionRules.isProtectedInteractionBlock(
+        event.getClickedBlock().getType().name())) {
+      return;
+    }
+    if (!isLobby(event.getClickedBlock().getLocation())) {
+      return;
+    }
+    if (!protectedAction(event.getPlayer(), "interact")) {
+      return;
+    }
+    event.setCancelled(true);
+    plugin.messages().sendActionBar(event.getPlayer(), "lobby.protected");
   }
 }

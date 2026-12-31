@@ -68,11 +68,6 @@ public final class MySqlStorageProvider extends AbstractStorageProvider {
   @Override
   public void initialize() throws StorageException {
     startExecutor();
-    try {
-      Class.forName("com.mysql.cj.jdbc.Driver");
-    } catch (ClassNotFoundException exception) {
-      throw new StorageException("MySQL JDBC driver is missing from the plugin jar", exception);
-    }
     // Create the database first, using a server-level connection (no database selected).
     try (Connection connection =
             java.sql.DriverManager.getConnection(jdbcUrl(null), username, password);

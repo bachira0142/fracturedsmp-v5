@@ -192,17 +192,11 @@ public final class ScoreboardModule extends AbstractModule implements Listener {
     }
     long playtimeMinutes = data.playtimeSeconds() / 60L;
     String balance = plugin.config().formatMoney(data.balanceCents());
-    String roleDisplay = plugin.roles().displayRoles(player.getUniqueId());
-    double kdrValue =
-        data.deaths() <= 0L ? (double) data.kills() : ((double) data.kills() / data.deaths());
-    String kdr = String.format(java.util.Locale.ROOT, "%.2f", kdrValue);
-    int online = plugin.vanish().visibleOnlineCount(player);
+    int online = Bukkit.getOnlinePlayers().size();
     List<Object> inputs =
         List.of(
             player.getName(),
-            roleDisplay,
             balance,
-            data.shards(),
             online,
             player.getPing(),
             teamPrefix,
@@ -213,7 +207,6 @@ public final class ScoreboardModule extends AbstractModule implements Listener {
             warState,
             data.kills(),
             data.deaths(),
-            kdr,
             playtimeMinutes);
     if (inputs.equals(lastInputs.get(player.getUniqueId()))
         && lastLines.containsKey(player.getUniqueId())) {
@@ -223,12 +216,8 @@ public final class ScoreboardModule extends AbstractModule implements Listener {
         renderLines(
             "player",
             player.getName(),
-            "role",
-            roleDisplay,
             "balance",
             balance,
-            "shards",
-            data.shards(),
             "online",
             online,
             "max_players",
@@ -253,8 +242,6 @@ public final class ScoreboardModule extends AbstractModule implements Listener {
             data.kills(),
             "deaths",
             data.deaths(),
-            "kdr",
-            kdr,
             "playtime",
             playtimeMinutes);
     if (rendered.size() > 15) {
@@ -299,20 +286,21 @@ public final class ScoreboardModule extends AbstractModule implements Listener {
 
   private Component title() {
     String raw = plugin.config().getString("scoreboard.title", DEFAULT_TITLE);
-    return MiniMessage.miniMessage().deserialize(raw == null ? DEFAULT_TITLE : raw);
+    return Text.parse(raw == null ? DEFAULT_TITLE : raw);
   }
 
   private List<Component> renderLines(Object... placeholders) {
     List<String> lines = plugin.config().getStringList("scoreboard.lines");
     List<Component> components = new ArrayList<>(lines.size());
     for (String line : lines) {
-      components.add(MiniMessage.miniMessage().deserialize(apply(line, placeholders)));
+      components.add(Text.parse(apply(line, placeholders)));
     }
     return components;
   }
 
   private String apply(String template, Object... placeholders) {
-    String result = template;
+    // Older scoreboard.yml files write "${balance}", but the value already has its symbol.
+    String result = template.replace("${balance}", "{balance}");
     for (int index = 0; index + 1 < placeholders.length; index += 2) {
       String placeholder = String.valueOf(placeholders[index]);
       Object value = placeholders[index + 1];

@@ -1,3 +1,4 @@
+config-version: 1
 # Prices are per item, in dollars. Use material names.
 prices:
   COBBLESTONE: 0.05

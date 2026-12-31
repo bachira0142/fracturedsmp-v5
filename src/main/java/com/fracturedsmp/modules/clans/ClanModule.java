@@ -5,6 +5,7 @@ import com.fracturedsmp.core.command.CommandContext;
 import com.fracturedsmp.core.command.CommandSpec;
 import com.fracturedsmp.core.command.SubCommand;
 import com.fracturedsmp.core.config.SoundProfile;
+import com.fracturedsmp.core.moderation.LightBansMutes;
 import com.fracturedsmp.core.module.AbstractModule;
 import com.fracturedsmp.core.module.ModuleInfo;
 import com.fracturedsmp.core.permission.PermissionNodes;
@@ -45,234 +46,24 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.scheduler.BukkitTask;
 
 /** Clan management: creation, ranks, colours, homes and clan wars. */
 public final class ClanModule extends AbstractModule implements Listener {
 
-  public enum ClanRank {
-    LEADER,
-    COMMANDER,
-    SOLDIER,
-    CIVILIAN
-  }
-
-  public enum ClanColor {
-    BLACK("black"),
-    DARK_BLUE("dark_blue"),
-    DARK_GREEN("dark_green"),
-    DARK_AQUA("dark_aqua"),
-    DARK_RED("dark_red"),
-    DARK_PURPLE("dark_purple"),
-    GOLD("gold"),
-    GRAY("gray"),
-    DARK_GRAY("dark_gray"),
-    BLUE("blue"),
-    GREEN("green"),
-    AQUA("aqua"),
-    RED("red"),
-    LIGHT_PURPLE("light_purple"),
-    YELLOW("yellow"),
-    WHITE("white"),
-    ORANGE("#FF8C00"),
-    AMBER("#FFBF00"),
-    LIME("#B6FF00"),
-    MINT("#7FFFD4"),
-    TEAL("#008080"),
-    CYAN("#00E5FF"),
-    SKY("#87CEEB"),
-    NAVY("#001F5C"),
-    INDIGO("#4B0082"),
-    VIOLET("#8A2BE2"),
-    PURPLE("#9B30FF"),
-    MAGENTA("#FF00FF"),
-    PINK("#FF69B4"),
-    ROSE("#FF4D6D"),
-    CRIMSON("#DC143C"),
-    MAROON("#800000"),
-    CORAL("#FF7F50"),
-    BROWN("#8B4513"),
-    OLIVE("#808000"),
-    LAVENDER("#B57EDC"),
-    PALE_YELLOW("#FFFACD");
-
-    private final String value;
-
-    ClanColor(String value) {
-      this.value = value;
-    }
-
-    /** MiniMessage colour value: a named colour or a {@code #RRGGBB} hex code. */
-    public String value() {
-      return value;
-    }
-
-    /** Full MiniMessage opening tag, e.g. {@code <color:gold>} or {@code <color:#FF8C00>}. */
-    public String openTag() {
-      return "<color:" + value + ">";
-    }
-
-    /** Closing tag for {@link #openTag()}. */
-    public String closeTag() {
-      return "</color>";
-    }
-
-    /** Full MiniMessage colour tag, e.g. {@code <color:gold>}. */
-    public String miniMessage() {
-      return openTag();
-    }
-
-    /** Name used in config files, commands and tab completion. */
-    public String id() {
-      return name().toLowerCase(Locale.ROOT);
-    }
-
-    public static ClanColor parse(String raw, ClanColor fallback) {
-      if (raw == null || raw.isBlank()) {
-        return fallback;
-      }
-      String cleaned = raw.trim();
-      if (cleaned.startsWith("<") && cleaned.endsWith(">")) {
-        cleaned = cleaned.substring(1, cleaned.length() - 1);
-      }
-      if (cleaned.regionMatches(true, 0, "color:", 0, 6)) {
-        cleaned = cleaned.substring(6);
-      }
-      if (cleaned.matches("(?i)[0-9a-f]{6}")) {
-        cleaned = "#" + cleaned;
-      }
-      for (ClanColor colour : values()) {
-        if (colour.id().equalsIgnoreCase(cleaned)
-            || colour.name().equalsIgnoreCase(cleaned)
-            || colour.value.equalsIgnoreCase(cleaned)) {
-          return colour;
-        }
-      }
-      return fallback;
-    }
-  }
-
   /** A clan with its members, ranks and homes. */
-  public static final class Clan {
-    public final String name;
-    public String displayName;
-    public ClanColor color;
-    public final List<UUID> members;
-    public final Map<UUID, ClanRank> ranks;
-    public final Map<String, Location> homes;
-    public UUID createdBy;
-    public final long createdAt;
-
-    Clan(String name, String displayName, ClanColor color, UUID createdBy, long createdAt) {
-      this.name = name;
-      this.displayName = displayName;
-      this.color = color;
-      this.createdBy = createdBy;
-      this.createdAt = createdAt;
-      this.members = new ArrayList<>();
-      this.ranks = new HashMap<>();
-      this.homes = new HashMap<>();
-    }
-
-    public boolean hasMember(UUID uuid) {
-      return members.contains(uuid);
-    }
-
-    public int memberCount() {
-      return members.size();
-    }
-
-    public boolean isLeader(UUID uuid) {
-      return createdBy.equals(uuid);
-    }
-
-    public ClanRank rankOf(UUID uuid) {
-      if (isLeader(uuid)) {
-        return ClanRank.LEADER;
-      }
-      return ranks.getOrDefault(uuid, ClanRank.CIVILIAN);
-    }
-
-    /** Chat tag in the clan's colour, e.g. {@code <color:gold>[Knights]</color>}. */
-    public String colouredTag() {
-      return color.openTag() + "[" + Text.escape(displayName) + "]" + color.closeTag();
-    }
-
-    public String prefix() {
-      return "[" + displayName + "]";
-    }
-  }
-
   private record PendingInvite(String clanKey, UUID inviter, long expiresAt) {}
 
   private record PendingWar(String attackerKey, String defenderKey, long expiresAt) {}
 
   /** One row in the /clanwars menu: an active war or a pending war declaration. */
-  public record WarEntry(
-      boolean pending,
-      String clanA,
-      String clanB,
-      String leaderA,
-      String leaderB,
-      int scoreA,
-      int scoreB,
-      long endsAt,
-      String attackerKey,
-      String defenderKey) {}
-
-  private static final class War {
-    final String clanA;
-    final String clanB;
-    int scoreA;
-    int scoreB;
-    final long startedAt;
-    final long endsAt;
-
-    War(String clanA, String clanB, int scoreA, int scoreB, long startedAt, long endsAt) {
-      this.clanA = clanA;
-      this.clanB = clanB;
-      this.scoreA = scoreA;
-      this.scoreB = scoreB;
-      this.startedAt = startedAt;
-      this.endsAt = endsAt;
-    }
-
-    boolean involves(String key) {
-      return clanA.equals(key) || clanB.equals(key);
-    }
-
-    String opponentOf(String key) {
-      return clanA.equals(key) ? clanB : clanA;
-    }
-
-    int scoreOf(String key) {
-      return clanA.equals(key) ? scoreA : scoreB;
-    }
-
-    int scoreAgainst(String key) {
-      return clanA.equals(key) ? scoreB : scoreA;
-    }
-
-    void addScore(String key) {
-      if (clanA.equals(key)) {
-        scoreA++;
-      } else if (clanB.equals(key)) {
-        scoreB++;
-      }
-    }
-  }
-
   /** A dimension assignment from config.yml -> clans.dimensions. */
-  public record DimensionConfig(
-      String dimension, String clanName, String leaderName, ClanColor color) {}
-
   private static final List<String> DIMENSION_ORDER = List.of("end", "overworld", "nether");
+
   private static final List<String> CHANNELS = List.of("civilians", "soldiers", "commanders");
 
   private final AuditService audit;
@@ -285,9 +76,9 @@ public final class ClanModule extends AbstractModule implements Listener {
   private final Map<String, String> clanDimension = new ConcurrentHashMap<>();
   private final Map<String, Location> capitals = new ConcurrentHashMap<>();
   private final Map<UUID, LeaderTotemState> totemStates = new ConcurrentHashMap<>();
+  private final Map<UUID, Long> leaderCooldownUntil = new ConcurrentHashMap<>();
+  private final Set<UUID> totemRecipients = ConcurrentHashMap.newKeySet();
   private final Map<UUID, Long> rtpCooldownUntil = new ConcurrentHashMap<>();
-  private final Map<UUID, Long> combatLogUntil = new ConcurrentHashMap<>();
-  private BukkitTask combatLogTask;
   private final Map<UUID, String> leaderChatView = new ConcurrentHashMap<>();
   private final NamespacedKey totemKey = new NamespacedKey("fracturedsmp", "clan_leader_totem");
 
@@ -307,13 +98,15 @@ public final class ClanModule extends AbstractModule implements Listener {
     listen(this);
     registerCommands();
     schedule(this::tickWars, 200L, 200L);
-    combatLogTask = schedule(this::tickCombatLog, 20L, 20L);
   }
 
   @Override
   protected void onReload() {
     loadConfiguredClans();
     loadCapitalsFromDatabase();
+    for (Player online : Bukkit.getOnlinePlayers()) {
+      removeExtraLeaderTotems(online);
+    }
   }
 
   @Override
@@ -556,6 +349,7 @@ public final class ClanModule extends AbstractModule implements Listener {
   @EventHandler
   public void onJoinSelection(PlayerJoinEvent event) {
     reconcileLeaderOnJoin(event.getPlayer());
+    removeExtraLeaderTotems(event.getPlayer());
     if (plugin.moduleManager() == null || !plugin.moduleManager().isEnabled("auth")) {
       plugin.scheduler().syncLater(() -> onPlayerAuthenticated(event.getPlayer()), 40L);
     }
@@ -817,6 +611,14 @@ public final class ClanModule extends AbstractModule implements Listener {
             .permission(PermissionNodes.CLAN_USE)
             .usage(
                 "clan <create|list|join|delete|transfer|recruit|rank|promote|colour|stats|size|home|sethome|delhome|announce|setcapital|chat|war>")
+            .root(
+                context -> {
+                  if (!context.isPlayer()) {
+                    context.usage("/clan <create|list|join|delete|stats|home|chat|war>");
+                    return;
+                  }
+                  new ClanMenu(plugin, this).open(context.player());
+                })
             .subcommand(
                 SubCommand.builder("create")
                     .permission(PermissionNodes.CLAN_CREATE)
@@ -835,7 +637,7 @@ public final class ClanModule extends AbstractModule implements Listener {
                     .permission(PermissionNodes.CLAN_TRANSFER)
                     .usage("clan transfer <player>")
                     .action(this::transfer)
-                    .completer((sender, args) -> onlineNames(sender))
+                    .completer((sender, args) -> onlineNames())
                     .build())
             .subcommand(
                 SubCommand.builder("join")
@@ -893,7 +695,7 @@ public final class ClanModule extends AbstractModule implements Listener {
                     .permission(PermissionNodes.CLAN_RECRUIT)
                     .usage("clan recruit <player>")
                     .action(this::recruit)
-                    .completer((sender, args) -> onlineNames(sender))
+                    .completer((sender, args) -> onlineNames())
                     .build())
             .subcommand(
                 SubCommand.builder("rank")
@@ -1020,7 +822,7 @@ public final class ClanModule extends AbstractModule implements Listener {
                     .allowFrozen()
                     .usage("leader totem [player]")
                     .action(this::giveTotem)
-                    .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+                    .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
                     .build())
             .subcommand(
                 SubCommand.builder("armor")
@@ -1028,6 +830,14 @@ public final class ClanModule extends AbstractModule implements Listener {
                     .consoleAllowed()
                     .usage("leader armor <clan>")
                     .action(this::giveLeaderArmor)
+                    .completer((sender, args) -> args.size() == 1 ? clanNames() : List.of())
+                    .build())
+            .subcommand(
+                SubCommand.builder("gear")
+                    .permission(PermissionNodes.LEADER_TOTEM)
+                    .consoleAllowed()
+                    .usage("leader gear <clan>")
+                    .action(this::giveGear)
                     .completer((sender, args) -> args.size() == 1 ? clanNames() : List.of())
                     .build())
             .build());
@@ -1061,8 +871,8 @@ public final class ClanModule extends AbstractModule implements Listener {
             .build());
   }
 
-  private List<String> onlineNames(org.bukkit.command.CommandSender sender) {
-    return plugin.vanish().visibleOnlineNames(sender);
+  private List<String> onlineNames() {
+    return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
   }
 
   private List<String> clanNames() {
@@ -1092,42 +902,73 @@ public final class ClanModule extends AbstractModule implements Listener {
   }
 
   private List<String> completeRank(org.bukkit.command.CommandSender sender, List<String> args) {
-    List<String> assignableRanks = List.of("commander", "soldier", "civilian");
-    if (args.isEmpty() || args.size() == 1) {
-      List<String> suggestions = new ArrayList<>(onlineNames(sender));
-      suggestions.addAll(assignableRanks);
+    List<String> roles = List.of("commander", "soldier", "civilian");
+    List<String> names = onlineNames();
+    if (args.isEmpty()) {
+      List<String> suggestions = new ArrayList<>(names);
+      suggestions.addAll(roles);
       return suggestions;
     }
-    if (args.size() == 2) {
-      String first = args.get(0);
-      boolean firstIsRank = false;
-      try {
-        ClanRank parsed = ClanRank.valueOf(first.toUpperCase(Locale.ROOT));
-        firstIsRank = parsed != ClanRank.LEADER;
-      } catch (IllegalArgumentException ignored) {
-        firstIsRank = false;
-      }
-      return firstIsRank ? onlineNames(sender) : assignableRanks;
+    String first = args.get(0);
+    boolean firstIsRank = false;
+    try {
+      ClanRank.valueOf(first.toUpperCase(Locale.ROOT));
+      firstIsRank = true;
+    } catch (IllegalArgumentException ignored) {
     }
-    return List.of();
+    boolean firstIsPlayer = names.stream().anyMatch(name -> name.equalsIgnoreCase(first));
+    if (args.size() == 1) {
+      if (firstIsRank) {
+        return names;
+      }
+      if (firstIsPlayer) {
+        return roles;
+      }
+      List<String> suggestions = new ArrayList<>(names);
+      suggestions.addAll(roles);
+      return suggestions;
+    }
+    // Second argument: suggest the missing one.
+    if (firstIsRank) {
+      return names;
+    }
+    return roles;
   }
 
   private void list(CommandContext context) {
+    sendClanList(context.sender());
+  }
+
+  /** Sends the same formatted clan list used by /clan list. */
+  public void sendClanList(CommandSender sender) {
     if (clans.isEmpty()) {
-      context.send("clan.list-empty");
+      plugin.messages().send(sender, "clan.list-empty");
       return;
     }
-    context.send("clan.list-header", "count", clans.size());
+    plugin.messages().send(sender, "clan.list-header", "count", clans.size());
     for (Clan clan : clans.values()) {
-      context.send(
-          "clan.list-entry",
-          "clan",
-          clan.displayName,
-          "members",
-          clan.memberCount(),
-          "leader",
-          nameOf(clan.createdBy));
+      plugin
+          .messages()
+          .send(
+              sender,
+              "clan.list-entry",
+              "clan",
+              clan.displayName,
+              "members",
+              clan.memberCount(),
+              "leader",
+              nameOf(clan.createdBy));
     }
+  }
+
+  /** Server-wide clan cap is 3 (one clan per dimension), even if the config asks for more. */
+  public static int normalisedMaxClans(int configuredMax) {
+    return Math.max(1, Math.min(3, configuredMax));
+  }
+
+  /** Returns true when another clan may be created with the given number of existing clans. */
+  public static boolean canCreateClan(int existingClans, int configuredMax) {
+    return existingClans < normalisedMaxClans(configuredMax);
   }
 
   /**
@@ -1145,8 +986,7 @@ public final class ClanModule extends AbstractModule implements Listener {
       return false;
     }
     return plugin.roles().hasRole(player.getUniqueId(), Role.CLAN_LEADER)
-        || plugin.roles().isLeader(player.getUniqueId())
-        || plugin.roles().isCoOwner(player.getUniqueId());
+        || plugin.roles().isLeader(player.getUniqueId());
   }
 
   private void create(CommandContext context) {
@@ -1165,9 +1005,9 @@ public final class ClanModule extends AbstractModule implements Listener {
       context.fail("clan.already-in-clan");
       return;
     }
-    int maxClans = Math.max(1, Math.min(3, config().getInt("clans.max-clans", 3)));
-    if (clans.size() >= maxClans) {
-      context.fail("clan.created-limit", "max", maxClans);
+    int configuredMax = config().getInt("clans.max-clans", 3);
+    if (!canCreateClan(clans.size(), configuredMax)) {
+      context.fail("clan.created-limit", "max", normalisedMaxClans(configuredMax));
       return;
     }
     String key = name.toLowerCase(Locale.ROOT);
@@ -1282,6 +1122,9 @@ public final class ClanModule extends AbstractModule implements Listener {
     clan.ranks.put(player.getUniqueId(), ClanRank.CIVILIAN);
     playerClans.put(player.getUniqueId(), clan);
     saveClan(clan);
+    plugin
+        .eventBus()
+        .publish(new com.fracturedsmp.core.event.QuestProgressEvent(player.getUniqueId(), "clan"));
     if (announce) {
       plugin.messages().send(player, "clan.selected", "clan", clan.displayName);
     }
@@ -1307,6 +1150,28 @@ public final class ClanModule extends AbstractModule implements Listener {
     }
     plugin.teleport().start(player, capital, 0, null, null);
     plugin.messages().send(player, "clan.capital-teleport", "clan", clan.displayName);
+  }
+
+  /** Teleports a clan member to one of their clan homes, used by the /clan menu. */
+  public boolean teleportToClanHome(Player player, String homeName) {
+    if (player == null) {
+      return false;
+    }
+    Clan clan = playerClans.get(player.getUniqueId());
+    if (clan == null) {
+      plugin.messages().send(player, "clan.not-member");
+      return false;
+    }
+    String name = homeName == null ? "" : homeName.toLowerCase(Locale.ROOT);
+    Location location = clan.homes.get(name);
+    if (location == null) {
+      plugin.messages().send(player, "clan.home-not-found", "home", name);
+      return false;
+    }
+    int warmup = TeleportWarmup.getDelay(plugin);
+    plugin.teleport().start(player, location, warmup, null, null);
+    plugin.messages().send(player, "clan.home-teleport", "clan", clan.displayName, "home", name);
+    return true;
   }
 
   private void leave(CommandContext context) {
@@ -1349,6 +1214,14 @@ public final class ClanModule extends AbstractModule implements Listener {
     if (clan == null) {
       return;
     }
+    sendClanStats(context.sender(), clan);
+  }
+
+  /** Sends the formatted clan stats used by /clan stats and the /clan menu. */
+  public void sendClanStats(CommandSender sender, Clan clan) {
+    if (sender == null || clan == null) {
+      return;
+    }
     StringBuilder builder = new StringBuilder();
     builder
         .append("Clan: ")
@@ -1356,7 +1229,7 @@ public final class ClanModule extends AbstractModule implements Listener {
         .append(" [")
         .append(clan.memberCount())
         .append("]\nLeader: ")
-        .append(nameOf(clan.createdBy))
+        .append(leaderName(clan))
         .append("\nMembers:");
     for (UUID member : clan.members) {
       builder
@@ -1366,7 +1239,22 @@ public final class ClanModule extends AbstractModule implements Listener {
           .append(clan.rankOf(member))
           .append(")");
     }
-    context.send("clan.stats", "stats", builder.toString());
+    plugin.messages().send(sender, "clan.stats", "stats", builder.toString());
+  }
+
+  /** Displayed clan leader, preferring the configured dimension leader name. */
+  public String leaderName(Clan clan) {
+    if (clan == null) {
+      return "";
+    }
+    String dimension = dimensionOf(clan);
+    if (dimension != null) {
+      String name = plugin.config().getString("clans.dimensions." + dimension + ".leader", "");
+      if (name != null && !name.isBlank()) {
+        return name;
+      }
+    }
+    return nameOf(clan.createdBy);
   }
 
   private void size(CommandContext context) {
@@ -1602,6 +1490,15 @@ public final class ClanModule extends AbstractModule implements Listener {
     Player player = context.playerOrFail();
     Clan clan = memberClan(context, player);
     if (clan == null) {
+      return;
+    }
+    LightBansMutes.MuteState mute = plugin.lightBansMutes().activeMute(player);
+    if (mute.muted() && !context.arg(0).equalsIgnoreCase("view")) {
+      if (mute.permanent()) {
+        context.send("chat.muted-permanent");
+      } else {
+        context.send("chat.muted-until", "minutes", mute.minutesLeft());
+      }
       return;
     }
     if (context.arg(0).equalsIgnoreCase("view")) {
@@ -2059,76 +1956,41 @@ public final class ClanModule extends AbstractModule implements Listener {
     }
   }
 
-  private void tickCombatLog() {
-    if (!config().getBoolean("combat.log.enabled", true)) {
-      return;
-    }
-    long now = System.currentTimeMillis();
-    java.util.Iterator<Map.Entry<UUID, Long>> iterator = combatLogUntil.entrySet().iterator();
-    while (iterator.hasNext()) {
-      Map.Entry<UUID, Long> entry = iterator.next();
-      long remainingMs = entry.getValue() - now;
-      if (remainingMs <= 0) {
-        iterator.remove();
-        continue;
-      }
-      Player player = Bukkit.getPlayer(entry.getKey());
-      if (player == null || !player.isOnline()) {
-        continue;
-      }
-      long seconds = Math.max(1L, (remainingMs + 999L) / 1000L);
-      plugin.messages().sendActionBar(player, "clan.combat-log-active", "seconds", seconds);
-    }
+  public boolean isInCombat(UUID uuid) {
+    return plugin.combat() != null && plugin.combat().isInCombat(uuid);
   }
 
-  private void tagCombat(Player attacker, Player victim) {
-    if (!config().getBoolean("combat.log.enabled", true)) {
-      return;
-    }
-    Clan attackerClan = playerClans.get(attacker.getUniqueId());
-    Clan victimClan = playerClans.get(victim.getUniqueId());
-    if (attackerClan == null || victimClan == null || attackerClan == victimClan) {
-      return;
-    }
-    int seconds = Math.max(1, config().getInt("combat.log.duration-seconds", 10));
-    long until = System.currentTimeMillis() + seconds * 1000L;
-    combatLogUntil.merge(attacker.getUniqueId(), until, Math::max);
-    combatLogUntil.merge(victim.getUniqueId(), until, Math::max);
-  }
-
-  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-  public void onCombatLogQuit(PlayerQuitEvent event) {
-    Player player = event.getPlayer();
-    Long until = combatLogUntil.remove(player.getUniqueId());
-    if (until == null || until <= System.currentTimeMillis()) {
-      return;
-    }
-    if (!config().getBoolean("combat.log.enabled", true)) {
-      return;
-    }
-    org.bukkit.Location loc = player.getLocation();
-    org.bukkit.inventory.PlayerInventory inv = player.getInventory();
-    for (org.bukkit.inventory.ItemStack item : inv.getContents()) {
-      if (item != null && item.getType() != org.bukkit.Material.AIR) {
-        loc.getWorld().dropItemNaturally(loc, item.clone());
-      }
-    }
-    inv.clear();
-    player.setHealth(0.0);
-  }
-
-  @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+  @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void onPlayerRespawn(PlayerRespawnEvent event) {
     Player player = event.getPlayer();
+    removeExtraLeaderTotems(player);
+    if (event.isBedSpawn() || event.isAnchorSpawn()) {
+      return;
+    }
     Clan clan = playerClans.get(player.getUniqueId());
-    if (clan == null) {
-      return;
+    if (clan != null) {
+      Location capital = capitals.get(clan.name.toLowerCase(Locale.ROOT));
+      if (capital != null && capital.getWorld() != null) {
+        event.setRespawnLocation(capital.clone());
+        return;
+      }
     }
-    Location capital = capitals.get(clan.name.toLowerCase(Locale.ROOT));
-    if (capital == null) {
-      return;
+    try {
+      LobbyModule lobby =
+          plugin.moduleManager() == null
+              ? null
+              : plugin
+                  .moduleManager()
+                  .module("lobby")
+                  .filter(LobbyModule.class::isInstance)
+                  .map(LobbyModule.class::cast)
+                  .orElse(null);
+      if (lobby != null && lobby.lobbySpawn() != null) {
+        event.setRespawnLocation(lobby.lobbySpawn().clone());
+      }
+    } catch (Exception ignored) {
+      // Fall back to the server's default respawn location.
     }
-    event.setRespawnLocation(capital.clone());
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -2438,8 +2300,9 @@ public final class ClanModule extends AbstractModule implements Listener {
               }
               try (PreparedStatement statement =
                   connection.prepareStatement(
-                      "INSERT INTO clans (name, display_name, prefix, suffix, color, members, "
-                          + "ranks, created_by, created_at) VALUES (?, ?, '', '', ?, ?, ?, ?, ?)")) {
+                      "INSERT INTO clans (name, display_name, prefix, suffix, color, members,"
+                          + " ranks, created_by, created_at) VALUES (?, ?, '', '', ?, ?, ?, ?,"
+                          + " ?)")) {
                 statement.setString(1, name);
                 statement.setString(2, displayName);
                 statement.setString(3, color);
@@ -2625,6 +2488,27 @@ public final class ClanModule extends AbstractModule implements Listener {
         != null;
   }
 
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void onTotemPickup(org.bukkit.event.entity.EntityPickupItemEvent event) {
+    if (event.getEntity() instanceof Player player) {
+      plugin.scheduler().syncLater(() -> removeExtraLeaderTotems(player), 1L);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void onTotemInventoryClick(org.bukkit.event.inventory.InventoryClickEvent event) {
+    if (event.getWhoClicked() instanceof Player player) {
+      plugin.scheduler().syncLater(() -> removeExtraLeaderTotems(player), 1L);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void onTotemInventoryDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+    if (event.getWhoClicked() instanceof Player player) {
+      plugin.scheduler().syncLater(() -> removeExtraLeaderTotems(player), 1L);
+    }
+  }
+
   private boolean isLeaderTotem(ItemStack item) {
     if (item == null || item.getType() != Material.TOTEM_OF_UNDYING) {
       return false;
@@ -2668,6 +2552,10 @@ public final class ClanModule extends AbstractModule implements Listener {
         context.fail("clan.totem-permission");
         return;
       }
+      if (isInCombat(player.getUniqueId())) {
+        context.fail("command.combat-blocked");
+        return;
+      }
     }
     if (!config().getBoolean("clans.leader-totem.enabled", true)) {
       context.fail("clan.totem-disabled");
@@ -2683,12 +2571,37 @@ public final class ClanModule extends AbstractModule implements Listener {
     } else {
       target = context.playerOrFail();
     }
+    if (hasLeaderTotem(target)) {
+      context.fail("clan.totem-already-received");
+      return;
+    }
+    boolean staffTarget = isStaffOrLeader(target);
+    boolean staffCanObtain =
+        config().getBoolean("clans.leader-totem.staff-obtainable", true)
+            || config().getBoolean("clans.leader-totem.staff-can-obtain", true)
+            || config().getBoolean("clans.leader-totem.obtainable-by-staff", true);
+    if (staffTarget && !staffCanObtain) {
+      context.fail("clan.totem-disabled");
+      return;
+    }
+    if (staffTarget && staffCanObtain && totemRecipients.contains(target.getUniqueId())) {
+      context.fail("clan.totem-already-received");
+      return;
+    }
     ItemStack totem = createLeaderTotem(target);
     if (target.getInventory().firstEmpty() < 0) {
       context.send("general.inventory-full");
       return;
     }
-    target.getInventory().addItem(totem);
+    var leftovers = target.getInventory().addItem(totem);
+    if (!leftovers.isEmpty()) {
+      context.send("general.inventory-full");
+      return;
+    }
+    if (staffTarget && staffCanObtain) {
+      totemRecipients.add(target.getUniqueId());
+    }
+    removeExtraLeaderTotems(target);
     context.send("clan.totem-given", "player", target.getName());
     audit.record(context.sender(), "leader_totem", target.getName(), "");
   }
@@ -2709,6 +2622,18 @@ public final class ClanModule extends AbstractModule implements Listener {
               || plugin.permissions().has(player, PermissionNodes.LEADER_TOTEM);
       if (!allowed) {
         context.fail("clan.totem-permission");
+        return;
+      }
+      if (isInCombat(player.getUniqueId())) {
+        context.fail("command.combat-blocked");
+        return;
+      }
+      Long cooldownUntil = leaderCooldownUntil.get(player.getUniqueId());
+      if (cooldownUntil != null && cooldownUntil > System.currentTimeMillis()) {
+        context.fail(
+            "clan.leader-cooldown",
+            "time",
+            TimeUtil.formatDuration(cooldownUntil - System.currentTimeMillis()));
         return;
       }
     }
@@ -2732,47 +2657,135 @@ public final class ClanModule extends AbstractModule implements Listener {
       context.fail("clan.totem-disabled");
       return;
     }
-    org.bukkit.Color color;
-    String key = clan.name.toLowerCase(Locale.ROOT);
-    if (key.contains("vsader")) {
-      color = org.bukkit.Color.fromRGB(0x1a1a1a);
-    } else if (key.contains("arc")) {
-      color = org.bukkit.Color.fromRGB(0xaa0000);
-    } else {
-      color = org.bukkit.Color.fromRGB(0x6a0dad);
+    Player target = context.playerOrFail();
+    equipLeaderArmor(target, clan);
+
+    context.send("clan.totem-given", "player", target.getName());
+    audit.record(context.sender(), "leader_armor", target.getName(), clan.name);
+    if (context.isPlayer()) {
+      leaderCooldownUntil.put(
+          context.player().getUniqueId(), System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000);
+    }
+  }
+
+  private void giveGear(CommandContext context) {
+    if (context.argCount() < 1) {
+      context.fail("command.usage", "usage", "/leader gear <clan>");
+      return;
+    }
+    if (context.isPlayer()) {
+      Player player = context.player();
+      boolean allowed =
+          player.isOp()
+              || plugin.roles().isLeader(player.getUniqueId())
+              || plugin.roles().isCoOwner(player.getUniqueId())
+              || plugin.roles().hasRole(player.getUniqueId(), Role.ADMIN)
+              || plugin.permissions().has(player, PermissionNodes.ADMIN)
+              || plugin.permissions().has(player, PermissionNodes.LEADER_TOTEM);
+      if (!allowed) {
+        context.fail("clan.totem-permission");
+        return;
+      }
+      if (isInCombat(player.getUniqueId())) {
+        context.fail("command.combat-blocked");
+        return;
+      }
+      Long cooldownUntil = leaderCooldownUntil.get(player.getUniqueId());
+      if (cooldownUntil != null && cooldownUntil > System.currentTimeMillis()) {
+        context.fail(
+            "clan.leader-cooldown",
+            "time",
+            TimeUtil.formatDuration(cooldownUntil - System.currentTimeMillis()));
+        return;
+      }
+    }
+    String clanKey = context.arg(0).toLowerCase(Locale.ROOT);
+    Clan clan = clans.get(clanKey);
+    if (clan == null) {
+      for (Clan c : clans.values()) {
+        if (c.name.equalsIgnoreCase(context.arg(0))
+            || c.displayName.equalsIgnoreCase(context.arg(0))) {
+          clan = c;
+          break;
+        }
+      }
+    }
+    if (clan == null) {
+      context.fail("clan.unknown", "clan", context.arg(0));
+      return;
+    }
+    if (!config().getBoolean("clans.leader-armor.enabled", true)) {
+      context.fail("clan.totem-disabled");
+      return;
     }
     Player target = context.playerOrFail();
-    // Give armor set
+    equipLeaderArmor(target, clan);
+    giveTotemIfAllowed(target);
+    if (target.getInventory().firstEmpty() >= 0) {
+      var leftovers = target.getInventory().addItem(createGoatHorn());
+      if (!leftovers.isEmpty()) {
+        // inventory full; ignore
+      }
+    }
+    context.send("clan.totem-given", "player", target.getName());
+    audit.record(context.sender(), "leader_gear", target.getName(), clan.name);
+    if (context.isPlayer()) {
+      leaderCooldownUntil.put(
+          context.player().getUniqueId(), System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000);
+    }
+  }
+
+  private boolean isStaffOrLeader(Player player) {
+    if (player == null) {
+      return false;
+    }
+    return player.isOp()
+        || plugin.roles().isLeader(player.getUniqueId())
+        || plugin.roles().isCoOwner(player.getUniqueId())
+        || plugin.roles().hasRole(player.getUniqueId(), Role.ADMIN)
+        || plugin.permissions().isStaff(player);
+  }
+
+  private void equipLeaderArmor(Player target, Clan clan) {
+    org.bukkit.inventory.meta.trim.TrimMaterial trimMaterial;
+    String key = clan.name.toLowerCase(Locale.ROOT);
+    if (key.contains("vsader")) {
+      trimMaterial = org.bukkit.inventory.meta.trim.TrimMaterial.NETHERITE;
+    } else if (key.contains("arc")) {
+      trimMaterial = org.bukkit.inventory.meta.trim.TrimMaterial.REDSTONE;
+    } else {
+      trimMaterial = org.bukkit.inventory.meta.trim.TrimMaterial.GOLD;
+    }
     Material[] pieces = {
-      Material.LEATHER_HELMET,
-      Material.LEATHER_CHESTPLATE,
-      Material.LEATHER_LEGGINGS,
-      Material.LEATHER_BOOTS
+      Material.NETHERITE_HELMET,
+      Material.NETHERITE_CHESTPLATE,
+      Material.NETHERITE_LEGGINGS,
+      Material.NETHERITE_BOOTS
     };
     for (Material mat : pieces) {
       ItemStack item = new ItemStack(mat);
-      if (item.getItemMeta() instanceof org.bukkit.inventory.meta.LeatherArmorMeta lam) {
-        lam.setColor(color);
-        item.setItemMeta(lam);
+      if (item.getItemMeta() instanceof org.bukkit.inventory.meta.ArmorMeta armorMeta) {
+        armorMeta.setTrim(
+            new org.bukkit.inventory.meta.trim.ArmorTrim(
+                trimMaterial, org.bukkit.inventory.meta.trim.TrimPattern.SENTRY));
+        item.setItemMeta(armorMeta);
       }
-      // enchantments
       item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.PROTECTION, 4);
       item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.UNBREAKING, 3);
       item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.MENDING, 1);
       item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.BINDING_CURSE, 1);
-      if (mat == Material.LEATHER_HELMET) {
+      if (mat == Material.NETHERITE_HELMET) {
         item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.RESPIRATION, 3);
         item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.AQUA_AFFINITY, 1);
       }
-      if (mat == Material.LEATHER_LEGGINGS) {
+      if (mat == Material.NETHERITE_LEGGINGS) {
         item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.SWIFT_SNEAK, 3);
       }
-      if (mat == Material.LEATHER_BOOTS) {
+      if (mat == Material.NETHERITE_BOOTS) {
         item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.FEATHER_FALLING, 4);
         item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.DEPTH_STRIDER, 3);
         item.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.SOUL_SPEED, 3);
       }
-      // encode totem
       ItemMeta meta = item.getItemMeta();
       if (meta != null) {
         meta.getPersistentDataContainer().set(totemKey, PersistentDataType.BYTE, (byte) 1);
@@ -2785,23 +2798,97 @@ public final class ClanModule extends AbstractModule implements Listener {
         meta.displayName(net.kyori.adventure.text.Component.text(themeName));
         item.setItemMeta(meta);
       }
-      // equip
-      if (mat == Material.LEATHER_HELMET) target.getInventory().setHelmet(item);
-      else if (mat == Material.LEATHER_CHESTPLATE) target.getInventory().setChestplate(item);
-      else if (mat == Material.LEATHER_LEGGINGS) target.getInventory().setLeggings(item);
-      else if (mat == Material.LEATHER_BOOTS) target.getInventory().setBoots(item);
+      if (mat == Material.NETHERITE_HELMET) target.getInventory().setHelmet(item);
+      else if (mat == Material.NETHERITE_CHESTPLATE) target.getInventory().setChestplate(item);
+      else if (mat == Material.NETHERITE_LEGGINGS) target.getInventory().setLeggings(item);
+      else if (mat == Material.NETHERITE_BOOTS) target.getInventory().setBoots(item);
     }
-    // also give totem
+  }
+
+  private boolean hasLeaderTotem(Player player) {
+    if (player == null) {
+      return false;
+    }
+    for (ItemStack item : player.getInventory().getContents()) {
+      if (isLeaderTotem(item)) {
+        return true;
+      }
+    }
+    return isLeaderTotem(player.getInventory().getItemInOffHand());
+  }
+
+  private boolean giveTotemIfAllowed(Player target) {
+    boolean staffTarget = isStaffOrLeader(target);
+    boolean staffCanObtain =
+        config().getBoolean("clans.leader-totem.staff-obtainable", true)
+            || config().getBoolean("clans.leader-totem.staff-can-obtain", true)
+            || config().getBoolean("clans.leader-totem.obtainable-by-staff", true);
+    if (staffTarget && !staffCanObtain) {
+      return false;
+    }
+    if (staffTarget && staffCanObtain && totemRecipients.contains(target.getUniqueId())) {
+      return false;
+    }
+    if (hasLeaderTotem(target)) {
+      return false;
+    }
+    if (!config().getBoolean("clans.leader-totem.enabled", true)) {
+      return false;
+    }
     ItemStack totem = createLeaderTotem(target);
-    if (target.getInventory().firstEmpty() >= 0) {
-      target.getInventory().addItem(totem);
+    if (target.getInventory().firstEmpty() < 0) {
+      return false;
     }
-    context.send("clan.totem-given", "player", target.getName());
-    audit.record(context.sender(), "leader_armor", target.getName(), clan.name);
+    var leftovers = target.getInventory().addItem(totem);
+    if (!leftovers.isEmpty()) {
+      return false;
+    }
+    if (staffTarget && staffCanObtain) {
+      totemRecipients.add(target.getUniqueId());
+    }
+    removeExtraLeaderTotems(target);
+    return true;
+  }
+
+  private ItemStack createGoatHorn() {
+    ItemStack item = new ItemStack(Material.GOAT_HORN);
+    if (item.getItemMeta() instanceof org.bukkit.inventory.meta.MusicInstrumentMeta meta) {
+      meta.setInstrument(
+          org.bukkit.Registry.INSTRUMENT.get(
+              io.papermc.paper.registry.keys.InstrumentKeys.SEEK_GOAT_HORN));
+      item.setItemMeta(meta);
+    }
+    return item;
+  }
+
+  private void removeExtraLeaderTotems(Player player) {
+    if (player == null) {
+      return;
+    }
+    org.bukkit.inventory.PlayerInventory inv = player.getInventory();
+    int kept = 0;
+    for (int slot = 0; slot < inv.getSize(); slot++) {
+      ItemStack item = inv.getItem(slot);
+      if (isLeaderTotem(item)) {
+        if (kept == 0) {
+          kept = 1;
+        } else {
+          inv.setItem(slot, null);
+        }
+      }
+    }
+    ItemStack off = inv.getItemInOffHand();
+    if (isLeaderTotem(off)) {
+      if (kept == 0) {
+        kept = 1;
+      } else {
+        inv.setItemInOffHand(new ItemStack(Material.AIR));
+      }
+    }
   }
 
   private String prettyArmorName(Material mat) {
-    return mat.name().replace("LEATHER_", "").toLowerCase(Locale.ROOT);
+    return mat.name().replace("NETHERITE_", "").toLowerCase(Locale.ROOT);
   }
 
   @EventHandler(priority = EventPriority.HIGH)
@@ -2920,7 +3007,9 @@ public final class ClanModule extends AbstractModule implements Listener {
       }
       return;
     }
-    tagCombat(attacker, victim);
+    if (plugin.combat() != null) {
+      plugin.combat().tag(attacker, victim);
+    }
   }
 
   // ---------------------------------------------------------------- cross-dimension, rtp, pvp

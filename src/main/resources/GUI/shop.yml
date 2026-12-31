@@ -1,0 +1,37 @@
+config-version: 1
+title: "<brand><bold>Shop</bold></brand>"
+size: 27
+filler: GRAY_STAINED_GLASS_PANE
+buttons:
+  auction:
+    slot: 11
+    material: DIAMOND
+    name: "<money>Auction House"
+    lore:
+      - "<muted>Buy items from other players.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  orders:
+    slot: 12
+    material: PAPER
+    name: "<money>Buy Orders"
+    lore:
+      - "<muted>Request items from other players.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  sell-items:
+    slot: 14
+    material: CHEST
+    name: "<money>Sell Items"
+    lore:
+      - "<muted>Sell priced items for money.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"
+  mailbox:
+    slot: 15
+    material: CHEST_MINECART
+    name: "<accent>Mailbox"
+    lore:
+      - "<muted>Collect deliveries.</muted>"
+      - ""
+      - "<accent>▶ Left-click to open</accent>"

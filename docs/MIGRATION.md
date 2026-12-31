@@ -1,3 +1,29 @@
+# Upgrade Guide: v3.9.x → v3.9.9
+
+No manual config editing or folder deletion is required.
+
+1. Stop the server and back up `plugins/FracturedSMP/` and `<server>/fracturedsmp/`.
+2. Replace the old jar with `FracturedSMP-3.9.9.jar` and start the server.
+3. Watch the console. The plugin validates every YAML file strictly, adds missing default keys,
+   marks them with `config-version: 1`, and creates timestamped backups in
+   `plugins/FracturedSMP/backups/` (GUI configs in `backups/GUI/`) for any file it updates.
+   Invalid YAML is left unchanged and the exact problem is logged.
+4. Legacy `chat.yml`, `combat.yml`, `borders.yml`, `performance.yml` and `sounds.yml` sections are
+   migrated into `config.yml` once and backed up. Active split files (`kits.yml`, `auth.yml`,
+   `lobby.yml`, `scoreboard.yml`, `clans.yml`, `dimensions.yml`, `sell.yml`) stay in place. The
+   removed `lobbybeautify` module's `lobbybeautify.yml` file and legacy `lobbybeautify` config
+   sections are backed up and deleted automatically. New `GUI/*.yml` files are created if
+   missing; existing GUI edits are preserved and only missing buttons/keys are added.
+5. Run `/fs reload` in game to confirm a clean reload. Existing commands, aliases, permissions,
+   database tables and saved player data are unchanged.
+6. Optional: review the new `GUI/` files and `config.yml -> sounds` section to customize layouts
+   and sound volume/pitch. Use `/sell` and `/staffmenu` to verify the refreshed menus.
+
+If a file is reported invalid, fix the quoted YAML error and run `/fs reload`; the plugin keeps
+serving with the last valid values where possible.
+
+---
+
 # Migration Guide: v1.0.0 → v2.0.0
 
 ## Overview

@@ -54,7 +54,14 @@ class PermissionResolverTest {
   }
 
   @Test
-  void roleAliasesAndStaffFlagsWork() {
+  void attachmentMapPreservesWildcards() {
+    assertEquals(
+        Map.of("fractured.staff.*", true, "fractured.staff.freeze", true),
+        PermissionResolver.attachmentMap(Set.of("fractured.staff.*", "fractured.staff.freeze")));
+  }
+
+  @Test
+  void newRolesAliasesAndStaffFlagsWork() {
     assertEquals(java.util.Optional.of(Role.CO_OWNER), Role.fromId("coowner"));
     assertEquals(java.util.Optional.of(Role.CO_OWNER), Role.fromId("co-owner"));
     assertEquals(java.util.Optional.of(Role.MODERATOR), Role.fromId("mod"));
@@ -65,29 +72,5 @@ class PermissionResolverTest {
     assertTrue(Role.HELPER.isStaff());
     assertFalse(Role.MEDIA.isStaff());
     assertFalse(Role.MEMBER.isStaff());
-  }
-
-  @Test
-  void nametagTeamNamesSortHighestRoleFirstAndStayWithinLimit() {
-    String leaderTeam = com.fracturedsmp.modules.nametags.NametagModule.sortedTeamName(Role.LEADER, 1);
-    String coOwnerTeam =
-        com.fracturedsmp.modules.nametags.NametagModule.sortedTeamName(Role.CO_OWNER, 2);
-    String adminTeam = com.fracturedsmp.modules.nametags.NametagModule.sortedTeamName(Role.ADMIN, 3);
-    String clanLeaderTeam =
-        com.fracturedsmp.modules.nametags.NametagModule.sortedTeamName(Role.CLAN_LEADER, 5);
-    String memberTeam =
-        com.fracturedsmp.modules.nametags.NametagModule.sortedTeamName(Role.MEMBER, 8);
-    assertTrue(leaderTeam.compareTo(coOwnerTeam) < 0);
-    assertTrue(coOwnerTeam.compareTo(adminTeam) < 0);
-    assertTrue(adminTeam.compareTo(clanLeaderTeam) < 0);
-    assertTrue(clanLeaderTeam.compareTo(memberTeam) < 0);
-    assertTrue(clanLeaderTeam.length() <= 16);
-  }
-
-  @Test
-  void attachmentMapPreservesWildcards() {
-    assertEquals(
-        Map.of("fractured.staff.*", true, "fractured.staff.freeze", true),
-        PermissionResolver.attachmentMap(Set.of("fractured.staff.*", "fractured.staff.freeze")));
   }
 }

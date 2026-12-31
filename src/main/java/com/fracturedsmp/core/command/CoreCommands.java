@@ -7,6 +7,7 @@ import com.fracturedsmp.core.permission.PermissionRegistry;
 import com.fracturedsmp.core.role.Role;
 import com.fracturedsmp.core.role.RoleService;
 import com.fracturedsmp.core.security.AuditService;
+import com.fracturedsmp.core.security.PlayerUuid;
 import com.fracturedsmp.util.Text;
 import com.fracturedsmp.util.TimeUtil;
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -104,6 +106,17 @@ public final class CoreCommands {
     plugin
         .commands()
         .register(
+            CommandSpec.builder("uuid")
+                .permission(PermissionNodes.UUID_LOOKUP)
+                .consoleAllowed()
+                .fallbackToRoot()
+                .usage("uuid <player>")
+                .root(this::lookupUuid)
+                .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
+                .build());
+    plugin
+        .commands()
+        .register(
             CommandSpec.builder("modules")
                 .permission(PermissionNodes.CORE_RELOAD)
                 .consoleAllowed()
@@ -136,12 +149,10 @@ public final class CoreCommands {
     context.send("reload.starting");
     try {
       plugin.config().reload();
-      plugin.guiConfig().reload();
       java.util.List<String> issues = plugin.config().validate();
       roles.syncFromConfig();
       permissions.refreshAll();
       plugin.moduleManager().reloadAll();
-      plugin.vanish().applyAll();
       plugin.refreshNametags();
       audit.record(context.sender(), "core_reload", "plugin", "Manual configuration reload");
       for (String issue : issues) {
@@ -199,19 +210,35 @@ public final class CoreCommands {
     String targetName = Text.sanitizePlain(context.arg(0), 16);
     Role role = role(context.arg(1));
     requireCanModifyRole(context, role);
-    if (role == Role.LEADER && plugin.config().roles().hasOtherLeader(targetName)) {
-      context.fail(
-          "role.leader-exists",
-          "leader",
-          plugin.config().roles().leaderName().orElse("another player"));
-      return;
-    }
+    java.util.concurrent.atomic.AtomicReference<String> spelling =
+        new java.util.concurrent.atomic.AtomicReference<>(targetName);
+    java.util.concurrent.atomic.AtomicReference<UUID> resolvedId =
+        new java.util.concurrent.atomic.AtomicReference<>();
     roles
         .resolveTarget(targetName)
         .thenCompose(
             optional ->
                 optional
-                    .map(uuid -> roles.addRole(uuid, role, actorId(context)))
+                    .map(
+                        uuid -> {
+                          resolvedId.set(uuid);
+                          if (role == Role.LEADER
+                              && plugin.config().roles().hasOtherLeader(uuid, targetName)) {
+                            return CompletableFuture.<RoleService.RoleChangeResult>failedFuture(
+                                new CommandFailure(
+                                    "role.leader-exists",
+                                    "leader",
+                                    plugin.config().roles().leaderName().orElse("another player")));
+                          }
+                          return roles
+                              .addRole(uuid, role, actorId(context))
+                              .thenCombine(
+                                  plugin.playerService().findName(uuid),
+                                  (result, name) -> {
+                                    spelling.set(name.orElse(targetName));
+                                    return result;
+                                  });
+                        })
                     .orElseGet(
                         () ->
                             CompletableFuture.failedFuture(
@@ -236,7 +263,7 @@ public final class CoreCommands {
                                 plugin.config().roles().display(role));
                             return;
                           }
-                          roles.config().assignPlayer(targetName, role);
+                          roles.config().assignPlayer(resolvedId.get(), spelling.get(), role);
                           context.send(
                               "role.added",
                               "player",
@@ -257,12 +284,18 @@ public final class CoreCommands {
     String targetName = Text.sanitizePlain(context.arg(0), 16);
     Role role = role(context.arg(1));
     requireCanModifyRole(context, role);
+    java.util.concurrent.atomic.AtomicReference<UUID> resolvedId =
+        new java.util.concurrent.atomic.AtomicReference<>();
     roles
         .resolveTarget(targetName)
         .thenCompose(
             optional ->
                 optional
-                    .map(uuid -> roles.removeRole(uuid, role, actorId(context)))
+                    .map(
+                        uuid -> {
+                          resolvedId.set(uuid);
+                          return roles.removeRole(uuid, role, actorId(context));
+                        })
                     .orElseGet(
                         () ->
                             CompletableFuture.failedFuture(
@@ -287,7 +320,7 @@ public final class CoreCommands {
                                 plugin.config().roles().display(role));
                             return;
                           }
-                          roles.config().assignPlayer(targetName, Role.MEMBER);
+                          roles.config().assignPlayer(resolvedId.get(), targetName, Role.MEMBER);
                           plugin.refreshNametags();
                           context.send(
                               "role.removed",
@@ -460,7 +493,7 @@ public final class CoreCommands {
   private List<String> completeRoleChange(
       org.bukkit.command.CommandSender sender, List<String> args) {
     if (args.size() == 1) {
-      return plugin.vanish().visibleOnlineNames(sender);
+      return onlineNames();
     }
     if (args.size() == 2) {
       if (!(sender instanceof Player actor) || permissions.isLeader(actor)) {
@@ -486,7 +519,9 @@ public final class CoreCommands {
     return List.of();
   }
 
-
+  private List<String> onlineNames() {
+    return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+  }
 
   private void audit(CommandContext context) {
     int page = 1;
@@ -569,6 +604,86 @@ public final class CoreCommands {
       return onlineNames();
     }
     return List.of();
+  }
+
+  /** /uuid &lt;player&gt;: safe UUID lookup for in-game and console use. */
+  private void lookupUuid(CommandContext context) {
+    context.requireArgs(1);
+    String requested = Text.sanitizePlain(context.arg(0), 16);
+    if (!PlayerUuid.validPlayerName(requested)) {
+      context.send("uuid.invalid-name");
+      return;
+    }
+    Player online = Bukkit.getPlayerExact(requested);
+    if (online != null) {
+      reportUuid(context, online.getName(), online.getUniqueId(), false);
+      return;
+    }
+    Optional<UUID> resolved = Optional.empty();
+    try {
+      resolved = roles.resolveTarget(requested).get(5, TimeUnit.SECONDS);
+    } catch (Exception ignored) {
+      resolved = Optional.empty();
+    }
+    if (resolved.isPresent()) {
+      UUID uuid = resolved.get();
+      String name = requested;
+      try {
+        name = plugin.playerService().findName(uuid).get(5, TimeUnit.SECONDS).orElse(requested);
+      } catch (Exception ignored) {
+        name = requested;
+      }
+      final String finalName = name;
+      Runnable action = () -> reportUuid(context, finalName, uuid, false);
+      if (Bukkit.isPrimaryThread()) {
+        action.run();
+      } else {
+        try {
+          Bukkit.getScheduler()
+              .callSyncMethod(
+                  plugin,
+                  () -> {
+                    action.run();
+                    return null;
+                  })
+              .get(5, TimeUnit.SECONDS);
+        } catch (Exception ignored) {
+          action.run();
+        }
+      }
+      return;
+    }
+    Runnable action =
+        () -> {
+          if (!Bukkit.getOnlineMode()) {
+            reportUuid(context, requested, PlayerUuid.offlineUuid(requested), true);
+          } else {
+            context.send("uuid.unknown-online-mode", "player", requested);
+          }
+        };
+    if (Bukkit.isPrimaryThread()) {
+      action.run();
+    } else {
+      try {
+        Bukkit.getScheduler()
+            .callSyncMethod(
+                plugin,
+                () -> {
+                  action.run();
+                  return null;
+                })
+            .get(5, TimeUnit.SECONDS);
+      } catch (Exception ignored) {
+        action.run();
+      }
+    }
+  }
+
+  private void reportUuid(
+      CommandContext context, String playerName, UUID uuid, boolean offlineDerived) {
+    String key = offlineDerived ? "uuid.offline-derived" : "uuid.result";
+    context.send(key, "player", playerName, "uuid", uuid.toString());
+    audit.record(context.sender(), "uuid_lookup", playerName, uuid.toString());
   }
 
   private void sendFailure(CommandContext context, Throwable error) {

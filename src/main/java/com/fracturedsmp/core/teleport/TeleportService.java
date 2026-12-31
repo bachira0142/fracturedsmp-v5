@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -91,6 +92,13 @@ public final class TeleportService implements Listener {
     if (previous != null) {
       cancel(player.getUniqueId(), CancelReason.SUPERSEDED, true);
     }
+    if (inCombat(player)) {
+      plugin.messages().send(player, "command.combat-blocked");
+      if (onCancel != null) {
+        onCancel.accept(CancelReason.DAMAGED);
+      }
+      return;
+    }
     if (destination == null || destination.getWorld() == null) {
       plugin.messages().send(player, "teleport.invalid-world");
       if (onCancel != null) {
@@ -119,6 +127,10 @@ public final class TeleportService implements Listener {
                     () ->
                         validateAndStart(
                             player, destination, countdownSeconds, onSuccess, onCancel)));
+  }
+
+  private boolean inCombat(Player player) {
+    return plugin.combat() != null && plugin.combat().isInCombat(player.getUniqueId());
   }
 
   private void validateAndStart(
@@ -192,6 +204,44 @@ public final class TeleportService implements Listener {
     plugin
         .messages()
         .sendActionBar(state.player, "teleport.countdown-actionbar", "seconds", state.seconds);
+    float pitch = 0.8F + (10 - Math.min(10, Math.max(0, state.seconds))) * 0.08F;
+    plugin.feedback().sound(state.player, SoundProfile.Event.COUNTDOWN, pitch);
+    ringParticles(state.player);
+  }
+
+  private boolean particlesEnabled() {
+    return plugin.config().getBoolean("animations.enabled", true)
+        && plugin.config().getBoolean("animations.teleport-particles", true);
+  }
+
+  /** A small ring around the player during warmup, sent only to nearby players. */
+  private void ringParticles(Player player) {
+    if (!particlesEnabled() || player.getWorld() == null) {
+      return;
+    }
+    Location centre = player.getLocation();
+    for (int index = 0; index < 10; index++) {
+      double angle = Math.PI * 2.0D * index / 10.0D;
+      Location point = centre.clone().add(Math.cos(angle) * 0.8D, 0.2D, Math.sin(angle) * 0.8D);
+      for (Player nearby : centre.getWorld().getPlayers()) {
+        if (nearby.getLocation().distanceSquared(centre) <= 256.0D) {
+          nearby.spawnParticle(Particle.END_ROD, point, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        }
+      }
+    }
+  }
+
+  /** A short burst when the teleport completes. */
+  private void arrivalParticles(Player player) {
+    if (!particlesEnabled() || player.getWorld() == null) {
+      return;
+    }
+    Location centre = player.getLocation().add(0.0D, 1.0D, 0.0D);
+    for (Player nearby : centre.getWorld().getPlayers()) {
+      if (nearby.getLocation().distanceSquared(centre) <= 256.0D) {
+        nearby.spawnParticle(Particle.END_ROD, centre, 24, 0.4D, 0.5D, 0.4D, 0.02D);
+      }
+    }
   }
 
   private void finish(Pending state) {
@@ -220,6 +270,7 @@ public final class TeleportService implements Listener {
                         () -> {
                           if (success) {
                             plugin.feedback().sound(state.player, SoundProfile.Event.TELEPORT);
+                            arrivalParticles(state.player);
                             if (state.onSuccess != null) {
                               state.onSuccess.run();
                             }
@@ -264,6 +315,7 @@ public final class TeleportService implements Listener {
                         () -> {
                           if (success) {
                             plugin.feedback().sound(player, SoundProfile.Event.TELEPORT);
+                            arrivalParticles(player);
                             if (onSuccess != null) {
                               onSuccess.run();
                             }

@@ -8,5 +8,8 @@ import java.util.concurrent.CompletableFuture;
 public interface PlayerDirectory {
   CompletableFuture<Optional<UUID>> findByName(String name);
 
+  /** Case-sensitive lookup, for anything that grants power by name. */
+  CompletableFuture<Optional<UUID>> findByExactName(String name);
+
   CompletableFuture<Optional<String>> findName(UUID uuid);
 }

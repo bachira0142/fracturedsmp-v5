@@ -24,12 +24,12 @@ repositories {
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
     compileOnly("net.luckperms:api:5.4")
+    compileOnly("org.apache.logging.log4j:log4j-core:2.24.1")
 
     implementation("org.xerial:sqlite-jdbc:3.55.0.0") {
         exclude(group = "org.slf4j")
     }
     implementation("com.zaxxer:HikariCP:5.1.0")
-    implementation("com.mysql:mysql-connector-j:9.1.0")
 
     testImplementation("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
@@ -105,4 +105,19 @@ tasks.assemble {
 
 tasks.build {
     dependsOn(tasks.shadowJar)
+}
+
+tasks.register<Copy>("copyV4Assets") {
+    group = "distribution"
+    description = "Copies built v4.x.x jars to the v4 assets folder."
+    onlyIf { file("/home/vsad").isDirectory }
+    from(layout.buildDirectory.dir("libs")) {
+        include("FracturedSMP-4.*.jar")
+        exclude("*-plain.jar")
+    }
+    into(file("/home/vsad/Assets/Development/FractureSMPPlugin/v4"))
+}
+
+tasks.shadowJar {
+    finalizedBy("copyV4Assets")
 }

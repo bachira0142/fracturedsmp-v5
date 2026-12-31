@@ -29,11 +29,27 @@ jobs:
           java-version: 21
           cache: gradle
 
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('build.gradle.kts') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build, test, and Checkstyle
-        run: ./gradlew build test checkstyleMain checkstyleTest --console=plain
+      - name: Build with Gradle
+        run: ./gradlew build --console=plain
+
+      - name: Run unit tests
+        run: ./gradlew test --console=plain
+
+      - name: Checkstyle check
+        run: ./gradlew checkstyleMain checkstyleTest --console=plain
 
       - name: Prepare jar artifact
         run: |
@@ -41,12 +57,13 @@ jobs:
           JAR=$(find build/libs -maxdepth 1 -name 'FracturedSMP-*.jar' ! -name '*-plain.jar' | head -n 1)
           test -f "$JAR"
           cp "$JAR" dist/
+          sha256sum dist/*.jar > dist/checksums.sha256
           ls -lh dist/
 
-      - name: Upload shaded jar artifact
+      - name: Upload shaded jar as artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FracturedSMP-4.0.0-jar
+          name: FracturedSMP-jar
           path: dist/FracturedSMP-*.jar
 
       - name: Create GitHub Release (on tag push)
@@ -55,7 +72,8 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: "FracturedSMP ${{ github.ref_name }}"
-          files: dist/FracturedSMP-*.jar
+          files: |
+            dist/FracturedSMP-*
           token: ${{ secrets.GITHUB_TOKEN }}
           draft: false
           prerelease: false

@@ -8,12 +8,17 @@ import com.fracturedsmp.core.module.AbstractModule;
 import com.fracturedsmp.core.module.ModuleInfo;
 import com.fracturedsmp.core.permission.PermissionNodes;
 import com.fracturedsmp.core.permission.PermissionRegistry;
+import com.fracturedsmp.core.player.PlayerData;
 import com.fracturedsmp.economy.EconomyService;
 import com.fracturedsmp.storage.LedgerService;
 import com.fracturedsmp.util.Money;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 /** Economy commands. Balances and transfers are ledger-backed; /eco is audited. */
@@ -32,7 +37,7 @@ public final class EconomyModule extends AbstractModule {
             .usage("balance [player]")
             .fallbackToRoot()
             .root(this::balance)
-            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+            .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
             .build());
     command(
         CommandSpec.builder("pay")
@@ -43,7 +48,7 @@ public final class EconomyModule extends AbstractModule {
             .completer(
                 (sender, args) -> {
                   if (args.size() == 1) {
-                    return onlineNames(sender);
+                    return onlineNames();
                   }
                   if (args.size() == 2) {
                     return List.of("10", "100", "1000");
@@ -69,7 +74,7 @@ public final class EconomyModule extends AbstractModule {
                     .usage("eco balance <player>")
                     .consoleAllowed()
                     .action(this::adminBalance)
-                    .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+                    .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
                     .build())
             .subcommand(
                 SubCommand.builder("give")
@@ -91,6 +96,13 @@ public final class EconomyModule extends AbstractModule {
                     .consoleAllowed()
                     .action(context -> change(context, "set"))
                     .completer(this::completeChange)
+                    .build())
+            .subcommand(
+                SubCommand.builder("clear")
+                    .usage("eco clear <player|all>")
+                    .consoleAllowed()
+                    .action(this::clear)
+                    .completer(this::completeClear)
                     .build())
             .build());
   }
@@ -151,6 +163,9 @@ public final class EconomyModule extends AbstractModule {
       amount = Money.requirePositiveCents(context.arg(1));
     } catch (IllegalArgumentException exception) {
       context.fail("general.invalid-amount", "amount", context.arg(1));
+      return;
+    }
+    if (belowPlaytime(context, player)) {
       return;
     }
     if (!(plugin.permissions().isStaff(player) && plugin.config().staffRateLimitBypass())
@@ -346,9 +361,31 @@ public final class EconomyModule extends AbstractModule {
                         }));
   }
 
+  private boolean belowPlaytime(CommandContext context, Player player) {
+    if (!plugin.config().getBoolean("economy.anti-alt.enabled", true)
+        || plugin.permissions().isStaff(player)) {
+      return false;
+    }
+    int minutes = Math.max(0, plugin.config().getInt("economy.anti-alt.min-playtime-minutes", 10));
+    if (minutes <= 0) {
+      return false;
+    }
+    long playedSeconds =
+        plugin
+            .playerService()
+            .get(player.getUniqueId())
+            .map(PlayerData::playtimeSeconds)
+            .orElse(0L);
+    if (playedSeconds >= minutes * 60L) {
+      return false;
+    }
+    context.send("general.playtime-required", "minutes", minutes);
+    return true;
+  }
+
   private List<String> completeChange(org.bukkit.command.CommandSender sender, List<String> args) {
     if (args.size() == 1) {
-      return onlineNames(sender);
+      return onlineNames();
     }
     if (args.size() == 2) {
       return List.of("100", "1000", "10000");
@@ -356,7 +393,118 @@ public final class EconomyModule extends AbstractModule {
     return List.of();
   }
 
-  private List<String> onlineNames(org.bukkit.command.CommandSender sender) {
-    return plugin.vanish().visibleOnlineNames(sender);
+  private void clear(CommandContext context) {
+    context.requireArgs(1);
+    String target = context.arg(0);
+    UUID actor = context.isPlayer() ? context.player().getUniqueId() : null;
+    if (target.equalsIgnoreCase("all")) {
+      plugin
+          .storage()
+          .query(
+              connection -> {
+                List<UUID> uuids = new ArrayList<>();
+                try (PreparedStatement statement =
+                        connection.prepareStatement("SELECT uuid FROM players");
+                    ResultSet result = statement.executeQuery()) {
+                  while (result.next()) {
+                    uuids.add(UUID.fromString(result.getString("uuid")));
+                  }
+                }
+                return uuids;
+              })
+          .whenComplete(
+              (uuids, error) ->
+                  plugin
+                      .scheduler()
+                      .sync(
+                          () -> {
+                            if (error != null) {
+                              context.send("general.error");
+                              return;
+                            }
+                            List<CompletableFuture<EconomyService.AdminOutcome>> futures =
+                                new ArrayList<>();
+                            for (UUID uuid : uuids) {
+                              futures.add(
+                                  plugin
+                                      .economy()
+                                      .set(
+                                          LedgerService.Currency.MONEY,
+                                          uuid,
+                                          0L,
+                                          actor,
+                                          "admin_clear"));
+                            }
+                            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
+                                .whenComplete(
+                                    (ignored, clearError) ->
+                                        plugin
+                                            .scheduler()
+                                            .sync(
+                                                () -> {
+                                                  if (clearError != null) {
+                                                    context.send("general.error");
+                                                    return;
+                                                  }
+                                                  context.send("economy.eco-clear-all");
+                                                  plugin
+                                                      .audit()
+                                                      .record(
+                                                          context.sender(),
+                                                          "eco_clear_all",
+                                                          "all",
+                                                          plugin.config().formatMoney(0L));
+                                                }));
+                          }));
+      return;
+    }
+    plugin
+        .playerService()
+        .findByName(target)
+        .thenCompose(
+            optional -> {
+              if (optional.isEmpty()) {
+                return CompletableFuture.failedFuture(new IllegalArgumentException("unknown"));
+              }
+              return plugin
+                  .economy()
+                  .set(LedgerService.Currency.MONEY, optional.get(), 0L, actor, "admin_clear");
+            })
+        .whenComplete(
+            (outcome, error) ->
+                plugin
+                    .scheduler()
+                    .sync(
+                        () -> {
+                          if (error != null) {
+                            if (error.getCause() instanceof IllegalArgumentException) {
+                              context.send("general.unknown-player", "player", target);
+                            } else {
+                              context.send("general.error");
+                            }
+                            return;
+                          }
+                          context.send("economy.eco-clear", "player", target);
+                          plugin
+                              .audit()
+                              .record(
+                                  context.sender(),
+                                  "eco_clear",
+                                  target,
+                                  plugin.config().formatMoney(0L));
+                        }));
+  }
+
+  private List<String> completeClear(org.bukkit.command.CommandSender sender, List<String> args) {
+    if (args.size() != 1) {
+      return List.of();
+    }
+    List<String> suggestions = new ArrayList<>(onlineNames());
+    suggestions.add("all");
+    return suggestions;
+  }
+
+  private List<String> onlineNames() {
+    return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
   }
 }

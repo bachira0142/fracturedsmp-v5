@@ -1,22 +1,24 @@
 package com.fracturedsmp.core.role;
 
 import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.security.PlayerUuid;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 /**
- * Loads role definitions and player lists from roles.yml. Typing a player name under
- * roles.&lt;role&gt;.players assigns that role to the player.
+ * Loads role definitions and player lists from roles.yml. A UUID under roles.&lt;role&gt;.uuids
+ * assigns the role by account and always wins; a name under roles.&lt;role&gt;.players still works
+ * for legacy and first-join binding.
  */
 public final class RoleConfig {
   private static final List<Role> ASSIGNABLE_ROLES =
@@ -33,6 +35,7 @@ public final class RoleConfig {
   private final File file;
   private volatile Map<Role, RoleDefinition> definitions = Map.of();
   private volatile Map<Role, List<String>> configuredPlayers = Map.of();
+  private volatile Map<Role, List<UUID>> configuredUuids = Map.of();
 
   public RoleConfig(FracturedSMPPlugin plugin) {
     this.plugin = plugin;
@@ -44,10 +47,31 @@ public final class RoleConfig {
     Map<Role, RoleDefinition> loadedDefinitions = new EnumMap<>(Role.class);
     loadedDefinitions.putAll(PermissionResolver.defaults());
     Map<Role, List<String>> loadedPlayers = new EnumMap<>(Role.class);
+    Map<Role, List<UUID>> loadedUuids = new EnumMap<>(Role.class);
     for (Role role : Role.values()) {
       loadedPlayers.put(role, List.of());
+      loadedUuids.put(role, List.of());
     }
-    YamlConfiguration configuration = YamlConfiguration.loadConfiguration(file);
+    YamlConfiguration configuration;
+    try {
+      if (file.exists()) {
+        configuration = com.fracturedsmp.core.config.YamlConfigFiles.loadStrict(file.toPath());
+      } else {
+        configuration = new YamlConfiguration();
+      }
+    } catch (Exception exception) {
+      plugin
+          .getLogger()
+          .warning(
+              "Could not read roles.yml; file left unchanged and last valid roles are kept: "
+                  + exception.getMessage());
+      if (definitions.isEmpty()) {
+        definitions = Map.copyOf(loadedDefinitions);
+        configuredPlayers = Map.copyOf(loadedPlayers);
+        configuredUuids = Map.copyOf(loadedUuids);
+      }
+      return;
+    }
     ConfigurationSection section = configuration.getConfigurationSection("roles");
     if (section != null) {
       for (Role role : Role.values()) {
@@ -77,22 +101,45 @@ public final class RoleConfig {
             names.add(name);
           }
         }
-        if (role == Role.LEADER && names.size() > 1) {
+        List<UUID> uuids = new ArrayList<>();
+        for (String raw : roleSection.getStringList("uuids")) {
+          Optional<UUID> parsed = PlayerUuid.parse(raw);
+          if (parsed.isEmpty()) {
+            plugin
+                .getLogger()
+                .warning(
+                    "roles.yml lists invalid UUID '"
+                        + raw
+                        + "' under "
+                        + role.id()
+                        + "; entry ignored.");
+            continue;
+          }
+          if (!uuids.contains(parsed.get())) {
+            uuids.add(parsed.get());
+          }
+        }
+        if (role == Role.LEADER && names.size() + uuids.size() > 1) {
           plugin
               .getLogger()
               .warning(
                   "roles.yml lists "
-                      + names.size()
-                      + " leaders. Only one leader is allowed; using '"
-                      + names.getFirst()
-                      + "'.");
-          names = new ArrayList<>(List.of(names.getFirst()));
+                      + (names.size() + uuids.size())
+                      + " leaders. Only one leader is allowed; the first entry is used.");
+          if (!names.isEmpty()) {
+            names = new ArrayList<>(List.of(names.getFirst()));
+            uuids = new ArrayList<>();
+          } else {
+            uuids = new ArrayList<>(List.of(uuids.getFirst()));
+          }
         }
         loadedPlayers.put(role, List.copyOf(names));
+        loadedUuids.put(role, List.copyOf(uuids));
       }
     }
     definitions = Map.copyOf(loadedDefinitions);
     configuredPlayers = Map.copyOf(loadedPlayers);
+    configuredUuids = Map.copyOf(loadedUuids);
   }
 
   public RoleDefinition definition(Role role) {
@@ -132,6 +179,24 @@ public final class RoleConfig {
     return configuredPlayers.getOrDefault(role, List.of());
   }
 
+  public List<UUID> uuids(Role role) {
+    return configuredUuids.getOrDefault(role, List.of());
+  }
+
+  /** True when roles.yml has any name or UUID entry for one of the staff/clan roles. */
+  public boolean hasConfiguredEntries() {
+    for (Role role : ASSIGNABLE_ROLES) {
+      if (!players(role).isEmpty() || !uuids(role).isEmpty()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Configured player names mapped to their role. Only leader and admin are listed; every other
+   * player is a member by default and does not need to be written in roles.yml.
+   */
   public Map<String, Role> configuredAssignments() {
     Map<String, Role> assignments = new LinkedHashMap<>();
     for (Role role : ASSIGNABLE_ROLES) {
@@ -142,18 +207,33 @@ public final class RoleConfig {
 
   private void addNames(Map<String, Role> assignments, Role role) {
     for (String name : players(role)) {
-      assignments.putIfAbsent(name.toLowerCase(Locale.ROOT), role);
+      assignments.putIfAbsent(name, role);
     }
   }
 
+  private void addUuids(Map<UUID, Role> assignments, Role role) {
+    for (UUID uuid : uuids(role)) {
+      assignments.putIfAbsent(uuid, role);
+    }
+  }
+
+  /** Configured UUID entries mapped to their role. These win over name entries. */
+  public Map<UUID, Role> configuredUuidAssignments() {
+    Map<UUID, Role> assignments = new LinkedHashMap<>();
+    for (Role role : ASSIGNABLE_ROLES) {
+      addUuids(assignments, role);
+    }
+    return assignments;
+  }
+
+  /** Finds the role listed for a player name in roles.yml. Spelling is case-sensitive. */
   public Optional<Role> configuredRoleFor(String playerName) {
     if (playerName == null || playerName.isBlank()) {
       return Optional.empty();
     }
-    String key = playerName.toLowerCase(Locale.ROOT);
     for (Role role : ASSIGNABLE_ROLES) {
       for (String name : players(role)) {
-        if (name.equalsIgnoreCase(key)) {
+        if (name.equals(playerName)) {
           return Optional.of(role);
         }
       }
@@ -161,55 +241,123 @@ public final class RoleConfig {
     return Optional.empty();
   }
 
+  /** Finds the role for an account: a UUID entry wins, then an exact name entry. */
+  public Optional<Role> configuredRoleFor(UUID playerId, String playerName) {
+    if (playerId != null) {
+      for (Role role : ASSIGNABLE_ROLES) {
+        if (uuids(role).contains(playerId)) {
+          return Optional.of(role);
+        }
+      }
+    }
+    return configuredRoleFor(playerName);
+  }
+
+  /** The single configured leader name, if any. */
   public Optional<String> leaderName() {
     List<String> leaders = players(Role.LEADER);
     return leaders.isEmpty() ? Optional.empty() : Optional.of(leaders.getFirst());
   }
 
-  public boolean hasOtherLeader(String playerName) {
+  /** The single configured leader UUID, if any. */
+  public Optional<UUID> leaderUuid() {
+    List<UUID> leaders = uuids(Role.LEADER);
+    return leaders.isEmpty() ? Optional.empty() : Optional.of(leaders.getFirst());
+  }
+
+  /** True when another player is already the configured leader, by UUID or by name. */
+  public boolean hasOtherLeader(UUID playerId, String playerName) {
+    Optional<UUID> leaderId = leaderUuid();
+    if (leaderId.isPresent()) {
+      return playerId == null || !leaderId.get().equals(playerId);
+    }
     if (playerName == null || playerName.isBlank()) {
-      return false;
+      return leaderName().isPresent();
     }
     String key = playerName.trim();
     return leaderName().filter(name -> !name.equalsIgnoreCase(key)).isPresent();
   }
 
+  /** True when another player is already the configured leader. */
+  public boolean hasOtherLeader(String playerName) {
+    return hasOtherLeader(null, playerName);
+  }
+
+  /**
+   * Writes a player into one role list in roles.yml by name (legacy helper). Prefer {@link
+   * #assignPlayer(UUID, String, Role)} which stores the UUID.
+   */
   public synchronized void assignPlayer(String playerName, Role role) {
+    assignPlayer(null, playerName, role);
+  }
+
+  /**
+   * Writes a player into one role list in roles.yml. When a UUID is given it is stored under uuids;
+   * the matching name is removed so the role follows the account. Assigning member removes the
+   * player from every list.
+   */
+  public synchronized void assignPlayer(UUID playerId, String playerName, Role role) {
     String name = playerName == null ? "" : playerName.trim();
-    if (name.isEmpty() || role == null) {
+    if ((playerId == null && name.isEmpty()) || role == null) {
       return;
     }
-    YamlConfiguration configuration = YamlConfiguration.loadConfiguration(file);
+    YamlConfiguration configuration;
+    try {
+      configuration =
+          file.exists()
+              ? com.fracturedsmp.core.config.YamlConfigFiles.loadStrict(file.toPath())
+              : new YamlConfiguration();
+    } catch (Exception exception) {
+      plugin
+          .getLogger()
+          .warning("Could not update roles.yml; file left unchanged: " + exception.getMessage());
+      return;
+    }
     ConfigurationSection rolesSection = configuration.getConfigurationSection("roles");
     if (rolesSection == null) {
       rolesSection = configuration.createSection("roles");
     }
+    String uuidText = playerId == null ? null : playerId.toString();
     for (Role candidate : ASSIGNABLE_ROLES) {
       ConfigurationSection section = rolesSection.getConfigurationSection(candidate.id());
       if (section == null) {
-        if (candidate != role) {
-          continue;
-        }
-        section = rolesSection.createSection(candidate.id());
+        continue;
       }
       List<String> names = new ArrayList<>(section.getStringList("players"));
-      boolean changed = names.removeIf(existing -> existing.equalsIgnoreCase(name));
+      List<String> storedUuids = new ArrayList<>(section.getStringList("uuids"));
+      boolean changed = false;
+      changed |= names.removeIf(existing -> !name.isEmpty() && existing.equalsIgnoreCase(name));
+      changed |= storedUuids.removeIf(existing -> uuidText != null && sameUuid(existing, uuidText));
       if (candidate == role) {
-        if (candidate == Role.LEADER && !names.isEmpty()) {
-          names.clear();
-          changed = true;
+        if (candidate == Role.LEADER) {
+          if (!names.isEmpty() || !storedUuids.isEmpty()) {
+            names.clear();
+            storedUuids.clear();
+            changed = true;
+          }
         }
-        if (!containsIgnoreCase(names, name)) {
+        if (playerId != null) {
+          if (!storedUuids.contains(uuidText)) {
+            storedUuids.add(uuidText);
+            changed = true;
+          }
+        } else if (!containsIgnoreCase(names, name)) {
           names.add(name);
           changed = true;
         }
       }
       if (changed) {
         section.set("players", names);
+        section.set("uuids", storedUuids);
       }
     }
     save(configuration);
     reload();
+  }
+
+  private static boolean sameUuid(String raw, String canonical) {
+    Optional<UUID> parsed = PlayerUuid.parse(raw);
+    return parsed.isPresent() && parsed.get().toString().equals(canonical);
   }
 
   private boolean containsIgnoreCase(List<String> names, String target) {
@@ -222,13 +370,9 @@ public final class RoleConfig {
   }
 
   private void save(YamlConfiguration configuration) {
-    try {
-      if (file.getParentFile() != null) {
-        file.getParentFile().mkdirs();
-      }
-      configuration.save(file);
-    } catch (Exception exception) {
-      plugin.getLogger().warning("Could not save roles.yml: " + exception.getMessage());
+    if (!com.fracturedsmp.core.config.YamlConfigFiles.writeAtomically(
+        file.toPath(), configuration, plugin.getLogger(), false)) {
+      plugin.getLogger().warning("Could not save roles.yml; file left unchanged.");
     }
   }
 

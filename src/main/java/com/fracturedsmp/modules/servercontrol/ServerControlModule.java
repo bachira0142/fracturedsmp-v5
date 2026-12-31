@@ -8,6 +8,7 @@ import com.fracturedsmp.core.config.SoundProfile;
 import com.fracturedsmp.core.module.AbstractModule;
 import com.fracturedsmp.core.module.ModuleInfo;
 import com.fracturedsmp.core.permission.PermissionNodes;
+import com.fracturedsmp.core.player.PlayerData;
 import com.fracturedsmp.util.Text;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -85,7 +86,7 @@ public final class ServerControlModule extends AbstractModule implements Listene
             .usage("freeze <player> [reason]")
             .fallbackToRoot()
             .root(this::freeze)
-            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+            .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
             .build());
     command(
         CommandSpec.builder("unfreeze")
@@ -94,7 +95,7 @@ public final class ServerControlModule extends AbstractModule implements Listene
             .usage("unfreeze <player>")
             .fallbackToRoot()
             .root(this::unfreeze)
-            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+            .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
             .build());
     command(
         CommandSpec.builder("vanish")
@@ -118,7 +119,7 @@ public final class ServerControlModule extends AbstractModule implements Listene
                   }
                   if (args.size() == 2
                       && plugin.permissions().has(sender, PermissionNodes.STAFF_GAMEMODE_OTHERS)) {
-                    return onlineNames(sender);
+                    return onlineNames();
                   }
                   return List.of();
                 })
@@ -129,7 +130,7 @@ public final class ServerControlModule extends AbstractModule implements Listene
             .usage("tphere <player>")
             .fallbackToRoot()
             .root(this::teleportHere)
-            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+            .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
             .build());
     command(
         CommandSpec.builder("fly")
@@ -139,7 +140,7 @@ public final class ServerControlModule extends AbstractModule implements Listene
             .allowFrozen()
             .fallbackToRoot()
             .root(this::fly)
-            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+            .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
             .build());
     command(
         CommandSpec.builder("heal")
@@ -149,7 +150,7 @@ public final class ServerControlModule extends AbstractModule implements Listene
             .allowFrozen()
             .fallbackToRoot()
             .root(this::heal)
-            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+            .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
             .build());
     command(
         CommandSpec.builder("feed")
@@ -159,7 +160,7 @@ public final class ServerControlModule extends AbstractModule implements Listene
             .allowFrozen()
             .fallbackToRoot()
             .root(this::feed)
-            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+            .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
             .build());
     command(
         CommandSpec.builder("broadcast")
@@ -196,6 +197,22 @@ public final class ServerControlModule extends AbstractModule implements Listene
             .consoleAllowed()
             .usage("serverstatus")
             .root(context -> new ServerStatusMenu(plugin).open(context.playerOrFail()))
+            .build());
+    command(
+        CommandSpec.builder("invsee")
+            .permission(PermissionNodes.STAFF_INVSEE)
+            .usage("invsee <player>")
+            .fallbackToRoot()
+            .root(this::invsee)
+            .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
+            .build());
+    command(
+        CommandSpec.builder("inventorysee")
+            .permission(PermissionNodes.STAFF_INVSEE)
+            .usage("inventorysee <player>")
+            .fallbackToRoot()
+            .root(this::invsee)
+            .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
             .build());
     command(
         CommandSpec.builder("maintenance")
@@ -249,8 +266,19 @@ public final class ServerControlModule extends AbstractModule implements Listene
             });
   }
 
-  private List<String> onlineNames(org.bukkit.command.CommandSender sender) {
-    return plugin.vanish().visibleOnlineNames(sender);
+  private void invsee(CommandContext context) {
+    context.requireArgs(1);
+    Player target = Bukkit.getPlayerExact(context.arg(0));
+    if (target == null) {
+      context.send("general.unknown-player", "player", context.arg(0));
+      return;
+    }
+    Player viewer = context.playerOrFail();
+    viewer.openInventory(target.getInventory());
+  }
+
+  private List<String> onlineNames() {
+    return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
   }
 
   private void freeze(CommandContext context) {
@@ -337,13 +365,13 @@ public final class ServerControlModule extends AbstractModule implements Listene
         desired = false;
       }
     }
-    boolean current = plugin.vanish().isVanished(player);
+    boolean current =
+        plugin.playerService().get(player.getUniqueId()).map(PlayerData::vanished).orElse(false);
     if (desired != null && desired == current) {
-      plugin.messages().send(player, current ? "vanish.still-vanished" : "vanish.already-visible");
+      plugin.messages().send(player, "vanish.still-vanished");
       return;
     }
-    boolean next = desired != null ? desired : !current;
-    plugin.vanish().setVanished(player, next, context.sender());
+    plugin.vanish().toggle(player, context.sender());
   }
 
   private void gamemode(CommandContext context) {

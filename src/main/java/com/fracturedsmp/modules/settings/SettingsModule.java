@@ -3,6 +3,7 @@ package com.fracturedsmp.modules.settings;
 import com.fracturedsmp.FracturedSMPPlugin;
 import com.fracturedsmp.core.command.CommandContext;
 import com.fracturedsmp.core.command.CommandSpec;
+import com.fracturedsmp.core.moderation.LightBansMutes;
 import com.fracturedsmp.core.module.AbstractModule;
 import com.fracturedsmp.core.module.ModuleInfo;
 import com.fracturedsmp.core.permission.PermissionNodes;
@@ -36,7 +37,6 @@ public final class SettingsModule extends AbstractModule implements Listener {
 
   private final Map<UUID, UUID> lastMessagePartner = new ConcurrentHashMap<>();
   private final Map<UUID, Map<UUID, TpRequest>> incomingRequests = new ConcurrentHashMap<>();
-  private final Map<UUID, Long> mutedUntil = new ConcurrentHashMap<>();
   private final Map<UUID, Long> lastChatAt = new ConcurrentHashMap<>();
   private final Map<UUID, Deque<String>> chatHistory = new ConcurrentHashMap<>();
 
@@ -61,7 +61,7 @@ public final class SettingsModule extends AbstractModule implements Listener {
             .usage("msg <player> <message>")
             .fallbackToRoot()
             .root(this::message)
-            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+            .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
             .build());
     command(
         CommandSpec.builder("reply")
@@ -76,7 +76,7 @@ public final class SettingsModule extends AbstractModule implements Listener {
             .usage("tpa <player>")
             .fallbackToRoot()
             .root(this::tpa)
-            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+            .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
             .build());
     command(
         CommandSpec.builder("tpahere")
@@ -84,7 +84,7 @@ public final class SettingsModule extends AbstractModule implements Listener {
             .usage("tpahere <player>")
             .fallbackToRoot()
             .root(this::tpahere)
-            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
+            .completer((sender, args) -> args.size() == 1 ? onlineNames() : List.of())
             .build());
     command(
         CommandSpec.builder("tpaccept")
@@ -122,97 +122,23 @@ public final class SettingsModule extends AbstractModule implements Listener {
                             .toList()
                         : List.of())
             .build());
-    command(
-        CommandSpec.builder("mute")
-            .permission(PermissionNodes.CHAT_MUTE)
-            .consoleAllowed()
-            .usage("mute <player> [minutes] [reason]")
-            .fallbackToRoot()
-            .root(this::mute)
-            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
-            .build());
-    command(
-        CommandSpec.builder("unmute")
-            .permission(PermissionNodes.CHAT_MUTE)
-            .consoleAllowed()
-            .usage("unmute <player>")
-            .fallbackToRoot()
-            .root(this::unmute)
-            .completer((sender, args) -> args.size() == 1 ? onlineNames(sender) : List.of())
-            .build());
   }
 
   @Override
   protected void onDisable() {
     lastMessagePartner.clear();
     incomingRequests.clear();
-    mutedUntil.clear();
     lastChatAt.clear();
     chatHistory.clear();
   }
 
-  private void mute(CommandContext context) {
-    context.requireArgs(1);
-    Player target = plugin.vanish().findVisiblePlayer(sender, context.arg(0));
-    if (target == null) {
-      context.send("general.offline-player", "player", context.arg(0));
-      return;
-    }
-    if (plugin.permissions().has(target, PermissionNodes.CHAT_MUTE_EXEMPT)) {
-      context.send("chat.cannot-mute");
-      return;
-    }
-    int minutes = plugin.config().getInt("chat.mute.default-minutes", 30);
-    int argIndex = 1;
-    if (context.argCount() >= 2) {
-      try {
-        minutes = Math.max(1, Integer.parseInt(context.arg(1)));
-        argIndex = 2;
-      } catch (NumberFormatException ignored) {
-        minutes = plugin.config().getInt("chat.mute.default-minutes", 30);
-      }
-    }
-    String reason = argIndex < context.argCount() ? context.joinArgs(argIndex) : "";
-    long until = System.currentTimeMillis() + minutes * 60_000L;
-    mutedUntil.put(target.getUniqueId(), until);
-    context.send("chat.mute-confirm", "player", target.getName(), "minutes", minutes);
-    if (plugin.config().getBoolean("chat.mute.notify", true)) {
-      plugin.messages().send(target, "chat.muted-notify", "minutes", minutes);
-    }
-    plugin.audit().record(context.sender(), "chat_mute", target.getName(), minutes + "m " + reason);
-  }
-
-  private void unmute(CommandContext context) {
-    context.requireArgs(1);
-    Player target = plugin.vanish().findVisiblePlayer(sender, context.arg(0));
-    if (target == null) {
-      context.send("general.offline-player", "player", context.arg(0));
-      return;
-    }
-    if (mutedUntil.remove(target.getUniqueId()) == null) {
-      context.send("chat.not-muted", "player", target.getName());
-      return;
-    }
-    context.send("chat.unmute-confirm", "player", target.getName());
-    if (plugin.config().getBoolean("chat.mute.notify", true)) {
-      plugin.messages().send(target, "chat.unmuted-notify");
-    }
-    plugin.audit().record(context.sender(), "chat_unmute", target.getName(), "");
-  }
-
   private boolean moderationChatCheck(AsyncChatEvent event, String plainMessage) {
     Player source = event.getPlayer();
-    Long muted = mutedUntil.get(source.getUniqueId());
-    if (muted != null) {
-      if (muted > System.currentTimeMillis()) {
-        event.setCancelled(true);
-        long minutes = Math.max(1, (muted - System.currentTimeMillis() + 59_999L) / 60_000L);
-        plugin
-            .scheduler()
-            .sync(() -> plugin.messages().send(source, "chat.muted-until", "minutes", minutes));
-        return true;
-      }
-      mutedUntil.remove(source.getUniqueId());
+    LightBansMutes.MuteState mute = plugin.lightBansMutes().activeMute(source);
+    if (mute.muted()) {
+      event.setCancelled(true);
+      plugin.scheduler().sync(() -> sendMuted(source, mute));
+      return true;
     }
     int maxLength = plugin.config().getInt("chat.max-length", 256);
     if (ChatGuard.tooLong(plainMessage, maxLength)) {
@@ -251,20 +177,41 @@ public final class SettingsModule extends AbstractModule implements Listener {
     return false;
   }
 
-  private List<String> onlineNames(org.bukkit.command.CommandSender sender) {
-    return plugin.vanish().visibleOnlineNames(sender);
+  private boolean blockedByMute(CommandContext context, Player sender) {
+    LightBansMutes.MuteState mute = plugin.lightBansMutes().activeMute(sender);
+    if (!mute.muted()) {
+      return false;
+    }
+    if (mute.permanent()) {
+      context.send("chat.muted-permanent");
+    } else {
+      context.send("chat.muted-until", "minutes", mute.minutesLeft());
+    }
+    return true;
+  }
+
+  private void sendMuted(Player player, LightBansMutes.MuteState mute) {
+    if (mute.permanent()) {
+      plugin.messages().send(player, "chat.muted-permanent");
+    } else {
+      plugin.messages().send(player, "chat.muted-until", "minutes", mute.minutesLeft());
+    }
+  }
+
+  private List<String> onlineNames() {
+    return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
   }
 
   private void message(CommandContext context) {
     context.requireArgs(2);
     Player sender = context.playerOrFail();
     String targetName = context.arg(0);
-    Player target = plugin.vanish().findVisiblePlayer(sender, targetName);
+    Player target = Bukkit.getPlayerExact(targetName);
     if (target == null) {
       context.send("msg.no-recipient");
       return;
     }
-    if (!rateLimit(sender)) {
+    if (blockedByMute(context, sender) || !rateLimit(sender)) {
       return;
     }
     if (!acceptsMessages(target)) {
@@ -288,11 +235,11 @@ public final class SettingsModule extends AbstractModule implements Listener {
       return;
     }
     Player target = Bukkit.getPlayer(targetId);
-    if (target == null || !plugin.vanish().canSee(sender, target)) {
+    if (target == null) {
       context.send("msg.no-recipient");
       return;
     }
-    if (!rateLimit(sender)) {
+    if (blockedByMute(context, sender) || !rateLimit(sender)) {
       return;
     }
     if (!acceptsMessages(target)) {
@@ -350,7 +297,7 @@ public final class SettingsModule extends AbstractModule implements Listener {
   private void handleTpa(CommandContext context, boolean here) {
     context.requireArgs(1);
     Player sender = context.playerOrFail();
-    Player target = plugin.vanish().findVisiblePlayer(sender, context.arg(0));
+    Player target = Bukkit.getPlayerExact(context.arg(0));
     if (target == null) {
       context.send("general.offline-player", "player", context.arg(0));
       return;
@@ -514,14 +461,11 @@ public final class SettingsModule extends AbstractModule implements Listener {
     String roleId = primaryRole == null ? "member" : primaryRole.id();
     String mmColor =
         plugin.config().getString("settings.role-colors." + roleId, roleColor(primaryRole));
-    if (source.isOp() && primaryRole != Role.LEADER && primaryRole != Role.CO_OWNER) {
+    if (source.isOp() && primaryRole != Role.LEADER) {
       mmColor = "red";
     }
     String messageColor = plugin.config().getString("settings.message-colors." + roleId, "white");
     String tag = plugin.config().getString("settings.role-tags." + roleId, "");
-    if (tag.isBlank() && primaryRole != null && primaryRole != Role.MEMBER) {
-      tag = roleConfig.prefix(primaryRole);
-    }
     String displayName = playerName;
 
     // Per-player overrides live under settings.custom-chat.<name> so the owner's tag is data,
@@ -612,12 +556,11 @@ public final class SettingsModule extends AbstractModule implements Listener {
   private String roleColor(Role role) {
     return switch (role != null ? role.id() : "") {
       case "leader" -> "gold";
-      case "co_owner" -> "light_purple";
+      case "co_owner", "media" -> "light_purple";
       case "admin" -> "red";
       case "moderator" -> "blue";
       case "clan_leader" -> "aqua";
       case "helper" -> "green";
-      case "media" -> "light_purple";
       default -> "white";
     };
   }

@@ -1,6 +1,7 @@
 package com.fracturedsmp.modules.kits;
 
 import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.ui.GuiLayout;
 import com.fracturedsmp.core.ui.PaginatedMenu;
 import com.fracturedsmp.economy.EconomyMath;
 import com.fracturedsmp.util.ItemBuilder;
@@ -11,16 +12,17 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.ItemStack;
 
-/** Kit browser; the status line reflects cooldown and one-time state. */
+/** Kit browser; left-click claims, right-click previews all kit items. */
 public final class KitsMenu extends PaginatedMenu<Kit> {
   private final KitService kits;
   private Map<String, KitService.Usage> usage = Map.of();
   private Player viewer;
 
   public KitsMenu(FracturedSMPPlugin plugin, KitService kits) {
-    super(plugin, plugin.messages().get("kits.menu-title"));
+    super(plugin, new GuiLayout(plugin, "kits"), plugin.messages().get("kits.menu-title"));
     this.kits = kits;
   }
 
@@ -62,16 +64,18 @@ public final class KitsMenu extends PaginatedMenu<Kit> {
       status = plugin.messages().get("kits.status-ready");
     }
     List<Component> lore =
-        plugin
-            .messages()
-            .getList(
-                "kits.entry-lore",
-                "cost",
-                plugin.config().formatMoney(kit.costCents()),
-                "cooldown",
-                formatCooldown(kit.cooldownMillis()),
-                "status",
-                status);
+        new ArrayList<>(
+            plugin
+                .messages()
+                .getList(
+                    "kits.entry-lore",
+                    "cost",
+                    plugin.config().formatMoney(kit.costCents()),
+                    "cooldown",
+                    formatCooldown(kit.cooldownMillis()),
+                    "status",
+                    status));
+    lore.add(plugin.messages().get("kits.preview-hint"));
     return new ItemBuilder(kit.icon())
         .name(com.fracturedsmp.util.Text.parse(kit.display()))
         .lore(lore)
@@ -79,7 +83,7 @@ public final class KitsMenu extends PaginatedMenu<Kit> {
         .build();
   }
 
-  private String formatCooldown(long millis) {
+  static String formatCooldown(long millis) {
     if (millis <= 0) {
       return "None";
     }
@@ -87,7 +91,30 @@ public final class KitsMenu extends PaginatedMenu<Kit> {
   }
 
   @Override
+  protected void onEntryClick(Player player, Kit entry, ClickType clickType) {
+    if (clickType == ClickType.RIGHT || clickType == ClickType.SHIFT_RIGHT) {
+      new KitPreviewMenu(plugin, kits, entry, player).open(player);
+      return;
+    }
+    onEntryClick(player, entry);
+  }
+
+  @Override
   protected void onEntryClick(Player player, Kit entry) {
+    claimKit(
+        plugin,
+        kits,
+        player,
+        entry,
+        () -> {
+          if (isViewing(player)) {
+            refresh(player);
+          }
+        });
+  }
+
+  static void claimKit(
+      FracturedSMPPlugin plugin, KitService kits, Player player, Kit entry, Runnable onSuccess) {
     kits.claim(player, entry.id())
         .whenComplete(
             (result, error) ->
@@ -95,29 +122,29 @@ public final class KitsMenu extends PaginatedMenu<Kit> {
                     .scheduler()
                     .sync(
                         () -> {
-                          if (error != null) {
-                            plugin.messages().send(player, "general.error");
+                          if (!player.isOnline()) {
+                            return;
+                          }
+                          if (error != null || result == null) {
+                            plugin.feedback().error(player, "general.error");
                             return;
                           }
                           switch (result.status()) {
                             case SUCCESS -> {
-                              plugin.messages().send(player, "kits.claimed", "kit", entry.id());
-                              plugin
-                                  .feedback()
-                                  .sound(
-                                      player,
-                                      com.fracturedsmp.core.config.SoundProfile.Event.SUCCESS);
+                              plugin.feedback().success(player, "kits.claimed", "kit", entry.id());
                               kits.deliver(player, result);
-                              refresh(player);
+                              if (onSuccess != null) {
+                                onSuccess.run();
+                              }
                             }
                             case NO_PERMISSION ->
-                                plugin.messages().send(player, "kits.no-permission");
+                                plugin.feedback().error(player, "kits.no-permission");
                             case ONE_TIME ->
-                                plugin.messages().send(player, "kits.one-time", "kit", entry.id());
+                                plugin.feedback().error(player, "kits.one-time", "kit", entry.id());
                             case COOLDOWN ->
                                 plugin
-                                    .messages()
-                                    .send(
+                                    .feedback()
+                                    .error(
                                         player,
                                         "kits.cooldown",
                                         "kit",
@@ -126,8 +153,8 @@ public final class KitsMenu extends PaginatedMenu<Kit> {
                                         TimeUtil.formatDuration(result.remainingMillis()));
                             case INSUFFICIENT_FUNDS ->
                                 plugin
-                                    .messages()
-                                    .send(
+                                    .feedback()
+                                    .error(
                                         player,
                                         "general.not-enough-money",
                                         "amount",
@@ -139,7 +166,17 @@ public final class KitsMenu extends PaginatedMenu<Kit> {
                                                 plugin
                                                     .economy()
                                                     .cachedBalance(player.getUniqueId())));
-                            default -> plugin.messages().send(player, "general.error");
+                            case PLAYTIME ->
+                                plugin
+                                    .feedback()
+                                    .error(
+                                        player,
+                                        "general.playtime-required",
+                                        "minutes",
+                                        plugin
+                                            .config()
+                                            .getInt("economy.anti-alt.min-playtime-minutes", 10));
+                            default -> plugin.feedback().error(player, "general.error");
                           }
                         }));
   }

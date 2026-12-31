@@ -339,7 +339,8 @@ public final class PlayerService implements PlayerDirectory {
             connection -> {
               try (PreparedStatement statement =
                   connection.prepareStatement(
-                      "UPDATE players SET playtime_seconds = playtime_seconds + ? WHERE uuid = ?")) {
+                      "UPDATE players SET playtime_seconds = playtime_seconds + ? WHERE uuid ="
+                          + " ?")) {
                 statement.setLong(1, delta);
                 statement.setString(2, uuid.toString());
                 statement.executeUpdate();
@@ -423,6 +424,96 @@ public final class PlayerService implements PlayerDirectory {
               return Optional.of(UUID.fromString(result.getString("uuid")));
             }
           }
+        });
+  }
+
+  /** Every stored account name equal to {@code name} ignoring case, newest first. */
+  public CompletableFuture<java.util.List<String>> findNamesIgnoringCase(String name) {
+    return storage.query(
+        connection -> {
+          java.util.List<String> names = new java.util.ArrayList<>();
+          try (PreparedStatement statement =
+              connection.prepareStatement(
+                  "SELECT name FROM players WHERE LOWER(name) = LOWER(?) "
+                      + "ORDER BY last_seen DESC")) {
+            statement.setString(1, name);
+            try (ResultSet result = statement.executeQuery()) {
+              while (result.next()) {
+                names.add(result.getString("name"));
+              }
+            }
+          }
+          return names;
+        });
+  }
+
+  /** Distinct accounts that connected from this IP, excluding the given account. */
+  public CompletableFuture<Integer> accountsOnIp(String ip, UUID exclude) {
+    return storage.query(
+        connection -> {
+          try (PreparedStatement statement =
+              connection.prepareStatement(
+                  "SELECT COUNT(DISTINCT uuid) FROM player_ips WHERE ip = ? AND uuid <> ?")) {
+            statement.setString(1, ip);
+            statement.setString(2, exclude.toString());
+            try (ResultSet result = statement.executeQuery()) {
+              return result.next() ? result.getInt(1) : 0;
+            }
+          }
+        });
+  }
+
+  /** Records that an account connected from an IP, for the anti-alt account limit. */
+  public CompletableFuture<Void> recordIp(UUID uuid, String ip) {
+    long now = System.currentTimeMillis();
+    return storage.execute(
+        connection -> {
+          int updated;
+          try (PreparedStatement statement =
+              connection.prepareStatement(
+                  "UPDATE player_ips SET last_seen = ? WHERE uuid = ? AND ip = ?")) {
+            statement.setLong(1, now);
+            statement.setString(2, uuid.toString());
+            statement.setString(3, ip);
+            updated = statement.executeUpdate();
+          }
+          if (updated > 0) {
+            return;
+          }
+          try (PreparedStatement statement =
+              connection.prepareStatement(
+                  "INSERT INTO player_ips (uuid, ip, last_seen) VALUES (?, ?, ?)")) {
+            statement.setString(1, uuid.toString());
+            statement.setString(2, ip);
+            statement.setLong(3, now);
+            statement.executeUpdate();
+          } catch (java.sql.SQLException exception) {
+            String state = exception.getSQLState();
+            if (state == null || !state.startsWith("23")) {
+              throw exception;
+            }
+          }
+        });
+  }
+
+  @Override
+  public CompletableFuture<Optional<UUID>> findByExactName(String name) {
+    return storage.query(
+        connection -> {
+          try (PreparedStatement statement =
+              connection.prepareStatement(
+                  "SELECT uuid, name FROM players WHERE LOWER(name) = LOWER(?) "
+                      + "ORDER BY last_seen DESC")) {
+            statement.setString(1, name);
+            try (ResultSet result = statement.executeQuery()) {
+              while (result.next()) {
+                if (name.equals(result.getString("name"))) {
+                  return Optional.of(UUID.fromString(result.getString("uuid")));
+                }
+              }
+            }
+          }
+          return Optional.<UUID>empty();
         });
   }
 

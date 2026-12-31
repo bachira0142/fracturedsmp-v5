@@ -1,13 +1,13 @@
 package com.fracturedsmp.modules.homes;
 
 import com.fracturedsmp.FracturedSMPPlugin;
-import com.fracturedsmp.core.config.SoundProfile;
 import com.fracturedsmp.core.permission.PermissionNodes;
 import com.fracturedsmp.core.ui.GuiLayout;
 import com.fracturedsmp.core.ui.GuiTheme;
 import com.fracturedsmp.core.ui.PaginatedMenu;
 import com.fracturedsmp.util.ItemBuilder;
 import com.fracturedsmp.util.TeleportWarmup;
+import com.fracturedsmp.util.Text;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.Location;
@@ -23,10 +23,10 @@ public final class HomesMenu extends PaginatedMenu<HomeService.Home> {
   private final int createSlot;
 
   public HomesMenu(FracturedSMPPlugin plugin, HomeService homes, HomesModule module) {
-    super(plugin, new GuiLayout(plugin, "homes").title(plugin.messages().raw("homes.menu-title")));
+    super(plugin, new GuiLayout(plugin, "homes"), plugin.messages().get("homes.menu-title"));
     this.homes = homes;
     this.module = module;
-    this.layout = new GuiLayout(plugin, "homes");
+    this.layout = layout();
     this.createSlot = layout.slot("create", 46);
   }
 
@@ -68,7 +68,6 @@ public final class HomesMenu extends PaginatedMenu<HomeService.Home> {
 
   @Override
   protected void onEntryClick(Player player, HomeService.Home home) {
-    plugin.feedback().sound(player, com.fracturedsmp.core.config.SoundProfile.Event.CLICK);
     teleport(player, home);
   }
 
@@ -83,28 +82,28 @@ public final class HomesMenu extends PaginatedMenu<HomeService.Home> {
 
   @Override
   protected void decoratePage(Player player) {
-    if (plugin.permissions().has(player, PermissionNodes.HOMES_SET)) {
+    if (plugin.permissions().has(player, PermissionNodes.HOMES_SET)
+        && layout.isButtonEnabled("create")) {
       set(
           createSlot,
-          new ItemBuilder(layout.buttonMaterial("create", Material.LIME_WOOL))
-              .name(plugin.messages().get("homes.create-name"))
-              .lore(plugin.messages().getList("homes.create-lore"))
-              .hideAll()
-              .build());
+          layout.button(
+              "create",
+              Material.LIME_WOOL,
+              plugin.messages().get("homes.create-name"),
+              plugin.messages().getList("homes.create-lore")));
     } else {
-      set(createSlot, GuiTheme.border().clone());
+      set(createSlot, GuiTheme.border(GuiTheme.borderMaterial(this)).clone());
     }
   }
 
   @Override
   protected void onCustomClick(Player player, int slot, ClickType clickType) {
-    if (slot != createSlot) {
+    if (slot != createSlot || !layout.isButtonEnabled("create")) {
       return;
     }
     if (!plugin.permissions().has(player, PermissionNodes.HOMES_SET)) {
       return;
     }
-    plugin.feedback().sound(player, SoundProfile.Event.CLICK);
     plugin
         .chatInput()
         .prompt(
@@ -115,13 +114,16 @@ public final class HomesMenu extends PaginatedMenu<HomeService.Home> {
   }
 
   private void createHome(Player player, String raw) {
-    int maxLength = plugin.config().getInt("security.sanitize.max-identifier-length", 24);
-    if (!com.fracturedsmp.util.Text.isValidIdentifier(raw, maxLength)) {
-      plugin.messages().send(player, "homes.invalid-name", "max", maxLength);
-      plugin.feedback().sound(player, SoundProfile.Event.ERROR);
+    int max = plugin.config().getInt("security.sanitize.max-identifier-length", 24);
+    if (!Text.isValidIdentifier(raw, max)) {
+      plugin.feedback().error(player, "homes.invalid-name", "max", max);
       return;
     }
-    String name = raw.toLowerCase(java.util.Locale.ROOT);
+    String name = Text.sanitizeIdentifier(raw, max);
+    if (name.isEmpty()) {
+      plugin.feedback().error(player, "homes.invalid-name", "max", max);
+      return;
+    }
     int limit = homes.limitFor(player);
     homes
         .save(player.getUniqueId(), name, player.getLocation(), limit)
@@ -131,25 +133,29 @@ public final class HomesMenu extends PaginatedMenu<HomeService.Home> {
                     .scheduler()
                     .sync(
                         () -> {
+                          if (!player.isOnline()) {
+                            return;
+                          }
                           if (error != null) {
-                            plugin.messages().send(player, "general.error");
+                            plugin.feedback().error(player, "general.error");
                             return;
                           }
                           if (result == HomeService.SaveResult.LIMIT_REACHED) {
-                            plugin.messages().send(player, "homes.limit", "limit", limit);
+                            plugin.feedback().error(player, "homes.limit", "limit", limit);
                             return;
                           }
                           module.rememberHome(player.getUniqueId(), name);
-                          plugin.messages().send(player, "homes.set", "name", name);
-                          plugin.feedback().sound(player, SoundProfile.Event.SUCCESS);
-                          refresh(player);
+                          plugin.feedback().success(player, "homes.set", "name", name);
+                          if (isViewing(player)) {
+                            refresh(player);
+                          }
                         }));
   }
 
   private void teleport(Player player, HomeService.Home home) {
     Location location = homes.location(home);
     if (location == null) {
-      plugin.messages().send(player, "teleport.invalid-world");
+      plugin.feedback().error(player, "teleport.invalid-world");
       return;
     }
     plugin.messages().send(player, "homes.teleporting", "name", home.name());
@@ -176,23 +182,26 @@ public final class HomesMenu extends PaginatedMenu<HomeService.Home> {
                                 .scheduler()
                                 .sync(
                                     () -> {
+                                      if (!player.isOnline()) {
+                                        return;
+                                      }
                                       if (error != null) {
-                                        plugin.messages().send(player, "general.error");
+                                        plugin.feedback().error(player, "general.error");
                                         return;
                                       }
                                       if (Boolean.TRUE.equals(deleted)) {
                                         module.forgetHome(player.getUniqueId(), home.name());
                                         plugin
-                                            .messages()
-                                            .send(player, "homes.deleted", "name", home.name());
+                                            .feedback()
+                                            .success(player, "homes.deleted", "name", home.name());
+                                      } else {
                                         plugin
                                             .feedback()
-                                            .sound(
-                                                player,
-                                                com.fracturedsmp.core.config.SoundProfile.Event
-                                                    .SUCCESS);
+                                            .error(player, "homes.not-found", "name", home.name());
                                       }
-                                      refresh(player);
+                                      if (isViewing(player)) {
+                                        refresh(player);
+                                      }
                                     })));
   }
 }

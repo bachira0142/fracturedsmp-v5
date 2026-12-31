@@ -1,9 +1,10 @@
 # FracturedSMP
 
-A modular Paper 1.21.11 plugin suite for survival SMP servers: economy, auction house, buy orders,
-warps, homes, kits, shards, scoreboard, player settings, clans and clan wars, lobby and clan
-dimensions, chat moderation, world borders, lag protections, role nametags, staff roles, staff tools,
-an admin CLI and a security layer. One jar, modules toggled per server.
+FracturedSMP is a modular Paper 1.21.11 plugin for survival SMP servers. It includes economy,
+auction house, buy orders, sell GUI, warps, homes, kits, shards, scoreboard, player settings,
+clans and clan wars, lobby tools, chat moderation, world borders, lag protections, role
+nametags, staff tools, admin CLI, and a security layer. One jar, modules can be turned on or
+off per server.
 
 FracturedSMP is proprietary software. See [LICENSE](LICENSE).
 
@@ -11,108 +12,89 @@ FracturedSMP is proprietary software. See [LICENSE](LICENSE).
 
 - **Paper 1.21.11** (or a compatible 1.21.x Paper build)
 - **Java 21**
-- Optional: **LuckPerms** (soft dependency; role permissions are additive with LuckPerms)
+- Optional: **LuckPerms** and **LightBans** (soft dependencies)
 
-No Vault, no external economy plugin, no database server required for the default setup.
+No Vault, no external economy plugin, and no database server are required for the default setup.
 
-## Features
+## Main features
 
-### Economy
+### Economy and trading
 
-- Integer-cent balances; parsing supports `1000`, `1.5k`, `2M`, `$1,234.56`
-- `/balance`, `/pay`, `/baltop`, audited `/eco give|take|set|balance`
-- Every balance change goes through a ledger with a correlation id
-- Configurable payment limits, optional payment fee, starting balance
+- Integer-cent balances. Amount parsing supports `1000`, `1.5k`, `2M`, `$1,234.56`.
+- `/balance`, `/pay`, `/baltop`, and audited `/eco give|take|set|balance`.
+- Every balance change goes through a ledger with a correlation id.
+- Auction house: list items, browse/search, buy with confirmation, expiry, mailbox delivery.
+- Buy orders: escrowed orders, fill from inventory, cancel/expiry refunds.
+- Sell GUI: `/sell` opens a sell menu. Priced items are sold when the GUI closes. Unsold items are returned.
 
-### Auction House
+### Player systems
 
-- List held items with a price and optional listing fee
-- Browse by category, search by name, buy with a confirmation menu
-- Atomic checkout: buyer debit, seller credit, listing update and delivery row commit together
-- Expiry sweep returns unsold items to the seller's mailbox
-- Per-player listing limit, duration and price bounds are configurable
+- Password auth: `/register` and `/login`, hashed sessions (PBKDF2).
+- Warps with cost, cooldown, and warmup.
+- Homes with permission-based limits, home menu, and delete confirmation.
+- `/home` with no name opens the homes menu. `/home <name>` teleports.
+- Kits from `kits.yml` with cooldown, cost, permission, one-time flag, items, and enchantments.
+- Shards as a second audited currency.
+- Scoreboard, player settings, `/msg`, `/reply`, `/tpa`, `/tpaccept`, `/tpdeny`.
+- `/menu` hub links shop, sell, auction, homes, warps, kits, clans and settings.
+- Daily login streak, first-day quests, playtime rewards, `/top kills|playtime` leaderboards, first-join welcome and auction sold summary.
+- Fracture theme in `theme.yml`: `<brand>`, `<accent>`, `<money>`, `<good>`, `<bad>`, `<muted>` tags recolour all text, scoreboard and GUI files.
 
-### Player Authentication
+### Clans and world control
 
-- Password-based authentication with /register and /login
-- Hashed sessions (PBKDF2) persist across quit/rejoin
-- Startup grace period; authenticating in-game loads default settings
+- Clans, ranks, clan homes, clan chat, clan wars, and clan selection flow.
+- Lobby world, join spawn, protections, and staff bypass.
+- Role nametags and tab list prefixes/suffixes.
+- World borders, global PvP toggle, maintenance mode, lag protections.
 
-### Buy Orders
+### Staff and security
 
-- Escrowed buy orders: the buyer's money is reserved up front
-- Other players fill orders from their inventory and are paid atomically
-- Cancel and expiry refund remaining escrow
-- Per-player order limit and duration are configurable
-
-### Warps, Homes, Kits, Shards
-
-- Public warps with cost, cooldown and warmup; create/delete restricted to staff
-- Per-player homes with permission-based limits and a delete confirmation
-- `kits.yml` kits with cooldown, cost, permission, one-time flag, items and enchantments
-- Shards as a second audited currency, with safe player-to-player transfers and admin tools
-
-### Scoreboard and Settings
-
-- Per-player sidebar capped at one refresh per second, changed lines only
-- Toggle scoreboard, sounds, private messages, teleport requests, auction notifications and chat
-- `/msg`, `/reply`, `/tpa`, `/tpaccept`, `/tpdeny` built in
-
-### Staff, Roles and Server Control
-
-- Roles: `leader`, `admin`, `clan_leader` and `member`, stored in the database
-- `/role` is leader-only; role permission sets live in `roles.yml`
-- Optional LuckPerms union; staff commands are hidden from tab completion without permission
-- `/staffmenu`, freeze, vanish, gamemode cycling, broadcast, TPS/MSPT, `/lagreport`, maintenance mode
-- Confirmation GUIs for irreversible actions
-
-### Security
-
-- Atomic transactions with correlation ids and a full ledger
-- Per-player command, pay, auction and chat rate limits
-- Audit log (`/audit`), high-value and balance-spike alerts, suspicious-item checks
-- Frozen players cannot use commands or move (configurable allow-list)
-- Input sanitization; user text is escaped before MiniMessage rendering
-- `.env.example` documents external secret names; no secrets are committed
+- Roles: `leader`, `admin`, `clan_leader`, `member`.
+- Staff tools: freeze, vanish, gamemode, teleport, fly/heal/feed, broadcast, TPS/MSPT, lag report, staff menu.
+- Admin CLI: `/fs ...` (alias `/fractured`), works in console and in game.
+- Security: transactions, audit log, rate limits, freeze checks, input checks, confirmation menus.
 
 ## Installation
 
 1. Install **Java 21** and a **Paper 1.21.11** server.
-2. Put `FracturedSMP-3.2.0.jar` into `plugins/`.
-3. Start the server once. The plugin creates its files in `plugins/FracturedSMP/`:
-   `config.yml`, `clans.yml`, `dimensions.yml`, `lobby.yml`, `chat.yml`, `combat.yml`,
-   `borders.yml`, `performance.yml`, `messages.yml`, `sounds.yml`, `roles.yml`, `modules.yml`,
-   `kits.yml`, `scoreboard.yml`, `colours.yml`, `auth.yml`.
+2. Put `FracturedSMP-4.0.0.jar` into `plugins/`.
+3. Start the server once. The plugin creates files in `plugins/FracturedSMP/`:
+   `config.yml`, `messages.yml`, `theme.yml`, `roles.yml`, `kits.yml`, `auth.yml`, `lobby.yml`,
+   `scoreboard.yml`, `clans.yml`, `dimensions.yml`, `sell.yml`, and the `GUI/` folder with one
+   editable layout file per menu.
    The database is created at `fracturedsmp/fracturedsmp.db` (server folder, outside `plugins/`).
-4. Edit the files, then run `/fs reload` in the console or `/corereload` in game.
-   See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for every setting and colour.
-5. Give roles: add player names under `roles.leader.players` or `roles.admin.players` in
-   `roles.yml`, or use `/role add <player> <role>` as the leader. Only one leader is allowed.
-   Every player who is not listed as leader or admin is a member automatically.
+4. Edit the files, then run `/fs reload` in console or `/corereload` in game.
+   Existing values, unknown keys and comments are preserved; new default keys are added
+   automatically with a timestamped backup in `plugins/FracturedSMP/backups/` (GUI files are
+   backed up in `backups/GUI/`). Do not delete `plugins/FracturedSMP/` when upgrading.
+   See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for settings.
+5. Give roles: add staff UUIDs under `uuids` in `roles.yml` (look up a UUID with `/uuid <player>`), or use `/role add <player> <role>` as the leader. `players` name entries still work.
+   Only one leader is allowed. Players not listed as leader/admin are members.
 
-For a clean first setup, stop the server while editing module switches, then start it again. The
-plugin can also enable/disable modules on `/corereload`.
+For a clean first setup, stop the server before editing module switches, then start it again.
 
 ## Module switches
 
-The authoritative switch is `config.yml -> modules.<id>.enabled`. `modules.yml` is a readable
-manifest that documents the shipped modules; it is not a second switch.
+The only switch is `config.yml -> modules.<id>.enabled`.
 
 | Module | Default | Purpose |
 | --- | --- | --- |
-| `auth` | on | Player authentication with hashed sessions |
+| `auth` | on | Player registration/login and sessions |
 | `economy` | on | Balances, pay, baltop, admin economy |
 | `auctionhouse` | on | Player listings and purchases |
 | `orders` | on | Escrowed player buy orders |
+| `sell` | on | Sell GUI for priced items |
 | `warps` | on | Public warps |
 | `homes` | on | Player homes |
 | `kits` | on | Cooldown/cost gated kits |
 | `shards` | on | Secondary currency |
 | `scoreboard` | on | Per-player sidebar |
 | `settings` | on | Player toggles, messaging, TPA |
-| `lobby` | on | Lobby world, join spawn, protections and staff bypass |
-| `nametags` | on | Role prefix, icon, colour and suffix on heads and tab |
-| `clans` | on | Clans, ranks, homes and clan wars |
+| `clans` | on | Clans, ranks, homes, wars |
+| `lobby` | on | Lobby world, join spawn, protections |
+| `menu` | on | `/menu` hub and locked lobby hotbar item |
+| `retention` | on | Daily streak, first-day quests, playtime rewards, `/top` |
+| `nametags` | on | Role prefix/suffix/colour on names and tab |
 | `servercontrol` | on | Staff tools and maintenance |
 
 ## Commands
@@ -125,47 +107,50 @@ Public player permissions default to `true`; staff permissions default to `false
 | Command | Permission | Description |
 | --- | --- | --- |
 | `/corereload` (`/fsreload`) | `fractured.core.reload` | Reload configs and modules |
-| `/role add\|remove\|list` | `fractured.role.manage` | Leader-only role management (writes `roles.yml`) |
-| `/fs <status\|version\|reload\|modules\|module\|maintenance\|roles\|storage\|broadcast>` (`/fractured`) | `fractured.admin` | Admin CLI, works from console and in game. `fs reload` works from console. |
+| `/role add\|remove\|list` | `fractured.role.manage` | Leader-only role management |
+| `/uuid <player>` | `fractured.uuid.lookup` | Look up a player UUID (in game or console) |
+| `/fs <status\|version\|reload\|modules\|module\|maintenance\|roles\|storage\|broadcast>` (`/fractured`) | `fractured.admin` | Admin CLI |
 | `/lobby`, `/setlobby` | `fractured.lobby.use`, `fractured.lobby.admin` | Lobby teleport and spawn |
-| `/rtp` | `fractured.clan.rtp` | Random teleport in your clan dimension or current world |
+| `/rtp` | `fractured.clan.rtp` | Random teleport |
 | `/border <overworld\|nether\|end> <expand\|decrease\|reset> [blocks]` | `fractured.border.admin` | World border control |
 | `/pvp <on\|off\|status>` | `fractured.pvp.admin` | Global PvP toggle |
 | `/leader totem [player]` | `fractured.leader.totem` | Give the clan leader totem |
-| `/mute <player> [minutes] [reason]`, `/unmute <player>` | `fractured.chat.mute` | Chat moderation |
-| `/clan ... war declare\|status\|surrender` | `fractured.clan.use` | Clan wars |
-| `/clanwars` (`/clanwar`) | `fractured.clan.use` | Clan wars menu; leaders accept war declarations here |
 | `/audit [page\|player <name> <page>]` | `fractured.audit.view` | View the audit log |
 | `/mailbox` (`/collect`, `/claims`) | `fractured.mailbox.use` | Collect deliveries |
+| `/menu` | `fractured.menu.use` | Open the player menu hub |
+| `/top <kills\|playtime>` | `fractured.top.use` | Leaderboards |
 
 ### Economy and trading
 
 | Command | Permission | Description |
 | --- | --- | --- |
 | `/register <password> <password>` | `fractured.auth.register` | Register an account |
-| `/login <password>` | `fractured.auth.login` | Log in with your password |
+| `/login <password>` | `fractured.auth.login` | Log in |
 | `/balance [player]` (`/bal`, `/money`) | `fractured.economy.balance` | Show a balance |
 | `/pay <player> <amount>` | `fractured.economy.pay` | Pay another player |
 | `/baltop [page]` | `fractured.economy.baltop` | Richest players |
 | `/eco give\|take\|set <player> <amount>`, `/eco balance <player>` | `fractured.economy.admin` | Admin balance changes |
-| `/ah [sell <price>\|search [query]\|collect]` | `fractured.auction.use` | Auction house, most expensive first |
+| `/ah [sell <price>\|search [query]\|collect]` | `fractured.auction.use` | Auction house |
 | `/orders [create <price> [amount]\|cancel <id>]` | `fractured.orders.use` | Buy orders |
+| `/sell` | `fractured.sell.use` | Open sell GUI; priced items sell on close |
 | `/shards [pay\|give\|take\|set ...]` | `fractured.shards.use` / `fractured.shards.admin` | Shard balance and transfers |
 
-### Warps, homes and kits
+### Warps, homes, kits, clans
 
 | Command | Permission | Description |
 | --- | --- | --- |
-| `/warp [name\|create <name> [cost]\|delete <name>\|list]` (`/warps`) | `fractured.warps.use`; create/delete need `fractured.warps.create` / `fractured.warps.delete` | Warps |
+| `/warp [name\|create <name> [cost]\|delete <name>\|list]` (`/warps`) | `fractured.warps.use` (+ create/delete perms) | Warps |
 | `/sethome [name]` | `fractured.homes.set` | Set a home |
-| `/home [name]` | `fractured.homes.use` | Teleport home |
+| `/home [name]` | `fractured.homes.use` | Teleport home, or open homes menu with no name |
 | `/delhome [name]` | `fractured.homes.use` | Delete a home |
 | `/homes` | `fractured.homes.use` | Homes menu |
-| `/kit [name]` (`/kits`) | `fractured.kits.use` plus per-kit permission | Kits |
+| `/kit [name]` (`/kits`) | `fractured.kits.use` | Kits |
 | `/settings` | `fractured.settings.use` | Player settings |
 | `/msg`, `/reply`, `/tpa`, `/tpaccept`, `/tpdeny` | `fractured.settings.msg` / `fractured.teleport.request` | Messaging and teleports |
+| `/clan ...` (`/clans`) | `fractured.clan.*` | Clans, ranks, homes, chat, capital, war; `/clan` alone opens the clan menu |
+| `/clanwars` (`/clanwar`) | `fractured.clan.use` | Clan wars menu |
 
-Home limits are granted by `homes.limit.3`, `homes.limit.5` and `homes.limit.10`; the highest wins.
+Home limits are granted by `homes.limit.3`, `homes.limit.5`, and `homes.limit.10`; the highest wins.
 
 ### Staff
 
@@ -174,99 +159,62 @@ Home limits are granted by `homes.limit.3`, `homes.limit.5` and `homes.limit.10`
 | `/staffmenu` (`/sm`) | `fractured.staff.menu` | Staff control panel |
 | `/freeze <player> [reason]` | `fractured.staff.freeze` | Freeze/unfreeze |
 | `/vanish [on\|off]` (`/v`) | `fractured.staff.vanish` | Vanish toggle |
-| `/gm <mode> [player]` (`/gamemode`) | `fractured.staff.gamemode` (+ `.others`) | Gamemode with tab completion |
+| `/gm <mode> [player]` (`/gamemode`) | `fractured.staff.gamemode` (+ `.others`) | Gamemode |
 | `/tp <target\|player> [target]`, `/tphere <player>` | `fractured.staff.teleport` | Staff teleport |
 | `/fly [player]`, `/heal [player]`, `/feed [player]` | `fractured.staff.fly` / `.heal` / `.feed` | Staff utilities |
 | `/broadcast [-s] <message>` (`/bc`, `/alert`) | `fractured.staff.broadcast` | Broadcast |
 | `/tps`, `/mspt` | `fractured.staff.tps` / `fractured.staff.mspt` | Server metrics |
-| `/lagreport` | `fractured.staff.lagreport` | Write a diagnostic report |
+| `/lagreport` | `fractured.staff.lagreport` | Diagnostic report |
 | `/serverstatus` (`/status`) | `fractured.staff.status` | Status menu |
 | `/maintenance <on\|off\|status>` | `fractured.staff.maintenance` | Maintenance mode |
 
-Staff commands are filtered from tab completion unless the sender has the node. Players with
-`fractured.staff` and the relevant node see them.
-
-## Roles
-
-There are four roles: `leader`, `admin`, `clan_leader` and `member`. Type any player name under a role's
-`players:` list in `roles.yml` to give that role. `roles.yml` is applied on startup, on
-`/corereload` and when a player joins. Every unlisted player is a member. Role prefix, suffix and
-colour in `roles.yml` are used for nametags and the tab list. `/role add <player> <role>` also
-writes to `roles.yml`. Public player permissions are always granted; LuckPerms permissions are
-unioned in when the plugin is installed.
-
 ## Data and backups
 
-- Default storage: SQLite at `fracturedsmp/fracturedsmp.db` in the server folder (outside
-  `plugins/`), so replacing the plugin on updates cannot delete it. Old databases in
-  `plugins/FracturedSMP/` are moved automatically once.
-- WAL is enabled; back up the database together with any `-wal`/`-shm` files, or stop the server
-  before copying
-- All balances, homes, warps, listings, orders, stock, kit usage, transactions, audit rows,
-  clans, clan homes, clan capitals, clan wars and the lobby spawn live in this database
-- MySQL is available through `storage.type: mysql`; SQLite is the default and recommended for one server
+- Default storage: SQLite at `fracturedsmp/fracturedsmp.db` in the server folder (outside `plugins/`).
+- WAL is enabled. Back up the `.db`, `-wal`, and `-shm` files together, or stop the server before copying.
+- Main game data is stored in the database. Config files are versioned with `config-version`; upgrades
+  keep user values, unknown keys and comments, back up changed files in
+  `plugins/FracturedSMP/backups/` (GUI files in `backups/GUI/`) as timestamped copies, and write
+  atomically. Invalid YAML is never overwritten and the problem is logged with the exact error.
+  Complete files are not rewritten on startup, so replacing the JAR does not reset `config.yml`,
+  `scoreboard.yml` or other customized files.
+- Legacy `lobbybeautify.yml` and legacy `lobbybeautify` config sections are backed up and removed
+  automatically on startup.
+- MySQL is available through `storage.type: mysql`; SQLite is the default for one server.
 
 ## Building from source
 
 ```bash
 export JAVA_HOME=/path/to/jdk-21
-./gradlew build          # compile, unit tests, checkstyle, shaded jar
-./gradlew releaseJar     # copy the shaded jar to build/release/
+./gradlew build          # compile, tests, checkstyle, shaded jar
 ./gradlew spotlessApply  # apply Google Java Format
 ```
 
 Outputs:
 
-- `build/libs/FracturedSMP-3.2.0.jar` — shaded, production jar (SQLite driver included)
-- `build/libs/FracturedSMP-3.2.0-plain.jar` — plain jar, not for deployment
-
-The build requires the Paper API snapshot and pulls the SQLite JDBC driver from Maven Central.
+- `build/libs/FracturedSMP-4.0.0.jar` - shaded jar
+- `build/libs/FracturedSMP-4.0.0-plain.jar` - plain jar, not for deployment
 
 ## CI and releases
 
-`.github/workflows/build.yml` builds and tests every push and pull request. Pushing a tag such as
-`v3.2.0` (or publishing a GitHub Release) runs the same build and attaches
-the shaded `FracturedSMP-3.2.0.jar` to the Release.
+`.github/workflows/build.yml` builds and tests pushes and pull requests. Pushing a tag such as
+`v4.0.0` (or publishing a GitHub Release) builds and attaches the shaded jar to the Release.
 
 ```bash
-git tag v3.2.0
-git push origin v3.2.0
+git tag v4.0.0
+git push origin v4.0.0
 ```
 
-## Performance and security notes
+## Docs
 
-- Runtime database work runs on the storage worker, never on the main thread
-- Player data is loaded during `AsyncPlayerPreLoginEvent` and cached
-- Scoreboard refreshes at most once per second and only updates changed lines
-- The ledger and every multi-row operation use storage transactions with correlation ids
-- Shop, auction and order prices are always resolved server-side; client input is never trusted
+- [docs/CONFIGURATION.md](docs/CONFIGURATION.md) - config files and settings
+- [docs/DECISIONS.md](docs/DECISIONS.md) - architecture decisions and limits
+- [docs/PERFORMANCE.md](docs/PERFORMANCE.md) - performance notes
+- [TEST.md](TEST.md) - manual test checklist
 
-See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for the design and measurement guide, and
-[docs/DECISIONS.md](docs/DECISIONS.md) for the architecture decisions and known limits.
+## Known limits
 
-## Project layout
-
-```text
-src/main/java/com/fracturedsmp/
-  core/        config, storage services, roles, commands, UI, security, mailbox, teleport
-  economy/     balance service and money math
-  modules/     auction, orders, warps, homes, kits, shards, scoreboard,
-               settings, clans, lobby, nametags, servercontrol
-  storage/     StorageProvider, SQLite, ledger, schema
-  util/        text, money, time, items, scheduler, rate limiting, timings
-src/main/resources/   default configs and plugin.yml
-src/test/java/        pure unit tests
-docs/                 configuration guide, decisions and performance notes
-```
-
-## Known limits in 3.2.0
-
-- Clan wars need a leader in both clans to declare and accept in `/clanwars`.
-- `/lagreport` is a diagnostic snapshot, not a profiler; use spark for deep stack traces
-- The plugin targets Paper 1.21.11 specifically
-- No Vault bridge; the built-in economy is authoritative
-
-## License
-
-Copyright (c) 2026 Vsad Laboratories. All rights reserved. FracturedSMP is proprietary software;
-see [LICENSE](LICENSE). Third-party dependencies remain under their own licenses.
+- The plugin targets Paper 1.21.11 specifically.
+- No Vault bridge; the built-in economy is authoritative.
+- In-game checks on a live Paper server are still needed after code changes.
+- `/lagreport` is a diagnostic snapshot, not a profiler.

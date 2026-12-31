@@ -1,7 +1,9 @@
 package com.fracturedsmp.modules.auction;
 
 import com.fracturedsmp.FracturedSMPPlugin;
+import com.fracturedsmp.core.ui.GuiItems;
 import com.fracturedsmp.core.ui.GuiLayout;
+import com.fracturedsmp.core.ui.GuiTheme;
 import com.fracturedsmp.core.ui.PaginatedMenu;
 import com.fracturedsmp.util.ItemBuilder;
 import java.util.UUID;
@@ -14,15 +16,18 @@ import org.bukkit.inventory.ItemStack;
 
 /** Paginated auction browser with optional search, seller and status filters. */
 public final class AuctionBrowseMenu extends PaginatedMenu<AuctionService.Listing> {
+  private final GuiLayout layout;
   private final int searchSlot;
   private final int mineSlot;
+  private final int sortSlot;
   private final AuctionService auction;
   private final UUID seller;
   private final String status;
   private final String search;
+  private AuctionService.Sort sort;
 
   public AuctionBrowseMenu(FracturedSMPPlugin plugin, AuctionService auction, String search) {
-    this(plugin, auction, null, "ACTIVE", search);
+    this(plugin, auction, null, "ACTIVE", search, AuctionService.Sort.NEWEST);
   }
 
   public AuctionBrowseMenu(
@@ -31,14 +36,26 @@ public final class AuctionBrowseMenu extends PaginatedMenu<AuctionService.Listin
       UUID seller,
       String status,
       String search) {
-    super(plugin, titleFor(plugin, search, status));
-    GuiLayout layout = new GuiLayout(plugin, "auction");
-    this.searchSlot = layout.slot("search", 46);
-    this.mineSlot = layout.slot("mine", 47);
+    this(plugin, auction, seller, status, search, AuctionService.Sort.NEWEST);
+  }
+
+  public AuctionBrowseMenu(
+      FracturedSMPPlugin plugin,
+      AuctionService auction,
+      UUID seller,
+      String status,
+      String search,
+      AuctionService.Sort sort) {
+    super(plugin, new GuiLayout(plugin, "auction"), titleFor(plugin, search, status));
+    this.layout = layout();
+    this.searchSlot = layout.slot("search", 45);
+    this.mineSlot = layout.slot("mine", 53);
+    this.sortSlot = layout.slot("sort", 50);
     this.auction = auction;
     this.seller = seller;
     this.status = status;
     this.search = search;
+    this.sort = sort == null ? AuctionService.Sort.NEWEST : sort;
   }
 
   @Override
@@ -48,7 +65,7 @@ public final class AuctionBrowseMenu extends PaginatedMenu<AuctionService.Listin
     if (seller != null) {
       future = auction.browseBySeller(seller, status, page, pageSize);
     } else {
-      future = auction.browse(search, page, pageSize);
+      future = auction.browse(search, page, pageSize, sort);
     }
     return future.thenApply(result -> new PageData<>(result.entries(), result.totalPages()));
   }
@@ -68,18 +85,26 @@ public final class AuctionBrowseMenu extends PaginatedMenu<AuctionService.Listin
   protected void onEntryClick(Player player, AuctionService.Listing listing) {
     ItemStack item = listing.item();
     if (item == null) {
-      plugin.messages().send(player, "auction.not-found");
+      plugin.feedback().error(player, "auction.not-found");
       return;
     }
     if (seller != null && "ACTIVE".equalsIgnoreCase(status)) {
       plugin
           .confirmations()
-          .confirm(player, itemBuilder(plugin, listing).build(), () -> cancel(player, listing));
+          .confirm(
+              player,
+              itemBuilder(plugin, listing).build(),
+              () -> cancel(player, listing),
+              com.fracturedsmp.core.config.SoundProfile.Event.CLICK);
       return;
     }
     plugin
         .confirmations()
-        .confirm(player, itemBuilder(plugin, listing).build(), () -> buy(player, listing));
+        .confirm(
+            player,
+            itemBuilder(plugin, listing).build(),
+            () -> buy(player, listing),
+            com.fracturedsmp.core.config.SoundProfile.Event.PURCHASE);
   }
 
   private void cancel(Player player, AuctionService.Listing listing) {
@@ -91,53 +116,74 @@ public final class AuctionBrowseMenu extends PaginatedMenu<AuctionService.Listin
                     .scheduler()
                     .sync(
                         () -> {
-                          if (error != null || result.status() != AuctionService.Status.SUCCESS) {
-                            plugin.messages().send(player, "auction.not-found");
+                          if (!player.isOnline()) {
+                            return;
+                          }
+                          if (error != null
+                              || result == null
+                              || result.status() != AuctionService.Status.SUCCESS) {
+                            plugin.feedback().error(player, "general.error");
                             return;
                           }
                           plugin
-                              .messages()
-                              .send(
+                              .feedback()
+                              .success(
                                   player,
                                   "auction.cancelled",
                                   "item",
                                   result.itemName() == null ? "" : result.itemName());
                           plugin.mailbox().notifyPending(player);
-                          plugin
-                              .feedback()
-                              .sound(
-                                  player, com.fracturedsmp.core.config.SoundProfile.Event.SUCCESS);
-                          if (player.isOnline()) {
+                          if (isViewing(player)) {
                             refresh(player);
                           }
                         }));
   }
 
   @Override
+  protected ItemStack emptyItem(Player player) {
+    return GuiItems.item(plugin, Material.PAPER, "auction.empty");
+  }
+
+  @Override
   protected void decoratePage(Player player) {
-    GuiLayout layout = new GuiLayout(plugin, "auction");
-    set(
+    setButton(
         searchSlot,
-        new com.fracturedsmp.util.ItemBuilder(
-                layout.buttonMaterial("search", org.bukkit.Material.WRITABLE_BOOK))
-            .name(plugin.messages().get("auction.search-name"))
-            .lore(plugin.messages().getList("auction.search-lore"))
-            .hideAll()
-            .build());
-    set(
+        layout.button(
+            "search",
+            Material.WRITABLE_BOOK,
+            plugin.messages().get("auction.search-name"),
+            plugin.messages().getList("auction.search-lore")));
+    setButton(
         mineSlot,
-        new com.fracturedsmp.util.ItemBuilder(
-                layout.buttonMaterial("mine", org.bukkit.Material.BOOK))
-            .name(plugin.messages().get("auction.mine-name"))
-            .lore(plugin.messages().getList("auction.mine-lore"))
-            .hideAll()
-            .build());
+        layout.button(
+            "mine",
+            Material.BOOK,
+            plugin.messages().get("auction.mine-name"),
+            plugin.messages().getList("auction.mine-lore")));
+    setButton(
+        sortSlot,
+        layout.button(
+            "sort",
+            Material.HOPPER,
+            plugin.messages().get("auction.sort-name", "sort", sortLabel()),
+            plugin.messages().getList("auction.sort-lore", "sort", sortLabel())));
+  }
+
+  private String sortLabel() {
+    return switch (sort) {
+      case NEWEST -> plugin.messages().raw("auction.sort-newest");
+      case PRICE_HIGH -> plugin.messages().raw("auction.sort-price-high");
+      case PRICE_LOW -> plugin.messages().raw("auction.sort-price-low");
+    };
+  }
+
+  private void setButton(int slot, ItemStack button) {
+    set(slot, button == null ? GuiTheme.border(GuiTheme.borderMaterial(this)).clone() : button);
   }
 
   @Override
   protected void onCustomClick(Player player, int slot, ClickType clickType) {
-    if (slot == searchSlot) {
-      plugin.feedback().sound(player, com.fracturedsmp.core.config.SoundProfile.Event.CLICK);
+    if (slot == searchSlot && layout.isButtonEnabled("search")) {
       player.closeInventory();
       plugin
           .chatInput()
@@ -148,8 +194,7 @@ public final class AuctionBrowseMenu extends PaginatedMenu<AuctionService.Listin
               query -> new AuctionBrowseMenu(plugin, auction, query).open(player));
       return;
     }
-    if (slot == mineSlot) {
-      plugin.feedback().sound(player, com.fracturedsmp.core.config.SoundProfile.Event.CLICK);
+    if (slot == mineSlot && layout.isButtonEnabled("mine")) {
       new AuctionBrowseMenu(plugin, auction, player.getUniqueId(), "ACTIVE", null).open(player);
     }
   }
@@ -168,31 +213,33 @@ public final class AuctionBrowseMenu extends PaginatedMenu<AuctionService.Listin
                     .scheduler()
                     .sync(
                         () -> {
-                          if (error != null) {
+                          if (error != null || result == null) {
                             plugin
                                 .getLogger()
-                                .warning("Auction purchase failed: " + error.getMessage());
+                                .warning(
+                                    "Auction purchase failed: "
+                                        + (error == null ? "empty result" : error.getMessage()));
                             if (player.isOnline()) {
-                              plugin.messages().send(player, "general.error");
+                              plugin.feedback().error(player, "general.error");
                             }
                             return;
                           }
                           switch (result.status()) {
                             case NOT_FOUND -> {
                               if (player.isOnline()) {
-                                plugin.messages().send(player, "auction.not-found");
+                                plugin.feedback().error(player, "auction.not-found");
                               }
                             }
                             case OWN_LISTING -> {
                               if (player.isOnline()) {
-                                plugin.messages().send(player, "auction.own-listing");
+                                plugin.feedback().error(player, "auction.own-listing");
                               }
                             }
                             case INSUFFICIENT_FUNDS -> {
                               if (player.isOnline()) {
                                 plugin
-                                    .messages()
-                                    .send(
+                                    .feedback()
+                                    .error(
                                         player,
                                         "auction.not-enough",
                                         "price",
@@ -202,19 +249,14 @@ public final class AuctionBrowseMenu extends PaginatedMenu<AuctionService.Listin
                             case SUCCESS -> {
                               if (player.isOnline()) {
                                 plugin
-                                    .messages()
-                                    .send(
+                                    .feedback()
+                                    .purchase(
                                         player,
                                         "auction.bought",
                                         "item",
                                         listing.itemName(),
                                         "price",
                                         plugin.config().formatMoney(listing.priceCents()));
-                                plugin
-                                    .feedback()
-                                    .sound(
-                                        player,
-                                        com.fracturedsmp.core.config.SoundProfile.Event.PURCHASE);
                                 if (result.mailboxItem() != null) {
                                   plugin.mailbox().claimAndDeliver(player, result.mailboxItem());
                                 }
@@ -243,7 +285,7 @@ public final class AuctionBrowseMenu extends PaginatedMenu<AuctionService.Listin
                             }
                             default -> {
                               if (player.isOnline()) {
-                                plugin.messages().send(player, "general.error");
+                                plugin.feedback().error(player, "general.error");
                               }
                             }
                           }

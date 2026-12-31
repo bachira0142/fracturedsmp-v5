@@ -3,6 +3,7 @@ package com.fracturedsmp.modules.homes;
 import com.fracturedsmp.FracturedSMPPlugin;
 import com.fracturedsmp.core.command.CommandContext;
 import com.fracturedsmp.core.command.CommandSpec;
+import com.fracturedsmp.core.event.QuestProgressEvent;
 import com.fracturedsmp.core.module.AbstractModule;
 import com.fracturedsmp.core.module.ModuleInfo;
 import com.fracturedsmp.core.permission.PermissionNodes;
@@ -131,9 +132,7 @@ public final class HomesModule extends AbstractModule implements Listener {
       loadHomeNames(player.getUniqueId());
       return List.of();
     }
-    List<String> sorted = new ArrayList<>(names);
-    sorted.sort(String.CASE_INSENSITIVE_ORDER);
-    return sorted;
+    return new ArrayList<>(names);
   }
 
   private String name(CommandContext context) {
@@ -174,10 +173,18 @@ public final class HomesModule extends AbstractModule implements Listener {
                               .sound(
                                   context.player(),
                                   com.fracturedsmp.core.config.SoundProfile.Event.SUCCESS);
+                          plugin
+                              .eventBus()
+                              .publish(
+                                  new QuestProgressEvent(context.player().getUniqueId(), "home"));
                         }));
   }
 
   private void goHome(CommandContext context) {
+    if (context.argCount() == 0) {
+      new HomesMenu(plugin, homes, this).open(context.player());
+      return;
+    }
     String name = name(context);
     homes
         .find(context.player().getUniqueId(), name)

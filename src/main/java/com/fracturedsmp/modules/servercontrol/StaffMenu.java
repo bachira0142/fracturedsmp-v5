@@ -3,6 +3,7 @@ package com.fracturedsmp.modules.servercontrol;
 import com.fracturedsmp.FracturedSMPPlugin;
 import com.fracturedsmp.core.permission.PermissionNodes;
 import com.fracturedsmp.core.ui.GuiItems;
+import com.fracturedsmp.core.ui.GuiLayout;
 import com.fracturedsmp.core.ui.GuiTheme;
 import com.fracturedsmp.core.ui.Menu;
 import com.fracturedsmp.util.ItemBuilder;
@@ -17,26 +18,39 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.scheduler.BukkitTask;
 
 /**
- * 36-slot real-time staff control panel. Auto-refreshes TPS/MSPT, player count and toggle states
- * while open, keeping every control cleanly inside the border frame.
+ * Real-time staff control panel. Auto-refreshes TPS/MSPT, player count and toggle states while the
+ * menu is open, so staff always see live server metrics.
  */
 public final class StaffMenu extends Menu {
   private final ServerControlModule module;
+  private final GuiLayout layout;
+  private final int vanishSlot;
+  private final int freezeSlot;
+  private final int gamemodeSlot;
+  private final int broadcastSlot;
+  private final int lagreportSlot;
+  private final int maintenanceSlot;
   private BukkitTask refreshTask;
 
   public StaffMenu(FracturedSMPPlugin plugin, ServerControlModule module) {
-    super(plugin, plugin.messages().get("gui.staff.title"), 36);
+    super(
+        plugin,
+        new GuiLayout(plugin, "staff").title(plugin.messages().raw("gui.staff.title")),
+        new GuiLayout(plugin, "staff").size(36));
     this.module = module;
+    this.layout = new GuiLayout(plugin, "staff");
+    useLayout(layout);
+    this.vanishSlot = layout.slot("vanish", 19);
+    this.freezeSlot = layout.slot("freeze", 20);
+    this.gamemodeSlot = layout.slot("gamemode", 21);
+    this.broadcastSlot = layout.slot("broadcast", 22);
+    this.lagreportSlot = layout.slot("lagreport", 23);
+    this.maintenanceSlot = layout.slot("maintenance", 24);
     GuiTheme.frame(this);
     GuiTheme.fillBackground(this);
     GuiTheme.simpleNavigation(this, plugin);
-    startRefresh(plugin);
-  }
-
-  @Override
-  public void open(Player player) {
-    super.open(player);
     render(plugin, module);
+    startRefresh(plugin);
   }
 
   private void startRefresh(FracturedSMPPlugin plugin) {
@@ -51,7 +65,7 @@ public final class StaffMenu extends Menu {
                   }
                   render(plugin, module);
                 },
-                1L,
+                0L,
                 20L);
   }
 
@@ -67,7 +81,7 @@ public final class StaffMenu extends Menu {
     double[] tps = Bukkit.getTPS();
     double averageTickTime = Bukkit.getAverageTickTime();
     set(
-        10,
+        layout.slot("tps", 10),
         GuiItems.item(
             plugin,
             Material.CLOCK,
@@ -75,15 +89,15 @@ public final class StaffMenu extends Menu {
             "tps",
             String.format(Locale.ROOT, "%.2f", Math.min(20.0, tps.length > 0 ? tps[0] : 20.0))));
     set(
-        11,
+        layout.slot("mspt", 11),
         GuiItems.item(
             plugin,
-            Material.COMPARATOR,
+            Material.BARRIER,
             "gui.staff.mspt",
             "mspt",
             String.format(Locale.ROOT, "%.2f", averageTickTime)));
     set(
-        12,
+        layout.slot("players", 12),
         GuiItems.item(
             plugin,
             Material.PLAYER_HEAD,
@@ -92,50 +106,98 @@ public final class StaffMenu extends Menu {
             Integer.toString(Bukkit.getOnlinePlayers().size()),
             "max",
             Integer.toString(Bukkit.getMaxPlayers())));
-    boolean vanished = plugin.vanish().isVanished(viewer);
-    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_VANISH)) {
+    boolean vanished =
+        plugin.playerService().get(viewer.getUniqueId()).map(data -> data.vanished()).orElse(false);
+    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_VANISH)
+        && layout.isButtonEnabled("vanish")) {
       set(
-          13,
-          GuiItems.item(
-              plugin,
+          vanishSlot,
+          layout.button(
+              "vanish",
               vanished ? Material.ENDER_EYE : Material.ENDER_PEARL,
-              "gui.staff.vanish",
+              plugin.messages().get("gui.staff.vanish.name"),
+              plugin
+                  .messages()
+                  .getList(
+                      "gui.staff.vanish.lore",
+                      "state",
+                      plugin
+                          .messages()
+                          .get(vanished ? "settings.toggle-on" : "settings.toggle-off")),
               "state",
               plugin.messages().get(vanished ? "settings.toggle-on" : "settings.toggle-off")));
     }
-    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_FREEZE)) {
-      set(14, GuiItems.item(plugin, Material.PACKED_ICE, "gui.staff.freeze"));
-    }
-    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_GAMEMODE)) {
+    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_FREEZE)
+        && layout.isButtonEnabled("freeze")) {
       set(
-          15,
-          GuiItems.item(
-              plugin,
+          freezeSlot,
+          layout.button(
+              "freeze",
+              Material.PACKED_ICE,
+              plugin.messages().get("gui.staff.freeze.name"),
+              plugin.messages().getList("gui.staff.freeze.lore")));
+    }
+    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_GAMEMODE)
+        && layout.isButtonEnabled("gamemode")) {
+      set(
+          gamemodeSlot,
+          layout.button(
+              "gamemode",
               Material.GRASS_BLOCK,
-              "gui.staff.gamemode",
+              plugin.messages().get("gui.staff.gamemode.name"),
+              plugin
+                  .messages()
+                  .getList(
+                      "gui.staff.gamemode.lore",
+                      "mode",
+                      viewer.getGameMode().name().toLowerCase(Locale.ROOT)),
               "mode",
               viewer.getGameMode().name().toLowerCase(Locale.ROOT)));
     }
-    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_BROADCAST)) {
-      set(16, GuiItems.item(plugin, Material.BELL, "gui.staff.broadcast"));
-    }
-    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_LAGREPORT)) {
-      set(21, GuiItems.item(plugin, Material.BOOK, "gui.staff.lagreport"));
-    }
-    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_STATUS)) {
-      set(22, GuiItems.item(plugin, Material.SPYGLASS, "gui.staff.status"));
-    }
-    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_MAINTENANCE)) {
+    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_BROADCAST)
+        && layout.isButtonEnabled("broadcast")) {
       set(
-          23,
-          GuiItems.item(
-              plugin,
+          broadcastSlot,
+          layout.button(
+              "broadcast",
+              Material.BELL,
+              plugin.messages().get("gui.staff.broadcast.name"),
+              plugin.messages().getList("gui.staff.broadcast.lore")));
+    }
+    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_LAGREPORT)
+        && layout.isButtonEnabled("lagreport")) {
+      set(
+          lagreportSlot,
+          layout.button(
+              "lagreport",
+              Material.BOOK,
+              plugin.messages().get("gui.staff.lagreport.name"),
+              plugin.messages().getList("gui.staff.lagreport.lore")));
+    }
+    if (plugin.permissions().has(viewer, PermissionNodes.STAFF_MAINTENANCE)
+        && layout.isButtonEnabled("maintenance")) {
+      set(
+          maintenanceSlot,
+          layout.button(
+              "maintenance",
               module.maintenanceEnabled() ? Material.REDSTONE_TORCH : Material.TORCH,
-              "gui.staff.maintenance",
+              plugin.messages().get("gui.staff.maintenance.name"),
+              plugin
+                  .messages()
+                  .getList(
+                      "gui.staff.maintenance.lore",
+                      "state",
+                      plugin
+                          .messages()
+                          .get(
+                              module.maintenanceEnabled()
+                                  ? "settings.toggle-on"
+                                  : "settings.toggle-off")),
               "state",
-              module.maintenanceEnabled()
-                  ? plugin.messages().get("settings.toggle-on")
-                  : plugin.messages().get("settings.toggle-off")));
+              plugin
+                  .messages()
+                  .get(
+                      module.maintenanceEnabled() ? "settings.toggle-on" : "settings.toggle-off")));
     }
   }
 
@@ -159,67 +221,50 @@ public final class StaffMenu extends Menu {
       player.closeInventory();
       return;
     }
-    switch (slot) {
-      case 13 -> {
-        if (plugin.permissions().has(player, PermissionNodes.STAFF_VANISH)) {
-          plugin.vanish().toggle(player, player);
-          plugin.scheduler().syncLater(() -> render(plugin, module), 1L);
-        }
+    if (slot == vanishSlot && layout.isButtonEnabled("vanish")) {
+      if (plugin.permissions().has(player, PermissionNodes.STAFF_VANISH)) {
+        plugin.vanish().toggle(player, player);
       }
-      case 14 -> {
-        if (plugin.permissions().has(player, PermissionNodes.STAFF_FREEZE)) {
-          new FreezeMenu(plugin, module).open(player);
-        }
+    } else if (slot == freezeSlot && layout.isButtonEnabled("freeze")) {
+      if (plugin.permissions().has(player, PermissionNodes.STAFF_FREEZE)) {
+        new FreezeMenu(plugin, module).open(player);
       }
-      case 15 -> {
-        if (plugin.permissions().has(player, PermissionNodes.STAFF_GAMEMODE)) {
-          player.setGameMode(next(player.getGameMode()));
-          plugin
-              .messages()
-              .send(
-                  player,
-                  "staff.gamemode-self",
-                  "mode",
-                  player.getGameMode().name().toLowerCase(Locale.ROOT));
-          render(plugin, module);
-        }
+    } else if (slot == gamemodeSlot && layout.isButtonEnabled("gamemode")) {
+      if (plugin.permissions().has(player, PermissionNodes.STAFF_GAMEMODE)) {
+        player.setGameMode(next(player.getGameMode()));
+        plugin
+            .messages()
+            .send(
+                player,
+                "staff.gamemode-self",
+                "mode",
+                player.getGameMode().name().toLowerCase(Locale.ROOT));
       }
-      case 16 -> {
-        if (plugin.permissions().has(player, PermissionNodes.STAFF_BROADCAST)) {
-          player.closeInventory();
-          plugin.messages().send(player, "gui.staff.broadcast-hint");
-        }
+    } else if (slot == broadcastSlot && layout.isButtonEnabled("broadcast")) {
+      if (plugin.permissions().has(player, PermissionNodes.STAFF_BROADCAST)) {
+        player.closeInventory();
+        plugin.messages().send(player, "gui.staff.broadcast-hint");
       }
-      case 21 -> {
-        if (plugin.permissions().has(player, PermissionNodes.STAFF_LAGREPORT)) {
-          player.closeInventory();
-          player.performCommand("lagreport");
-        }
+    } else if (slot == lagreportSlot && layout.isButtonEnabled("lagreport")) {
+      if (plugin.permissions().has(player, PermissionNodes.STAFF_LAGREPORT)) {
+        player.closeInventory();
+        player.performCommand("lagreport");
       }
-      case 22 -> {
-        if (plugin.permissions().has(player, PermissionNodes.STAFF_STATUS)) {
-          new ServerStatusMenu(plugin).open(player);
-        }
-      }
-      case 23 -> {
-        if (plugin.permissions().has(player, PermissionNodes.STAFF_MAINTENANCE)) {
-          boolean next = !module.maintenanceEnabled();
-          Component display =
-              plugin
-                  .messages()
-                  .get("staff.maintenance-status", "state", next ? "enabled" : "disabled");
-          plugin
-              .confirmations()
-              .confirm(
-                  player,
-                  new ItemBuilder(next ? Material.RED_CONCRETE : Material.LIME_CONCRETE)
-                      .name(display)
-                      .build(),
-                  () -> module.setMaintenance(next, player));
-        }
-      }
-      default -> {
-        // Frame, background or empty slot.
+    } else if (slot == maintenanceSlot && layout.isButtonEnabled("maintenance")) {
+      if (plugin.permissions().has(player, PermissionNodes.STAFF_MAINTENANCE)) {
+        boolean next = !module.maintenanceEnabled();
+        Component display =
+            plugin
+                .messages()
+                .get("staff.maintenance-status", "state", next ? "enabled" : "disabled");
+        plugin
+            .confirmations()
+            .confirm(
+                player,
+                new ItemBuilder(next ? Material.RED_CONCRETE : Material.LIME_CONCRETE)
+                    .name(display)
+                    .build(),
+                () -> module.setMaintenance(next, player));
       }
     }
   }

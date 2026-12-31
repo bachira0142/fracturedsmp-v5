@@ -12,6 +12,7 @@ public final class PermissionNodes {
   public static final String ROLE_MANAGE = "fractured.role.manage";
   public static final String ROLE_LIST = "fractured.role.list";
   public static final String AUDIT_VIEW = "fractured.audit.view";
+  public static final String UUID_LOOKUP = "fractured.uuid.lookup";
 
   public static final String ECONOMY_BALANCE = "fractured.economy.balance";
   public static final String ECONOMY_BALANCE_OTHERS = "fractured.economy.balance.others";
@@ -39,6 +40,8 @@ public final class PermissionNodes {
   public static final String SETTINGS_MSG = "fractured.settings.msg";
   public static final String TELEPORT_REQUEST = "fractured.teleport.request";
   public static final String MAILBOX_USE = "fractured.mailbox.use";
+  public static final String MENU_USE = "fractured.menu.use";
+  public static final String TOP_USE = "fractured.top.use";
 
   public static final String AUTH_LOGIN = "fractured.auth.login";
   public static final String AUTH_REGISTER = "fractured.auth.register";
@@ -71,12 +74,9 @@ public final class PermissionNodes {
   public static final String LOBBY_BYPASS = "fractured.lobby.bypass";
   public static final String BORDER_ADMIN = "fractured.border.admin";
   public static final String PVP_ADMIN = "fractured.pvp.admin";
-  public static final String CHAT_MUTE = "fractured.chat.mute";
-  public static final String CHAT_MUTE_EXEMPT = "fractured.chat.mute.exempt";
   public static final String PERFORMANCE_BYPASS = "fractured.performance.bypass";
   public static final String STAFF_FREEZE = "fractured.staff.freeze";
   public static final String STAFF_VANISH = "fractured.staff.vanish";
-  public static final String STAFF_VANISH_SEE = "fractured.staff.vanish.see";
   public static final String STAFF_GAMEMODE = "fractured.staff.gamemode";
   public static final String STAFF_GAMEMODE_OTHERS = "fractured.staff.gamemode.others";
   public static final String STAFF_BROADCAST = "fractured.staff.broadcast";
@@ -89,6 +89,7 @@ public final class PermissionNodes {
   public static final String STAFF_LAGREPORT = "fractured.staff.lagreport";
   public static final String STAFF_STATUS = "fractured.staff.status";
   public static final String STAFF_MAINTENANCE = "fractured.staff.maintenance";
+  public static final String STAFF_INVSEE = "fractured.staff.invsee";
   public static final String STAFF_MAINTENANCE_BYPASS = "fractured.staff.maintenance.bypass";
 
   public static final String HOMES_LIMIT_3 = "homes.limit.3";
@@ -103,7 +104,6 @@ public final class PermissionNodes {
           ECONOMY_BALTOP,
           AUCTION_USE,
           ORDERS_USE,
-          SELL_USE,
           WARPS_USE,
           HOMES_USE,
           HOMES_SET,
@@ -113,6 +113,8 @@ public final class PermissionNodes {
           SETTINGS_MSG,
           TELEPORT_REQUEST,
           MAILBOX_USE,
+          MENU_USE,
+          TOP_USE,
           AUTH_LOGIN,
           AUTH_REGISTER,
           ROLE_LIST,
@@ -130,6 +132,7 @@ public final class PermissionNodes {
           ROLE_MANAGE,
           ROLE_LIST,
           AUDIT_VIEW,
+          UUID_LOOKUP,
           ECONOMY_BALANCE,
           ECONOMY_BALANCE_OTHERS,
           ECONOMY_PAY,
@@ -137,7 +140,6 @@ public final class PermissionNodes {
           ECONOMY_ADMIN,
           AUCTION_USE,
           ORDERS_USE,
-          SELL_USE,
           WARPS_USE,
           WARPS_CREATE,
           WARPS_DELETE,
@@ -155,12 +157,13 @@ public final class PermissionNodes {
           SETTINGS_MSG,
           TELEPORT_REQUEST,
           MAILBOX_USE,
+          MENU_USE,
+          TOP_USE,
           AUTH_LOGIN,
           AUTH_REGISTER,
           STAFF_MENU,
           STAFF_FREEZE,
           STAFF_VANISH,
-          STAFF_VANISH_SEE,
           STAFF_GAMEMODE,
           STAFF_GAMEMODE_OTHERS,
           STAFF_BROADCAST,
@@ -173,6 +176,7 @@ public final class PermissionNodes {
           STAFF_LAGREPORT,
           STAFF_STATUS,
           STAFF_MAINTENANCE,
+          STAFF_INVSEE,
           STAFF_MAINTENANCE_BYPASS,
           HOMES_LIMIT_3,
           HOMES_LIMIT_5,
@@ -204,8 +208,6 @@ public final class PermissionNodes {
           LOBBY_BYPASS,
           BORDER_ADMIN,
           PVP_ADMIN,
-          CHAT_MUTE,
-          CHAT_MUTE_EXEMPT,
           PERFORMANCE_BYPASS);
 
   private PermissionNodes() {}

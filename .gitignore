@@ -50,3 +50,7 @@ Thumbs.db
 :memory
 :memory:
 memory:
+
+# Local/private logs and session data
+serverlogs/
+Data/

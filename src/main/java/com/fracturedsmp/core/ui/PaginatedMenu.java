@@ -2,6 +2,7 @@ package com.fracturedsmp.core.ui;
 
 import com.fracturedsmp.FracturedSMPPlugin;
 import com.fracturedsmp.util.ItemBuilder;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +14,7 @@ import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
-/** 54-slot paginated menu with a shared frame, navigation bar and stale-load protection. */
+/** Paginated menu with a shared frame, navigation bar and stale-load protection. */
 public abstract class PaginatedMenu<T> extends Menu {
   public record PageData<T>(List<T> entries, int totalPages) {
     public PageData {
@@ -29,13 +30,59 @@ public abstract class PaginatedMenu<T> extends Menu {
   };
 
   private final Map<Integer, T> entryBySlot = new HashMap<>();
+  private final int[] contentSlots;
   private int page = 1;
   private int totalPages = 1;
   private int loadToken;
 
   protected PaginatedMenu(FracturedSMPPlugin plugin, Component title) {
-    super(plugin, title, 54);
+    this(plugin, title, 54);
+  }
+
+  protected PaginatedMenu(FracturedSMPPlugin plugin, Component title, int size) {
+    super(plugin, title, normalizeSize(size));
+    this.contentSlots = buildContentSlots(this.size());
     GuiTheme.frame(this);
+  }
+
+  /** Builds a paginated menu whose title and size come from the given GUI definition. */
+  protected PaginatedMenu(FracturedSMPPlugin plugin, GuiLayout guiLayout, Component fallbackTitle) {
+    super(
+        plugin,
+        guiLayout == null ? fallbackTitle : guiLayout.title(fallbackTitle),
+        normalizeSize(guiLayout == null ? 54 : guiLayout.size(54)));
+    this.contentSlots = buildContentSlots(this.size());
+    if (guiLayout != null) {
+      useLayout(guiLayout);
+    }
+    GuiTheme.frame(this);
+  }
+
+  private static int normalizeSize(int size) {
+    if (size < 27 || size % 9 != 0 || size > 54) {
+      return 54;
+    }
+    return size;
+  }
+
+  private static int[] buildContentSlots(int size) {
+    int rows = size / 9;
+    List<Integer> slots = new ArrayList<>();
+    for (int row = 1; row < rows - 1; row++) {
+      for (int column = 1; column < 8; column++) {
+        slots.add(row * 9 + column);
+      }
+    }
+    return slots.stream().mapToInt(Integer::intValue).toArray();
+  }
+
+  /** Slots used for entries in the current menu size. */
+  protected final int[] contentSlots() {
+    return contentSlots;
+  }
+
+  protected final int pageSize() {
+    return contentSlots.length;
   }
 
   @Override
@@ -63,14 +110,15 @@ public abstract class PaginatedMenu<T> extends Menu {
   private void load(Player player, int requestedPage) {
     int token = ++loadToken;
     entryBySlot.clear();
-    for (int slot : CONTENT_SLOTS) {
-      set(slot, GuiTheme.border().clone());
+    for (int slot : contentSlots) {
+      set(slot, GuiTheme.border(GuiTheme.borderMaterial(this)).clone());
     }
     set(
-        22,
-        new ItemBuilder(Material.CLOCK)
-            .name(plugin.messages().get("gui.common.loading.name"))
-            .build());
+        centerSlot(),
+        GuiTheme.markDecorative(
+            new ItemBuilder(Material.CLOCK)
+                .name(plugin.messages().get("gui.common.loading.name"))
+                .build()));
     CompletableFuture<PageData<T>> future;
     try {
       future = loadPage(player, requestedPage);
@@ -102,32 +150,44 @@ public abstract class PaginatedMenu<T> extends Menu {
                     }));
   }
 
+  private int centerSlot() {
+    int rows = size() / 9;
+    int middleRow = rows / 2;
+    return middleRow * 9 + 4;
+  }
+
   private void renderPage(Player player, List<T> entries) {
     entryBySlot.clear();
-    for (int slot : CONTENT_SLOTS) {
+    for (int slot : contentSlots) {
       set(slot, null);
     }
     if (entries.isEmpty()) {
-      set(22, GuiItems.item(plugin, Material.PAPER, "gui.common.empty"));
+      set(centerSlot(), GuiTheme.markDecorative(emptyItem(player)));
     } else {
-      int limit = Math.min(entries.size(), CONTENT_SLOTS.length);
+      int limit = Math.min(entries.size(), contentSlots.length);
       for (int index = 0; index < limit; index++) {
         T entry = entries.get(index);
-        int slot = CONTENT_SLOTS[index];
+        int slot = contentSlots[index];
         entryBySlot.put(slot, entry);
         set(slot, renderEntry(entry));
       }
     }
-    // Always render navigation so empty pages still show back/close/page controls.
     GuiTheme.navigation(this, plugin, page, totalPages);
   }
 
+  /** Item shown in the centre when the current page has no entries. */
+  protected ItemStack emptyItem(Player player) {
+    return GuiItems.item(plugin, Material.PAPER, "gui.common.empty");
+  }
+
   private void renderError(Player player) {
-    for (int slot : CONTENT_SLOTS) {
+    for (int slot : contentSlots) {
       set(slot, null);
     }
-    set(22, GuiItems.item(plugin, Material.BARRIER, "gui.common.error"));
-    plugin.messages().send(player, "general.error");
+    set(
+        centerSlot(),
+        GuiTheme.markDecorative(GuiItems.item(plugin, Material.BARRIER, "gui.common.error")));
+    plugin.feedback().error(player, "general.error");
     GuiTheme.navigation(this, plugin, page, totalPages);
   }
 
@@ -152,17 +212,28 @@ public abstract class PaginatedMenu<T> extends Menu {
   @Override
   public final void handleClick(
       Player player, int slot, ClickType clickType, InventoryClickEvent event) {
-    if (slot == GuiTheme.previousSlot(this) && page > 1) {
+    T entry = entryBySlot.get(slot);
+    if (entry != null) {
+      onEntryClick(player, entry, clickType);
+      return;
+    }
+    GuiLayout layout = layout();
+    boolean previousEnabled = layout == null || layout.isButtonEnabled("previous");
+    boolean nextEnabled = layout == null || layout.isButtonEnabled("next");
+    boolean backEnabled = layout == null || layout.isButtonEnabled("back");
+    boolean closeEnabled = layout == null || layout.isButtonEnabled("close");
+    if (slot == GuiTheme.previousSlot(this) && page > 1 && previousEnabled) {
       openPage(player, page - 1);
       plugin.feedback().sound(player, com.fracturedsmp.core.config.SoundProfile.Event.PAGE);
       return;
     }
-    if (slot == GuiTheme.nextSlot(this) && page < totalPages) {
+    if (slot == GuiTheme.nextSlot(this) && page < totalPages && nextEnabled) {
       openPage(player, page + 1);
       plugin.feedback().sound(player, com.fracturedsmp.core.config.SoundProfile.Event.PAGE);
       return;
     }
-    if (slot == GuiTheme.backSlot(this) || slot == GuiTheme.closeSlot(this)) {
+    if ((slot == GuiTheme.backSlot(this) && backEnabled)
+        || (slot == GuiTheme.closeSlot(this) && closeEnabled)) {
       boolean back = slot == GuiTheme.backSlot(this);
       player.closeInventory();
       if (back) {
@@ -170,9 +241,8 @@ public abstract class PaginatedMenu<T> extends Menu {
       }
       return;
     }
-    T entry = entryBySlot.get(slot);
-    if (entry != null) {
-      onEntryClick(player, entry, clickType);
+    if ((slot == GuiTheme.backSlot(this) || slot == GuiTheme.closeSlot(this))
+        || (slot == GuiTheme.previousSlot(this) || slot == GuiTheme.nextSlot(this))) {
       return;
     }
     onCustomClick(player, slot, clickType);

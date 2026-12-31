@@ -7,7 +7,7 @@ import java.util.Set;
 
 /**
  * Server roles ordered by default priority. Legacy ids (owner, coowner, mod, creator, yt) are
- * accepted so older configs and databases keep working.
+ * accepted so old databases keep working.
  */
 public enum Role {
   LEADER("leader", "Leader", 100, true),

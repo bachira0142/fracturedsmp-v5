@@ -27,7 +27,8 @@ public final class KitService {
     COOLDOWN,
     ONE_TIME,
     NO_PERMISSION,
-    INSUFFICIENT_FUNDS
+    INSUFFICIENT_FUNDS,
+    PLAYTIME
   }
 
   public record ClaimResult(
@@ -67,6 +68,25 @@ public final class KitService {
         });
   }
 
+  /** Anti-alt gate: new accounts must play a while before claiming kits. */
+  private boolean belowPlaytime(Player player) {
+    if (!plugin.config().getBoolean("economy.anti-alt.enabled", true)
+        || plugin.permissions().isStaff(player)) {
+      return false;
+    }
+    int minutes = Math.max(0, plugin.config().getInt("economy.anti-alt.min-playtime-minutes", 10));
+    if (minutes <= 0) {
+      return false;
+    }
+    long playedSeconds =
+        plugin
+            .playerService()
+            .get(player.getUniqueId())
+            .map(data -> data.playtimeSeconds())
+            .orElse(0L);
+    return playedSeconds < minutes * 60L;
+  }
+
   public CompletableFuture<ClaimResult> claim(Player player, String kitId) {
     Kit kit = catalog.find(kitId);
     if (kit == null) {
@@ -76,6 +96,10 @@ public final class KitService {
     if (!plugin.permissions().has(player, kit.permission())) {
       return CompletableFuture.completedFuture(
           new ClaimResult(Status.NO_PERMISSION, kit, 0, List.of(), null));
+    }
+    if (belowPlaytime(player)) {
+      return CompletableFuture.completedFuture(
+          new ClaimResult(Status.PLAYTIME, kit, 0, List.of(), null));
     }
     long now = System.currentTimeMillis();
     UUID correlation = UUID.randomUUID();

@@ -2,7 +2,7 @@ package com.fracturedsmp.modules.servercontrol;
 
 import com.fracturedsmp.FracturedSMPPlugin;
 import com.fracturedsmp.core.module.ModuleManager;
-import com.fracturedsmp.core.ui.GuiItems;
+import com.fracturedsmp.core.ui.GuiLayout;
 import com.fracturedsmp.core.ui.GuiTheme;
 import com.fracturedsmp.core.ui.Menu;
 import java.util.Locale;
@@ -11,11 +11,19 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.ItemStack;
 
 /** Read-only snapshot of the metrics staff need most often. */
 public final class ServerStatusMenu extends Menu {
+  private final GuiLayout layout;
+
   public ServerStatusMenu(FracturedSMPPlugin plugin) {
-    super(plugin, plugin.messages().get("gui.status.title"), 27);
+    super(
+        plugin,
+        new GuiLayout(plugin, "serverstatus").title(plugin.messages().raw("gui.status.title")),
+        new GuiLayout(plugin, "serverstatus").size(27));
+    this.layout = new GuiLayout(plugin, "serverstatus");
+    useLayout(layout);
     GuiTheme.frame(this);
     GuiTheme.fillBackground(this);
     GuiTheme.simpleNavigation(this, plugin);
@@ -30,56 +38,90 @@ public final class ServerStatusMenu extends Menu {
         plugin.moduleManager().statuses().stream()
             .filter(ModuleManager.ModuleStatus::enabled)
             .count();
-    set(
-        10,
-        GuiItems.item(
-            plugin,
-            Material.CLOCK,
-            "gui.status.tps",
-            "tps",
-            String.format(Locale.ROOT, "%.2f", tpsNow)));
-    set(
+    place(
+        "tps", 10, metric(plugin, "tps", Material.CLOCK, "gui.status.tps", "tps", format(tpsNow)));
+    place(
+        "mspt",
         11,
-        GuiItems.item(
+        metric(
             plugin,
+            "mspt",
             Material.COMPARATOR,
             "gui.status.mspt",
             "mspt",
-            String.format(Locale.ROOT, "%.2f", Bukkit.getAverageTickTime())));
-    set(
+            format(Bukkit.getAverageTickTime())));
+    place(
+        "memory",
         12,
-        GuiItems.item(plugin, Material.SLIME_BALL, "gui.status.memory", "used", used, "max", max));
-    set(
+        metric(
+            plugin, "memory", Material.SLIME_BALL, "gui.status.memory", "used", used, "max", max));
+    place(
+        "players",
         13,
-        GuiItems.item(
+        metric(
             plugin,
+            "players",
             Material.PLAYER_HEAD,
             "gui.status.players",
             "online",
             Bukkit.getOnlinePlayers().size(),
             "max",
             Bukkit.getMaxPlayers()));
-    set(14, GuiItems.item(plugin, Material.GRASS_BLOCK, "gui.status.chunks", "chunks", chunks));
-    set(
+    place(
+        "chunks",
+        14,
+        metric(plugin, "chunks", Material.GRASS_BLOCK, "gui.status.chunks", "chunks", chunks));
+    place(
+        "storage",
         15,
-        GuiItems.item(
+        metric(
             plugin,
+            "storage",
             Material.CHEST,
             "gui.status.storage",
             "type",
             plugin.storage().type().id(),
             "healthy",
             plugin.storage().isHealthy()));
-    set(
+    place(
+        "modules",
         16,
-        GuiItems.item(
+        metric(
             plugin,
+            "modules",
             Material.REDSTONE,
             "gui.status.modules",
             "enabled",
             enabledModules,
             "total",
             plugin.moduleManager().statuses().size()));
+  }
+
+  private void place(String id, int fallbackSlot, ItemStack item) {
+    if (item != null) {
+      set(layout.slot(id, fallbackSlot), item);
+    }
+  }
+
+  private ItemStack metric(
+      FracturedSMPPlugin plugin,
+      String id,
+      Material fallbackMaterial,
+      String key,
+      Object... placeholders) {
+    if (!layout.isButtonEnabled(id)) {
+      return null;
+    }
+    return layout.button(
+        id,
+        fallbackMaterial,
+        plugin.messages().get(key + ".name", placeholders),
+        plugin.messages().getList(key + ".lore", placeholders),
+        placeholders);
+  }
+
+  private static String format(double value) {
+    return String.format(Locale.ROOT, "%.2f", value);
   }
 
   @Override

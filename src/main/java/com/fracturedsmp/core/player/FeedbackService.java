@@ -26,6 +26,18 @@ public final class FeedbackService {
     }
   }
 
+  /** Plays a sound with a pitch override, for example a rising teleport countdown. */
+  public void sound(Player player, SoundProfile.Event event, float pitch) {
+    if (player == null) {
+      return;
+    }
+    boolean enabled =
+        players.get(player.getUniqueId()).map(data -> data.settings().sounds()).orElse(true);
+    if (enabled) {
+      plugin.sounds().playPitch(player, event, pitch);
+    }
+  }
+
   public void success(Player player, String key, Object... placeholders) {
     plugin.messages().send(player, key, placeholders);
     sound(player, SoundProfile.Event.SUCCESS);

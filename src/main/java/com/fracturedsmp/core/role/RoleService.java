@@ -22,7 +22,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 /**
- * Role resolver across all server roles (leader through member). roles.yml player lists are the source of
+ * Role resolver with three roles (leader, admin, member). roles.yml player lists are the source of
  * truth: they are synced to the database on startup, reload and when a player joins.
  */
 public final class RoleService {
@@ -86,19 +86,19 @@ public final class RoleService {
     return hasRole(uuid, Role.CO_OWNER);
   }
 
-  /** Loads the role for a joining player. roles.yml wins over the stored row. */
+  /** Loads the role for a joining player. roles.yml wins over the stored row; UUID wins first. */
   public CompletableFuture<Set<Role>> load(UUID uuid, String name) {
-    Optional<Role> configured = config.configuredRoleFor(name);
+    Optional<Role> configured = config.configuredRoleFor(uuid, name);
     return storage
         .query(connection -> readRoles(connection, uuid))
         .thenCompose(
             stored -> {
               Role current = Role.highest(stored);
-              Role desired = configured.orElse(Role.MEMBER);
-              if (desired != current || stored.size() != 1) {
-                return replaceRole(uuid, desired).thenApply(ignored -> Set.of(desired));
+              if (configured.isPresent() && configured.get() != current) {
+                return replaceRole(uuid, configured.get())
+                    .thenApply(ignored -> Set.of(configured.get()));
               }
-              return CompletableFuture.completedFuture(Set.of(desired));
+              return CompletableFuture.completedFuture(Set.of(current));
             })
         .thenApply(
             roles -> {
@@ -229,18 +229,24 @@ public final class RoleService {
    */
   public CompletableFuture<Void> syncFromConfig() {
     Map<String, Role> configured = config.configuredAssignments();
+    Map<UUID, Role> configuredUuids = config.configuredUuidAssignments();
     List<CompletableFuture<Map.Entry<UUID, Role>>> lookups = new ArrayList<>();
+    for (Map.Entry<UUID, Role> entry : configuredUuids.entrySet()) {
+      lookups.add(CompletableFuture.completedFuture(Map.entry(entry.getKey(), entry.getValue())));
+    }
     for (Map.Entry<String, Role> entry : configured.entrySet()) {
       String name = entry.getKey();
       Role role = entry.getValue();
-      Optional<Player> online = onlinePlayerByName(name);
+      Optional<Player> online =
+          Optional.ofNullable(Bukkit.getPlayerExact(name))
+              .filter(player -> player.getName().equals(name));
       if (online.isPresent()) {
         lookups.add(CompletableFuture.completedFuture(Map.entry(online.get().getUniqueId(), role)));
         continue;
       }
       lookups.add(
           directory
-              .findByName(name)
+              .findByExactName(name)
               .handle((result, error) -> error == null ? result : Optional.<UUID>empty())
               .thenApply(
                   result -> {
@@ -252,16 +258,21 @@ public final class RoleService {
                                   + name
                                   + "' under "
                                   + role.id()
-                                  + " but the player is not known yet; the role applies when they join");
+                                  + " but the player is not known yet; the role applies when they"
+                                  + " join");
                       return null;
                     }
                     return Map.entry(result.get(), role);
                   }));
     }
-    return CompletableFuture.allOf(lookups.toArray(CompletableFuture[]::new))
+    return CompletableFuture.allOf(lookups.toArray(new CompletableFuture[0]))
         .thenCompose(
             ignored -> {
               Map<UUID, Role> desired = new LinkedHashMap<>();
+              // UUID entries first so a UUID entry wins over a name entry for the same account.
+              for (Map.Entry<UUID, Role> entry : configuredUuids.entrySet()) {
+                desired.put(entry.getKey(), entry.getValue());
+              }
               for (CompletableFuture<Map.Entry<UUID, Role>> lookup : lookups) {
                 Map.Entry<UUID, Role> entry = lookup.join();
                 if (entry == null) {

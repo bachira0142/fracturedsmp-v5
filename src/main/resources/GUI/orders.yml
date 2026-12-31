@@ -1,12 +1,13 @@
-title: "&6Orders"
+config-version: 1
+title: "<brand><bold>Orders</bold></brand>"
 size: 54
 filler: GRAY_STAINED_GLASS_PANE
 buttons:
   search:
     slot: 45
     material: WRITABLE_BOOK
-    name: "&eSearch"
+    name: "<money>Search"
   mine:
     slot: 53
     material: BOOK
-    name: "&eMy Orders"
+    name: "<money>My Orders"

@@ -1,3 +1,4 @@
+config-version: 1
 # Kit definitions. Reload with /corereload or /fs reload.
 kits:
   # Cooldowns accept s/m/h/d suffixes. Costs use the economy parser ("1.5K").
